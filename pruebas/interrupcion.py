@@ -22,6 +22,7 @@ DASH = Path(os.environ["DASH"])
 # Lo del runtime de Dash que solo hace cuentas o mira la memoria.
 VALE = {"_DASH_MUL", "_DASH_DIV", "_DASH_MOD", "_DASH_NN", "_DASH_NNW", "__typeof__",
         "_dash_buffer_get_byte", "_dash_buffer_get_word", "_dash_buffer_get_long",
+        "_dash_buffer_copy",  # CopyMem() se puede llamar desde una interrupción.
         "_dash_buffer_set_byte", "_dash_buffer_set_word", "_dash_buffer_set_long"}
 DE_C = {"if", "while", "for", "switch", "return", "sizeof", "volatile"}
 

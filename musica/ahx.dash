@@ -1,0 +1,1642 @@
+# Lee y toca los AHX (y THX), de Dexter y Pink: música sin muestras. Cada instrumento es una onda —triángulo, sierra,
+# cuadrada o ruido— a la que un pequeño programa le va cambiando la forma, el tono y el filtro en cada tic.
+#
+# El formato y sus costumbres salen de musica/ahx.pacto de Chipnotik.
+#
+# En el Amiga, Paula repite sin parar un trozo de 640 bytes por voz, y la onda se cambia escribiendo encima mientras
+# suena. Por eso el tic va en dos partes: ahx_tic() decide lo que sonará, y ahx_pon_ondas() lo escribe cuando le toca
+# (mod_ondas, en comun.dash). Las dos corren en una interrupción: valen las reglas de protracker.dash.
+#
+# Filtrar una onda cuesta demasiado para la interrupción, y filtrarlas todas antes de empezar, casi un minuto en un A500.
+# Las filtra el programa, una a una y primero las que pide la música: ahx_busca_onda() dice cuál toca y
+# ahx_onda_hecha() la da por buena. Se puede empezar a tocar antes de acabar: si falta una, suena la del filtro más
+# parecido que haya, y se cambia en cuanto está.
+import "tablas.dash"
+import "comun.dash"
+
+# Lo que repite Paula por cada voz.
+const AHX_BUFER = 640
+# Las ondas van en tres grupos: triángulos y sierras de 4 a 128 bytes, 32 cuadradas de 128, y el ruido. Numeradas, son
+# 45: seis triángulos, seis sierras, las cuadradas y el ruido.
+const _CURVAS = 504
+const _CUADRADAS = 4096
+const _RUIDO = 1920
+const _PURAS = 6520
+const _ONDAS = 45
+const _ONDA_RUIDO = 44
+const _SIN_FILTRO = 32
+const _FILTROS = 64
+# Lo que se le deja libre al sistema.
+const _RESERVA = 100000
+# La cabecera de un instrumento, que lleva detrás su programa.
+const _INSTRUMENTO = 22
+# Lo más que mide una pista: 64 filas de tres bytes. Las que no están en el fichero son una vacía.
+const _PISTA = 192
+
+struct _Voz
+    # Las pistas de ahora y de la posición siguiente, y los semitonos que se suman.
+    pista: Int = 0
+    otra: Int = 0
+    sube: Int = 0
+    # El instrumento, y dónde están los datos de los que no se copian.
+    ins: Int = 0
+    programa: Int = 0
+    pasos: Int = 0
+    nota: Int = 0
+    nota_ins: Int = 0
+    fija: Bool = false
+    # El volumen: el de la nota, el de la curva (por 256), el del programa y el de la pista.
+    max: Int = 0
+    curva: Int = 0
+    sub: Int = 0
+    general: Int = 64
+    # La curva: subida, bajada, sostén y cola. Lo que queda de cada parte, cuánto cambia por tic y dónde acaba.
+    queda1: Int = 0
+    queda2: Int = 0
+    queda3: Int = 0
+    queda4: Int = 0
+    paso1: Int = 0
+    paso2: Int = 0
+    paso4: Int = 0
+    fin1: Int = 0
+    fin2: Int = 0
+    fin4: Int = 0
+    sube_vol: Int = 0
+    # El largo de la onda es 4 por 2 elevado a `onda`. La forma: triángulo, sierra, cuadrada y ruido.
+    onda: Int = 0
+    forma: Int = 0
+    des_ritmo: Int = 0
+    des_va: Int = 0
+    des_tope: Int = 0
+    des_si: Bool = false
+    des_con_tope: Bool = false
+    vib_va: Int = 0
+    vib_pos: Int = 0
+    vib_espera: Int = 0
+    vib_hondo: Int = 0
+    vib_ritmo: Int = 0
+    corte: Int = 0
+    corte_suave: Bool = false
+    corta: Bool = false
+    corta_en: Int = 0
+    corte_queda: Int = 0
+    tarda: Bool = false
+    tarda_en: Int = 0
+    pr_espera: Int = 0
+    pr_va: Int = 0
+    pr_ritmo: Int = 0
+    pr_des: Int = 0
+    pr_des_va: Int = 0
+    pr_des_si: Bool = false
+    # Lo ancho de la onda cuadrada y el filtro van y vienen entre dos topes.
+    cua_si: Bool = false
+    cua_nuevo: Bool = false
+    cua_entrando: Bool = false
+    cua_salta: Bool = false
+    cua_signo: Int = 1
+    cua_espera: Int = 0
+    cua_bajo: Int = 0
+    cua_alto: Int = 0
+    cua_va: Int = 0
+    cua_ritmo: Int = 0
+    fil_si: Bool = false
+    fil_nuevo: Bool = false
+    fil_entrando: Bool = false
+    fil_salta: Int = 0
+    fil_signo: Int = 1
+    fil_espera: Int = 0
+    fil_bajo: Int = 0
+    fil_alto: Int = 0
+    fil_va: Int = 0
+    fil_ritmo: Int = 0
+    azar: Int = 640
+    # La onda que hay que escribir: de dónde, cuántos bytes tiene (0, ruido: todo el trozo), cada cuántos se coge uno, y
+    # si falta escribirla. Con lo que ya está escrito basta comparar de dónde y cuántos: del mismo sitio no salen dos.
+    onda_dir: Int = 0
+    onda_n: Int = 0
+    onda_salto: Int = 1
+    onda_nueva: Bool = false
+    # Suena una parecida: el filtro por 64 más la onda que falta. Lo mira el programa.
+    pide: Int = 0
+    bufer: Int = 0
+end
+
+var _v1: _Voz = _Voz()
+var _v2: _Voz = _Voz()
+var _v3: _Voz = _Voz()
+var _v4: _Voz = _Voz()
+
+var _d: Int = 0
+var _largo: Int = 0
+var _version: Int = 0
+var _posiciones: Int = 0
+var _filas: Int = 0
+var _pistas: Int = 0
+var _vuelta: Int = 0
+var _instrumentos: Int = 0
+# Dónde empieza cada pista y cada instrumento, de los 256 y 64 que puede haber.
+var _pista_de: Int = 0
+var _instrumento_de: Int = 0
+var _vacio: Int = 0
+var _periodos: Int = 0
+var _seno: Int = 0
+# Las ondas, que se guardan de una canción a la siguiente. Las puras; dónde está cada grupo de cada filtro (cuatro
+# direcciones por filtro); y cuáles están hechas (64 por filtro).
+var _puras: Int = 0
+var _grupos: Int = 0
+var _hechas: Int = 0
+# Los grupos de cada filtro que usa esta canción (cuatro por filtro), y por dónde va el repaso.
+var _usa: Int = 0
+var _va_onda: Int = 0
+var _va_par: Int = 1
+# La que se está filtrando: qué onda, cuál de los 31 pares de filtros, y dónde va lo que no hace falta.
+var _que_onda: Int = 0
+var _que_par: Int = 0
+var _sobra: Int = 0
+var ahx_de: Int = 0
+var ahx_n: Int = 0
+var ahx_grave: Int = 0
+var ahx_agudo: Int = 0
+var ahx_fuerza: Int = 0
+var _espera: Int = 0
+var _nueva: Bool = true
+var _salta: Int = 0
+var _salta_fila: Int = 0
+var _corta: Bool = false
+# La fila pide volver atrás; y cuando ya se ha vuelto, la canción ha acabado.
+var _vuelve: Bool = false
+var _acaba: Bool = false
+var _pulso: Int = 32000
+
+var _periodos_ahx: [Int] = [
+    0, 3424, 3232, 3048, 2880, 2712, 2560, 2416, 2280, 2152, 2032, 1920, 1812, 1712, 1616, 1524, 1440, 1356, 1280, 1208,
+    1140, 1076, 1016, 960, 906, 856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453, 428, 404, 381, 360, 339, 320,
+    302, 285, 269, 254, 240, 226, 214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 113
+]
+
+# --- El fichero ---
+
+func _byte(b: Int, largo: Int, donde: Int) -> Int
+    if donde < 0 or donde >= largo
+        return 0
+    end
+    return buffer_get_byte(b, donde)
+end
+
+func _palabra(b: Int, largo: Int, donde: Int) -> Int
+    return _byte(b, largo, donde) << 8 | _byte(b, largo, donde + 1)
+end
+
+# Mira si lo que hay en `b` es un AHX entero: que quepan sus posiciones, sus pistas y sus instrumentos. Da por qué no.
+func _mira_todo(b: Int, largo: Int) -> String
+    if largo < 14 or not buffer_equals(b, 0, 3, "THX")
+        return "no es un AHX"
+    end
+    if buffer_get_byte(b, 3) > 1
+        return "es de una versión de AHX que no se conoce"
+    end
+    posiciones = _palabra(b, largo, 6) & 4095
+    filas = _byte(b, largo, 10)
+    if posiciones == 0 or filas == 0 or filas > 64
+        return "está vacío o estropeado"
+    end
+    p = 14 + _byte(b, largo, 13) * 2 + posiciones * 8
+    pistas = _byte(b, largo, 11) + 1
+    if _byte(b, largo, 6) & 128 != 0
+        pistas = pistas - 1
+    end
+    p = p + pistas * filas * 3
+    i = _byte(b, largo, 12)
+    if i > 63
+        return "está estropeado"
+    end
+    while i > 0
+        if p + _INSTRUMENTO > largo
+            return "está cortado"
+        end
+        p = p + _INSTRUMENTO + buffer_get_byte(b, p + 21) * 4
+        i = i - 1
+    end
+    if p > largo
+        return "está cortado"
+    end
+    return ""
+end
+
+# Lee el fichero entero, que nunca es grande. 0 si no se puede, con el motivo en mod_error.
+func _carga(ruta: String, largo: Int) -> Int
+    # El más grande que se puede escribir no llega a esto.
+    if largo > 200000
+        mod_error = "no es un AHX: es demasiado grande"
+        return 0
+    end
+    b = buffer_alloc(largo)
+    if b == 0
+        mod_error = "no hay memoria"
+        return 0
+    end
+    if file_load(ruta, b, largo) != largo
+        buffer_free(b)
+        mod_error = "no se puede leer"
+        return 0
+    end
+    mod_error = _mira_todo(b, largo)
+    if mod_error != ""
+        buffer_free(b)
+        return 0
+    end
+    return b
+end
+
+func ahx_mira(ruta: String) -> String
+    antes = mod_error
+    b = _carga(ruta, file_size(ruta))
+    motivo = mod_error
+    mod_error = antes
+    if b == 0
+        return motivo
+    end
+    buffer_free(b)
+    return ""
+end
+
+func _falla(motivo: String) -> Bool
+    ahx_cierra()
+    ahx_olvida_ondas()
+    mod_error = motivo
+    return false
+end
+
+func ahx_abre(ruta: String) -> Bool
+    ahx_cierra()
+    _largo = file_size(ruta)
+    _d = _carga(ruta, _largo)
+    if _d == 0
+        return _falla(mod_error)
+    end
+    _pista_de = buffer_alloc(256 * 4)
+    _instrumento_de = buffer_alloc(64 * 4)
+    _vacio = buffer_alloc(_PISTA)
+    _periodos = buffer_alloc(61 * 2)
+    _seno = buffer_alloc(32)
+    if _pista_de == 0 or _instrumento_de == 0 or _vacio == 0 or _periodos == 0 or _seno == 0
+        return _falla("no hay memoria")
+    end
+    buffer_fill(_vacio, 0, _PISTA, 0)
+    i = 0
+    while i < 61
+        buffer_set_word(_periodos, i * 2, _periodos_ahx[i])
+        i = i + 1
+    end
+    i = 0
+    while i < 32
+        buffer_set_byte(_seno, i, medio_seno[i])
+        i = i + 1
+    end
+    _version = buffer_get_byte(_d, 3)
+    marcas = buffer_get_byte(_d, 6)
+    mod_ordenes = _palabra(_d, _largo, 6) & 4095
+    _vuelta = _palabra(_d, _largo, 8)
+    if _vuelta >= mod_ordenes
+        _vuelta = 0
+    end
+    _filas = buffer_get_byte(_d, 10)
+    _posiciones = _d + 14 + buffer_get_byte(_d, 13) * 2
+    _pulso = 32000 * (((marcas >> 5) & 3) + 1)
+    mod_canales = 4
+    mod_firma = "AHX"
+
+    # Si la pista 0 no viene, es una vacía.
+    va = _posiciones + mod_ordenes * 8
+    _pistas = buffer_get_byte(_d, 11)
+    mod_patrones = _pistas
+    i = 0
+    while i < 256
+        dir = _vacio
+        if i <= _pistas and (i > 0 or marcas & 128 == 0)
+            dir = va
+            va = va + _filas * 3
+        end
+        buffer_set_long(_pista_de, i * 4, dir)
+        i = i + 1
+    end
+    _instrumentos = buffer_get_byte(_d, 12)
+    buffer_set_long(_instrumento_de, 0, _vacio)
+    i = 1
+    while i <= _instrumentos
+        buffer_set_long(_instrumento_de, i * 4, va)
+        va = va + _INSTRUMENTO + buffer_get_byte(va, 21) * 4
+        i = i + 1
+    end
+
+    mod_titulo = ""
+    nombres = _palabra(_d, _largo, 4)
+    if nombres < _largo
+        n = _largo - nombres
+        if n > 60
+            n = 60
+        end
+        mod_titulo = com_texto(_d, nombres, n)
+    end
+    mod_bytes_muestras = AHX_BUFER * 4
+    return true
+end
+
+# Los búferes de Paula van en `memoria`.
+func ahx_lee_muestras(memoria: Int) -> Bool
+    _v1.bufer = memoria
+    _v2.bufer = memoria + AHX_BUFER
+    _v3.bufer = memoria + AHX_BUFER * 2
+    _v4.bufer = memoria + AHX_BUFER * 3
+    if not _pide_ondas()
+        return _falla("no hay memoria")
+    end
+    return true
+end
+
+func ahx_cierra()
+    _d = com_suelta(_d)
+    _pista_de = com_suelta(_pista_de)
+    _instrumento_de = com_suelta(_instrumento_de)
+    _vacio = com_suelta(_vacio)
+    _periodos = com_suelta(_periodos)
+    _seno = com_suelta(_seno)
+    _usa = com_suelta(_usa)
+end
+
+# --- Las ondas ---
+
+# Suelta las ondas. Llegan a ocupar 400 KB: se guardan solo mientras lo que se toque sean AHX.
+func ahx_olvida_ondas()
+    if _grupos != 0
+        i = 0
+        while i < _FILTROS * 4
+            # Las del 32 son las puras, que no se han pedido aparte.
+            if i >> 2 != _SIN_FILTRO
+                com_suelta(buffer_get_long(_grupos, i * 4))
+            end
+            i = i + 1
+        end
+    end
+    _grupos = com_suelta(_grupos)
+    _hechas = com_suelta(_hechas)
+    _puras = com_suelta(_puras)
+    _sobra = com_suelta(_sobra)
+end
+
+# Deja lista la onda sin filtrar y mira cuáles hacen falta.
+func _pide_ondas() -> Bool
+    if _puras == 0
+        _puras = buffer_alloc(_PURAS)
+        _grupos = buffer_alloc(_FILTROS * 16)
+        _hechas = buffer_alloc(_FILTROS * 64)
+        _sobra = buffer_alloc(_RUIDO)
+        if _puras == 0 or _grupos == 0 or _hechas == 0 or _sobra == 0
+            return false
+        end
+        _dibuja(_puras)
+        buffer_fill(_grupos, 0, _FILTROS * 16, 0)
+        buffer_fill(_hechas, 0, _FILTROS * 64, 0)
+        buffer_set_long(_grupos, _SIN_FILTRO * 16, _puras)
+        buffer_set_long(_grupos, _SIN_FILTRO * 16 + 4, _puras + _CURVAS)
+        buffer_set_long(_grupos, _SIN_FILTRO * 16 + 8, _puras + _CURVAS + _CUADRADAS)
+        buffer_fill(_hechas, _SIN_FILTRO * 64, 64, 1)
+    end
+    _usa = com_suelta(_usa)
+    _usa = buffer_alloc(_FILTROS * 4)
+    if _usa == 0
+        return false
+    end
+    _busca_filtros()
+    _va_onda = 0
+    _va_par = 1
+    return true
+end
+
+# Apunta que el filtro se usa con esas formas: 1, triángulo o sierra; 2, cuadrada; 4, ruido.
+func _marca(filtro: Int, formas: Int)
+    if filtro > 0 and filtro < _FILTROS and filtro != _SIN_FILTRO
+        i = 0
+        while i < 3
+            if (formas >> i) & 1 != 0
+                buffer_set_byte(_usa, filtro * 4 + i, 1)
+            end
+            i = i + 1
+        end
+    end
+end
+
+# Las formas que pone el programa de un instrumento. Si no empieza por una, le puede quedar cualquiera del anterior.
+func _formas_de(q: Int) -> Int
+    formas = 0
+    n = buffer_get_byte(q, 21)
+    i = 0
+    while i < n
+        w = (buffer_get_byte(q, _INSTRUMENTO + i * 4) << 1) & 6 | buffer_get_byte(q, _INSTRUMENTO + i * 4 + 1) >> 7
+        if w > 3
+            formas = formas | 4
+        elif w == 3
+            formas = formas | 2
+        elif w > 0
+            formas = formas | 1
+        elif i == 0
+            formas = 7
+        end
+        i = i + 1
+    end
+    if n == 0
+        return 7
+    end
+    return formas
+end
+
+# Apunta en _usa lo que puede pedir la canción: los filtros que pone, y los que recorre cuando van y vienen.
+func _busca_filtros()
+    buffer_fill(_usa, 0, _FILTROS * 4, 0)
+    formas = 0
+    i = 1
+    while i <= _instrumentos
+        formas = formas | _formas_de(buffer_get_long(_instrumento_de, i * 4))
+        i = i + 1
+    end
+    bajo = _SIN_FILTRO
+    alto = _SIN_FILTRO
+    # El efecto 4 de las pistas.
+    p = 0
+    while p <= _pistas
+        q = buffer_get_long(_pista_de, p * 4)
+        i = 0
+        while i < _filas
+            if buffer_get_byte(q, i * 3 + 1) & 15 == 4
+                x = buffer_get_byte(q, i * 3 + 2)
+                if x > 64 and x < 128
+                    x = x - 64
+                end
+                if x > 0 and x < 64
+                    _marca(x, formas)
+                    if x < bajo
+                        bajo = x
+                    end
+                    if x > alto
+                        alto = x
+                    end
+                end
+            end
+            i = i + 1
+        end
+        p = p + 1
+    end
+    i = 1
+    while i <= _instrumentos
+        _busca_en_programa(buffer_get_long(_instrumento_de, i * 4), bajo, alto)
+        i = i + 1
+    end
+end
+
+# Los que usa un instrumento. `desde` y `hasta` son los que le puede poner la pista.
+func _busca_en_programa(q: Int, desde: Int, hasta: Int)
+    formas = _formas_de(q)
+    bajo = desde
+    alto = hasta
+    recorre = false
+    i = 0
+    while i < buffer_get_byte(q, 21)
+        b = buffer_get_byte(q, _INSTRUMENTO + i * 4)
+        k = 0
+        while k < 2
+            que = (b >> (2 + k * 3)) & 7
+            x = buffer_get_byte(q, _INSTRUMENTO + i * 4 + 2 + k)
+            if que == 0 and x > 0 and x < 64
+                _marca(x, formas)
+                if x < bajo
+                    bajo = x
+                end
+                if x > alto
+                    alto = x
+                end
+            elif que == 4 and _version > 0 and x & 240 != 0
+                recorre = true
+            end
+            k = k + 1
+        end
+        i = i + 1
+    end
+    if recorre
+        a = buffer_get_byte(q, 12) & 127
+        b = buffer_get_byte(q, 19) & 63
+        if a == b
+            # Con los dos topes en el mismo sitio se escapa, y no vuelve nunca.
+            bajo = 1
+            alto = 63
+        end
+        if a > b
+            c = a
+            a = b
+            b = c
+        end
+        if a < bajo
+            bajo = a
+        end
+        if b > alto
+            alto = b
+        end
+        while bajo <= alto
+            _marca(bajo, formas)
+            bajo = bajo + 1
+        end
+    end
+end
+
+# Busca la siguiente onda que hay que filtrar y deja apuntado de dónde sale (ahx_de, ahx_n bytes), a dónde van lo grave y
+# lo agudo, y la fuerza del filtro. Después hay que filtrarla y llamar a ahx_onda_hecha(). false si no queda ninguna.
+func ahx_busca_onda() -> Bool
+    if _usa == 0
+        return false
+    end
+    if _que_pide(_v1) or _que_pide(_v2) or _que_pide(_v3) or _que_pide(_v4)
+        return true
+    end
+    # Las cortas primero, y el ruido al final.
+    while _va_onda < _ONDAS
+        while _va_par < _SIN_FILTRO
+            _va_par = _va_par + 1
+            if _apunta(_va_par - 1, _va_onda)
+                return true
+            end
+        end
+        _va_par = 1
+        _va_onda = _va_onda + 1
+    end
+    return false
+end
+
+# La que le falta a una voz, aunque no se hubiera visto en la canción.
+func _que_pide(v: _Voz) -> Bool
+    p = v.pide
+    if p == 0
+        return false
+    end
+    v.pide = 0
+    onda = p & 63
+    filtro = p >> 6
+    buffer_set_byte(_usa, filtro * 4 + _grupo_de(onda), 1)
+    return _apunta(filtro & 31, onda)
+end
+
+func _grupo_de(onda: Int) -> Int
+    if onda < 12
+        return 0
+    elif onda < _ONDA_RUIDO
+        return 1
+    end
+    return 2
+end
+
+# Cada par son dos filtros: el que quita lo agudo y, 32 más allá, el que quita lo grave. Salen de la misma cuenta.
+func _apunta(par: Int, onda: Int) -> Bool
+    ahx_grave = _sitio(par, onda)
+    ahx_agudo = _sitio(par + 32, onda)
+    if ahx_grave == 0 and ahx_agudo == 0
+        return false
+    end
+    _que_par = par
+    _que_onda = onda
+    ahx_fuerza = ((25 + (par - 1) * 9) * 256 + 2) / 5
+    ahx_n = 128
+    if onda < 12
+        ahx_n = 4 << (onda % 6)
+        ahx_de = _puras + _desde(onda)
+    elif onda < _ONDA_RUIDO
+        ahx_de = _puras + _CURVAS + _desde(onda)
+    else
+        ahx_n = _RUIDO
+        ahx_de = _puras + _CURVAS + _CUADRADAS
+    end
+    if ahx_grave == 0
+        ahx_grave = _sobra
+    end
+    if ahx_agudo == 0
+        ahx_agudo = _sobra
+    end
+    return true
+end
+
+# Dónde empieza una onda en su grupo.
+func _desde(onda: Int) -> Int
+    if onda < 6
+        return (4 << onda) - 4
+    elif onda < 12
+        return 248 + (4 << (onda - 6))
+    elif onda < _ONDA_RUIDO
+        return (onda - 12) << 7
+    end
+    return 0
+end
+
+# Dónde va una onda filtrada, o 0 si no se usa, ya está o no cabe.
+func _sitio(filtro: Int, onda: Int) -> Int
+    g = _grupo_de(onda)
+    if filtro == 0 or filtro == _SIN_FILTRO or buffer_get_byte(_usa, filtro * 4 + g) == 0
+        return 0
+    end
+    if buffer_get_byte(_hechas, filtro * 64 + onda) != 0
+        return 0
+    end
+    b = buffer_get_long(_grupos, filtro * 16 + g * 4)
+    if b == 0
+        n = _CURVAS
+        if g == 1
+            n = _CUADRADAS
+        elif g == 2
+            n = _RUIDO
+        end
+        if mem_total() > _RESERVA
+            b = buffer_alloc(n)
+        end
+        if b == 0
+            # Sin sitio, sonará el filtro más parecido que haya.
+            buffer_set_byte(_usa, filtro * 4 + g, 0)
+            return 0
+        end
+        buffer_set_long(_grupos, filtro * 16 + g * 4, b)
+    end
+    return b + _desde(onda)
+end
+
+# La onda que dijo ahx_busca_onda() ya está filtrada: desde ahora puede sonar.
+func ahx_onda_hecha()
+    if ahx_grave != _sobra
+        buffer_set_byte(_hechas, _que_par * 64 + _que_onda, 1)
+    end
+    if ahx_agudo != _sobra
+        buffer_set_byte(_hechas, (_que_par + 32) * 64 + _que_onda, 1)
+    end
+end
+
+# Las ondas sin filtrar.
+func _dibuja(b: Int)
+    va = 0
+    k = 0
+    while k < 6
+        n = 4 << k
+        cuarto = n / 4
+        i = 0
+        while i < n
+            j = i % (n / 2)
+            x = j * (128 / cuarto)
+            if j >= cuarto
+                x = 128 - (j - cuarto) * (128 / cuarto)
+            end
+            if x > 127
+                x = 127
+            end
+            if i >= n / 2
+                x = -x
+                if x == -127
+                    x = -128
+                end
+            end
+            buffer_set_byte(b, va + i, x & 255)
+            # La sierra va detrás de los seis triángulos.
+            buffer_set_byte(b, va + 252 + i, (i * (256 / (n - 1)) - 128) & 255)
+            i = i + 1
+        end
+        va = va + n
+        k = k + 1
+    end
+    k = 1
+    while k < 33
+        buffer_fill(b, _CURVAS + (k - 1) * 128, (64 - k) * 2, 128)
+        buffer_fill(b, _CURVAS + k * 128 - k * 2, k * 2, 127)
+        k = k + 1
+    end
+    # El ruido sale siempre igual: es el azar del original, con cuentas de 32 bits que dan la vuelta.
+    a = 0x41595321
+    i = 0
+    while i < _RUIDO
+        x = a & 255
+        if a & 256 != 0
+            x = 127
+            if a & 32768 != 0
+                x = 128
+            end
+        end
+        buffer_set_byte(b, _CURVAS + _CUADRADAS + i, x)
+        a = (((a >> 5) & 0x07FFFFFF) | (a & 31) << 27) ^ 154
+        y = a & 65535
+        a = (a & 0x3FFFFFFF) << 2 | ((a >> 30) & 3)
+        z = a & 65535
+        a = (a & ~65535) | (z ^ ((y + z) & 65535))
+        a = ((a >> 3) & 0x1FFFFFFF) | (a & 7) << 29
+        i = i + 1
+    end
+end
+
+# Filtra la onda que dijo ahx_busca_onda(). En el Amiga lo hace amiga/ondas.dash, que es lo mismo en ensamblador.
+#
+# Chipnotik hace esta cuenta con decimales. Con estos enteros, un byte se separa dos como mucho, salvo del filtro 9 al 15 y
+# del 41 al 47: ahí el filtro oscila solo, y el menor redondeo cambia la onda.
+#
+# Da dos vueltas: la primera es para que el filtro llegue al principio de la segunda como si llevara tiempo sonando.
+func ahx_filtra()
+    onda = ahx_de
+    n = ahx_n
+    a = ahx_grave
+    b = ahx_agudo
+    q = ahx_fuerza
+    # Por 256.
+    medio = 0
+    grave = 0
+    vuelta = 0
+    while vuelta < 2
+        i = 0
+        while i < n
+            x = buffer_get_byte(onda, i)
+            if x > 127
+                x = x - 256
+            end
+            agudo = (x << 8) - medio - grave
+            if agudo > 32512
+                agudo = 32512
+            elif agudo < -32768
+                agudo = -32768
+            end
+            medio = medio + ((agudo * q + 2048) >> 12)
+            if medio > 32512
+                medio = 32512
+            elif medio < -32768
+                medio = -32768
+            end
+            grave = grave + ((medio * q + 2048) >> 12)
+            if grave > 32512
+                grave = 32512
+            elif grave < -32768
+                grave = -32768
+            end
+            if vuelta == 1
+                buffer_set_byte(a, i, (grave >> 8) & 255)
+                buffer_set_byte(b, i, (agudo >> 8) & 255)
+            end
+            i = i + 1
+        end
+        vuelta = vuelta + 1
+    end
+end
+
+# --- Empezar ---
+
+func _limpia(v: _Voz)
+    v.pista = _vacio
+    v.otra = _vacio
+    v.sube = 0
+    v.ins = 0
+    v.programa = _vacio
+    v.pasos = 0
+    v.nota = 0
+    v.nota_ins = 0
+    v.fija = false
+    v.max = 0
+    v.curva = 0
+    v.sub = 0
+    v.general = 64
+    v.queda1 = 0
+    v.queda2 = 0
+    v.queda3 = 0
+    v.queda4 = 0
+    v.paso1 = 0
+    v.paso2 = 0
+    v.paso4 = 0
+    v.fin1 = 0
+    v.fin2 = 0
+    v.fin4 = 0
+    v.sube_vol = 0
+    v.onda = 0
+    v.forma = 0
+    v.des_ritmo = 0
+    v.des_va = 0
+    v.des_tope = 0
+    v.des_si = false
+    v.des_con_tope = false
+    v.vib_va = 0
+    v.vib_pos = 0
+    v.vib_espera = 0
+    v.vib_hondo = 0
+    v.vib_ritmo = 0
+    v.corte = 0
+    v.corte_suave = false
+    v.corta = false
+    v.corta_en = 0
+    v.corte_queda = 0
+    v.tarda = false
+    v.tarda_en = 0
+    v.pr_espera = 0
+    v.pr_va = 0
+    v.pr_ritmo = 0
+    v.pr_des = 0
+    v.pr_des_va = 0
+    v.pr_des_si = false
+    v.cua_si = false
+    v.cua_nuevo = false
+    v.cua_entrando = false
+    v.cua_salta = false
+    v.cua_signo = 1
+    v.cua_espera = 0
+    v.cua_bajo = 0
+    v.cua_alto = 0
+    v.cua_va = 0
+    v.cua_ritmo = 0
+    v.fil_si = false
+    v.fil_nuevo = false
+    v.fil_entrando = false
+    v.fil_salta = 0
+    v.fil_signo = 1
+    v.fil_espera = 0
+    v.fil_bajo = 0
+    v.fil_alto = 0
+    v.fil_va = 0
+    v.fil_ritmo = 0
+    v.azar = 640
+    v.onda_dir = 0
+    v.onda_n = 0
+    v.onda_nueva = false
+    v.pide = 0
+end
+
+# Paula empieza a repetir el trozo de cada voz en el primer tic, y ya no se para.
+func _arranca(c: Canal, bufer: Int)
+    buffer_fill(bufer, 0, AHX_BUFER, 0)
+    c.p_nota = 1
+    c.p_sigue = 1
+    c.p_dir = bufer
+    c.p_largo = AHX_BUFER / 2
+    c.p_bdir = bufer
+    c.p_blargo = AHX_BUFER / 2
+    c.p_periodo = 3424
+end
+
+func ahx_empieza()
+    _limpia(_v1)
+    _limpia(_v2)
+    _limpia(_v3)
+    _limpia(_v4)
+    _arranca(mod_c1, _v1.bufer)
+    _arranca(mod_c2, _v2.bufer)
+    _arranca(mod_c3, _v3.bufer)
+    _arranca(mod_c4, _v4.bufer)
+    mod_pulso = _pulso
+    _al_principio()
+end
+
+func _al_principio()
+    mod_orden = 0
+    mod_fila = 0
+    mod_velocidad = 6
+    _espera = 0
+    _nueva = true
+    _salta = 0
+    _salta_fila = 0
+    _corta = false
+    _vuelve = false
+    _acaba = false
+end
+
+# Lo llama la interrupción cuando la canción vuelve a empezar. Va donde diga ella, salvo si acabó parándose.
+func ahx_olvida_visto()
+    if mod_velocidad == 0
+        _al_principio()
+    end
+end
+
+# --- Lo que dura ---
+
+# A dónde salta: un efecto pone las centenas y otro lo demás.
+var _m_salta: Int = 0
+
+func ahx_mide_empieza()
+    com_mide_empieza(1)
+    _m_salta = 0
+end
+
+# La siguiente fila. Cuando ya está, llama a com_mide_acaba(). Va por donde _lee(), _de_todos() y ahx_tic().
+func ahx_mide_fila()
+    corta = false
+    salta_fila = 0
+    acaba = false
+    i = 0
+    while i < 4
+        q = buffer_get_long(_pista_de, buffer_get_byte(_posiciones, mid_orden * 8 + i * 2) * 4) + mid_fila * 3
+        e = buffer_get_byte(q, 1) & 15
+        x = buffer_get_byte(q, 2)
+        if e == 0 and x & 15 > 0 and x & 15 <= 9
+            _m_salta = x & 15
+        elif e == 11
+            _m_salta = _m_salta * 100 + (x >> 4) * 10 + (x & 15)
+            corta = true
+            if _m_salta <= mid_orden
+                acaba = true
+            end
+        elif e == 13
+            _m_salta = mid_orden + 1
+            salta_fila = (x >> 4) * 10 + (x & 15)
+            if salta_fila >= _filas
+                salta_fila = 0
+            end
+            corta = true
+        elif e == 15
+            mid_velocidad = x
+            if x == 0
+                com_mide_acaba()
+                return
+            end
+        end
+        i = i + 1
+    end
+    com_mide_pon(mid_velocidad * (640000000 / _pulso))
+    if not corta
+        mid_fila = mid_fila + 1
+        if mid_fila < _filas
+            return
+        end
+        _m_salta = mid_orden + 1
+        salta_fila = 0
+    end
+    mid_orden = _m_salta
+    mid_fila = salta_fila
+    _m_salta = 0
+    if acaba or mid_orden >= mod_ordenes
+        com_mide_acaba()
+    end
+end
+
+# --- El tic (dentro de la interrupción) ---
+
+func _periodo_de(nota: Int) -> Int
+    return buffer_get_word(_periodos, com_entre(nota, 0, 60) * 2)
+end
+
+# Pone el instrumento `cual` en la voz. `q` es donde está en el fichero.
+func _estrena(v: _Voz, q: Int, cual: Int)
+    v.ins = cual
+    v.programa = q + _INSTRUMENTO
+    v.pasos = buffer_get_byte(q, 21)
+    v.des_ritmo = 0
+    v.des_va = 0
+    v.des_tope = 0
+    v.sub = 64
+    v.curva = 0
+    v.queda1 = buffer_get_byte(q, 2)
+    v.fin1 = buffer_get_byte(q, 3) << 8
+    v.queda2 = buffer_get_byte(q, 4)
+    v.fin2 = buffer_get_byte(q, 5) << 8
+    v.queda3 = buffer_get_byte(q, 6)
+    v.queda4 = buffer_get_byte(q, 7)
+    v.fin4 = buffer_get_byte(q, 8) << 8
+    v.paso1 = v.fin1
+    if v.queda1 > 0
+        v.paso1 = v.fin1 / v.queda1
+    end
+    v.paso2 = v.fin2
+    if v.queda2 > 0
+        v.paso2 = (v.fin2 - v.fin1) / v.queda2
+    end
+    v.paso4 = v.fin4
+    if v.queda4 > 0
+        v.paso4 = (v.fin4 - v.fin2) / v.queda4
+    end
+    uno = buffer_get_byte(q, 1)
+    doce = buffer_get_byte(q, 12)
+    catorce = buffer_get_byte(q, 14)
+    v.onda = uno & 7
+    if v.onda > 5
+        v.onda = 5
+    end
+    v.max = buffer_get_byte(q, 0)
+    v.vib_pos = 0
+    v.vib_espera = buffer_get_byte(q, 13)
+    v.vib_hondo = catorce & 15
+    v.vib_ritmo = buffer_get_byte(q, 15)
+    v.vib_va = 0
+    v.corte_suave = catorce & 128 != 0
+    v.corte = (catorce >> 4) & 7
+    v.cua_salta = false
+    v.cua_entrando = false
+    v.cua_espera = 0
+    v.cua_si = false
+    v.cua_ritmo = buffer_get_byte(q, 18)
+    a = buffer_get_byte(q, 16) >> (5 - v.onda)
+    b = buffer_get_byte(q, 17) >> (5 - v.onda)
+    if a < b
+        v.cua_bajo = a
+        v.cua_alto = b
+    else
+        v.cua_bajo = b
+        v.cua_alto = a
+    end
+    v.fil_salta = 0
+    v.fil_espera = 0
+    v.fil_si = false
+    v.fil_entrando = false
+    v.fil_ritmo = uno >> 3 | (doce >> 2) & 32
+    a = doce & 127
+    b = buffer_get_byte(q, 19) & 63
+    if a < b
+        v.fil_bajo = a
+        v.fil_alto = b
+    else
+        v.fil_bajo = b
+        v.fil_alto = a
+    end
+    v.fil_va = _SIN_FILTRO
+    v.pr_espera = 0
+    v.pr_va = 0
+    v.pr_ritmo = buffer_get_byte(q, 20)
+end
+
+# Lee la fila en una voz. `ritmo` son los tics de la fila.
+func _lee(v: _Voz, fila: Int, ritmo: Int)
+    q = v.pista + fila * 3
+    b = buffer_get_byte(q, 1)
+    p = buffer_get_byte(q, 2)
+    nota = buffer_get_byte(q, 0) >> 2
+    ins = (buffer_get_byte(q, 0) & 3) << 4 | b >> 4
+    e = b & 15
+    alto = p >> 4
+    bajo = p & 15
+    v.sube_vol = 0
+    if e == 14 and alto == 13
+        if v.tarda
+            v.tarda = false
+        elif bajo < ritmo and bajo > 0
+            v.tarda = true
+            v.tarda_en = bajo
+            return
+        end
+    end
+    if e == 5 or e == 10
+        v.sube_vol = alto - bajo
+    elif e == 14 and alto == 12 and bajo < ritmo and bajo > 0
+        v.corta = true
+        v.corta_en = bajo
+        v.corte_suave = false
+    end
+    if ins > 0 and ins <= _instrumentos
+        _estrena(v, buffer_get_long(_instrumento_de, ins * 4), ins)
+    end
+    v.des_si = false
+    if e == 9
+        v.cua_va = p >> (5 - v.onda)
+        v.cua_salta = true
+    elif e == 3 or e == 5
+        if e == 3 and p > 0
+            v.des_ritmo = p
+        end
+        if nota > 0
+            d = _periodo_de(v.nota) - _periodo_de(nota)
+            if d + v.des_va != 0
+                v.des_tope = -d
+            end
+        end
+        v.des_si = true
+        v.des_con_tope = true
+        nota = 0
+    end
+    if nota > 0
+        v.nota = nota
+    end
+    if e == 1 or e == 2
+        v.des_ritmo = p
+        if e == 1
+            v.des_ritmo = -p
+        end
+        v.des_si = true
+        v.des_con_tope = false
+    elif e == 4
+        if p > 0 and p < 64
+            v.fil_salta = p
+        elif p > 64 and p < 128
+            v.fil_va = p - 64
+        end
+    elif e == 12
+        if p <= 64
+            v.max = p
+        elif p >= 160 and p <= 224
+            v.general = p - 160
+        end
+    elif e == 14
+        if alto == 1
+            v.des_va = v.des_va - bajo
+        elif alto == 2
+            v.des_va = v.des_va + bajo
+        elif alto == 4
+            v.vib_hondo = bajo
+        elif alto == 10
+            v.max = com_entre(v.max + bajo, 0, 64)
+        elif alto == 11
+            v.max = com_entre(v.max - bajo, 0, 64)
+        end
+    end
+end
+
+# Lo que esa fila le hace a toda la canción.
+func _de_todos(q: Int)
+    e = buffer_get_byte(q, 1) & 15
+    p = buffer_get_byte(q, 2)
+    alto = p >> 4
+    bajo = p & 15
+    if e == 0
+        if bajo > 0 and bajo <= 9
+            _salta = bajo
+        end
+    elif e == 11
+        _salta = _salta * 100 + alto * 10 + bajo
+        _corta = true
+        if _salta <= mod_orden
+            _vuelve = true
+        end
+    elif e == 13
+        _salta = mod_orden + 1
+        _salta_fila = alto * 10 + bajo
+        if _salta_fila >= _filas
+            _salta_fila = 0
+        end
+        _corta = true
+    elif e == 15
+        mod_velocidad = p
+        if p == 0
+            mod_acabada = true
+        end
+    elif e == 12 and p >= 80 and p <= 144
+        _v1.general = p - 80
+        _v2.general = p - 80
+        _v3.general = p - 80
+        _v4.general = p - 80
+    end
+end
+
+# Una orden del programa del instrumento.
+func _orden(v: _Voz, que: Int, p: Int)
+    if que == 0
+        if p > 0 and p < 64
+            if v.fil_salta > 0
+                v.fil_va = v.fil_salta
+                v.fil_salta = 0
+            else
+                v.fil_va = p
+            end
+        end
+    elif que == 1
+        v.pr_des = p
+        v.pr_des_si = true
+    elif que == 2
+        v.pr_des = -p
+        v.pr_des_si = true
+    elif que == 3
+        if v.cua_salta
+            v.cua_salta = false
+        else
+            v.cua_va = p >> (5 - v.onda)
+        end
+    elif que == 4
+        if _version == 0 or p == 0 or p & 15 != 0
+            v.cua_si = not v.cua_si
+            v.cua_nuevo = v.cua_si
+            v.cua_signo = 1
+            if p & 15 == 15 and _version > 0
+                v.cua_signo = -1
+            end
+        end
+        if _version > 0 and p & 240 != 0
+            v.fil_si = not v.fil_si
+            v.fil_nuevo = v.fil_si
+            v.fil_signo = 1
+            if p & 240 == 240
+                v.fil_signo = -1
+            end
+        end
+    elif que == 5
+        v.pr_va = p
+    elif que == 6
+        if p <= 64
+            v.max = p
+        elif p >= 80 and p <= 144
+            v.sub = p - 80
+        elif p >= 160 and p <= 224
+            v.general = p - 160
+        end
+    elif que == 7
+        v.pr_ritmo = p
+        v.pr_espera = p
+    end
+end
+
+func _mece_cua(v: _Voz)
+    if v.cua_nuevo
+        v.cua_nuevo = false
+        if v.cua_va <= v.cua_bajo
+            v.cua_entrando = true
+            v.cua_signo = 1
+        elif v.cua_va >= v.cua_alto
+            v.cua_entrando = true
+            v.cua_signo = -1
+        end
+    end
+    if v.cua_va == v.cua_bajo or v.cua_va == v.cua_alto
+        if v.cua_entrando
+            v.cua_entrando = false
+        else
+            v.cua_signo = -v.cua_signo
+        end
+    end
+    v.cua_va = v.cua_va + v.cua_signo
+end
+
+func _mece_fil(v: _Voz, veces: Int)
+    if v.fil_nuevo
+        v.fil_nuevo = false
+        if v.fil_va <= v.fil_bajo
+            v.fil_entrando = true
+            v.fil_signo = 1
+        elif v.fil_va >= v.fil_alto
+            v.fil_entrando = true
+            v.fil_signo = -1
+        end
+    end
+    i = 0
+    while i < veces
+        if v.fil_va == v.fil_bajo or v.fil_va == v.fil_alto
+            if v.fil_entrando
+                v.fil_entrando = false
+            else
+                v.fil_signo = -v.fil_signo
+            end
+        end
+        v.fil_va = v.fil_va + v.fil_signo
+        i = i + 1
+    end
+    v.fil_va = com_entre(v.fil_va, 1, 63)
+end
+
+# Un tic de una voz. `fila` y `ritmo` son los de la canción.
+func _anda(v: _Voz, c: Canal, fila: Int, ritmo: Int)
+    if v.corte > 0
+        # Si viene otro instrumento, este se corta un poco antes.
+        q = v.otra
+        if fila + 1 < _filas
+            q = v.pista + (fila + 1) * 3
+        end
+        if buffer_get_byte(q, 0) & 3 != 0 or buffer_get_byte(q, 1) > 15
+            if v.corta
+                v.corte = 0
+            else
+                d = ritmo - v.corte
+                if d < 0
+                    d = 0
+                end
+                v.corta = true
+                v.corta_en = d
+                v.corte_queda = ritmo - d
+            end
+        end
+    end
+    _volumen(v)
+    _tono(v, c)
+    c.p_vol = ((((((v.curva >> 8) * v.max) >> 6) * v.sub) >> 6) * v.general) >> 6
+end
+
+func _volumen(v: _Voz)
+    if v.corta
+        if v.corta_en <= 0
+            v.corta = false
+            if v.corte_suave and v.corte_queda > 0
+                v.paso4 = -(v.curva - v.fin4) / v.corte_queda
+                v.queda4 = v.corte_queda
+                v.queda1 = 0
+                v.queda2 = 0
+                v.queda3 = 0
+            else
+                v.max = 0
+            end
+        else
+            v.corta_en = v.corta_en - 1
+        end
+    end
+    if v.queda1 > 0
+        v.queda1 = v.queda1 - 1
+        v.curva = v.curva + v.paso1
+        if v.queda1 == 0
+            v.curva = v.fin1
+        end
+    elif v.queda2 > 0
+        v.queda2 = v.queda2 - 1
+        v.curva = v.curva + v.paso2
+        if v.queda2 == 0
+            v.curva = v.fin2
+        end
+    elif v.queda3 > 0
+        v.queda3 = v.queda3 - 1
+    elif v.queda4 > 0
+        v.queda4 = v.queda4 - 1
+        v.curva = v.curva + v.paso4
+        if v.queda4 == 0
+            v.curva = v.fin4
+        end
+    end
+    if v.sube_vol != 0
+        v.max = com_entre(v.max + v.sube_vol, 0, 64)
+    end
+end
+
+# El tono, el programa del instrumento y la onda.
+func _tono(v: _Voz, c: Canal)
+    otra = false
+    if v.des_si
+        if v.des_con_tope
+            d = v.des_va - v.des_tope
+            if d > 0
+                v.des_va = v.des_va - v.des_ritmo
+                if d - v.des_ritmo < 0
+                    v.des_va = v.des_tope
+                end
+            elif d < 0
+                v.des_va = v.des_va + v.des_ritmo
+                if d + v.des_ritmo >= 0
+                    v.des_va = v.des_tope
+                end
+            end
+        else
+            v.des_va = v.des_va + v.des_ritmo
+        end
+    end
+    if v.vib_hondo > 0
+        if v.vib_espera <= 0
+            x = buffer_get_byte(_seno, v.vib_pos & 31)
+            if v.vib_pos >= 32
+                x = -x
+            end
+            v.vib_va = (x * v.vib_hondo) >> 7
+            v.vib_pos = (v.vib_pos + v.vib_ritmo) & 63
+        else
+            v.vib_espera = v.vib_espera - 1
+        end
+    end
+    if v.ins > 0 and v.pr_va < v.pasos
+        v.pr_espera = v.pr_espera - 1
+        if v.pr_espera <= 0
+            q = v.programa + v.pr_va * 4
+            a = buffer_get_byte(q, 0)
+            b = buffer_get_byte(q, 1)
+            v.pr_va = v.pr_va + 1
+            v.pr_espera = v.pr_ritmo
+            forma = (a << 1) & 6 | b >> 7
+            if forma > 0
+                v.forma = com_entre(forma - 1, 0, 3)
+                v.pr_des = 0
+                v.pr_des_va = 0
+            end
+            v.pr_des_si = false
+            _orden(v, (a >> 2) & 7, buffer_get_byte(q, 2))
+            _orden(v, a >> 5, buffer_get_byte(q, 3))
+            if b & 63 > 0
+                v.nota_ins = b & 63
+                v.fija = b & 64 != 0
+            end
+            otra = true
+        end
+    elif v.pr_espera > 0
+        v.pr_espera = v.pr_espera - 1
+    else
+        v.pr_des = 0
+    end
+    if v.pr_des_si
+        v.pr_des_va = v.pr_des_va - v.pr_des
+    end
+    if v.forma == 2 and v.cua_si
+        v.cua_espera = v.cua_espera - 1
+        if v.cua_espera <= 0
+            _mece_cua(v)
+            v.cua_espera = v.cua_ritmo
+            otra = true
+        end
+    end
+    if v.fil_si
+        v.fil_espera = v.fil_espera - 1
+        if v.fil_espera <= 0
+            veces = 1
+            if v.fil_ritmo < 4
+                veces = 5 - v.fil_ritmo
+            end
+            _mece_fil(v, veces)
+            v.fil_espera = v.fil_ritmo - 3
+            if v.fil_espera < 1
+                v.fil_espera = 1
+            end
+            otra = true
+        end
+    end
+    n = v.nota_ins
+    p = v.pr_des_va + v.vib_va
+    if not v.fija
+        n = n + v.sube + v.nota - 1
+        p = p + v.des_va
+    end
+    c.p_periodo = com_entre(_periodo_de(n) + p, 113, 3424)
+    # El ruido cambia de trozo en cada tic.
+    if otra or v.forma == 3 or v.pide != 0
+        _elige_onda(v)
+    end
+end
+
+# Apunta de dónde sale la onda que toca, con su filtro. La escribe ahx_pon_ondas().
+func _elige_onda(v: _Voz)
+    if v.forma == 3
+        v.onda_nueva = true
+        v.onda_n = 0
+        v.onda_dir = _donde(v, 8, _ONDA_RUIDO) + (v.azar & 1278)
+        a = v.azar + 2239384
+        a = ((a >> 8) & 0xFFFFFF) | ((a & 255) << 24)
+        v.azar = ((a + 782323) ^ 75) - 6735
+        return
+    end
+    n = 4 << v.onda
+    salto = 1
+    b = 0
+    if v.forma == 2
+        x = v.cua_va << (5 - v.onda)
+        if x > 32
+            x = 64 - x
+        end
+        x = com_entre(x, 1, 32)
+        salto = 32 >> v.onda
+        b = _donde(v, 4, x + 11) + ((x - 1) << 7)
+    elif v.forma == 1
+        b = _donde(v, 0, v.onda + 6) + 248 + n
+    else
+        b = _donde(v, 0, v.onda) + n - 4
+    end
+    if b != v.onda_dir or n != v.onda_n
+        v.onda_dir = b
+        v.onda_n = n
+        v.onda_salto = salto
+        v.onda_nueva = true
+    end
+end
+
+# Dónde está el grupo (por 4) que tiene esa onda con el filtro de la voz. Si no está hecha, la pide y da el del filtro más
+# cercano que la tenga, camino del 32, que las tiene todas.
+func _donde(v: _Voz, grupo: Int, onda: Int) -> Int
+    filtro = v.fil_va
+    v.pide = 0
+    if buffer_get_byte(_hechas, (filtro << 6) + onda) == 0
+        v.pide = (filtro << 6) + onda
+        while filtro != _SIN_FILTRO and buffer_get_byte(_hechas, (filtro << 6) + onda) == 0
+            if filtro < _SIN_FILTRO
+                filtro = filtro + 1
+            else
+                filtro = filtro - 1
+            end
+        end
+    end
+    return buffer_get_long(_grupos, (filtro << 4) + grupo)
+end
+
+# Escribe la onda de una voz en su trozo, si ha cambiado.
+func _escribe(v: _Voz)
+    if not v.onda_nueva
+        return
+    end
+    v.onda_nueva = false
+    b = v.bufer
+    n = v.onda_n
+    if n == 0
+        buffer_copy(b, 0, v.onda_dir, 0, AHX_BUFER)
+        return
+    end
+    if v.onda_salto == 1
+        buffer_copy(b, 0, v.onda_dir, 0, n)
+    else
+        q = v.onda_dir
+        s = v.onda_salto
+        i = 0
+        while i < n
+            buffer_set_byte(b, i, buffer_get_byte(q, 0))
+            q = q + s
+            i = i + 1
+        end
+    end
+    # Y ahora, cada vez el doble de lo que ya hay.
+    while n < AHX_BUFER
+        k = n
+        if k > AHX_BUFER - n
+            k = AHX_BUFER - n
+        end
+        buffer_copy(b, n, b, 0, k)
+        n = n + k
+    end
+end
+
+func ahx_pon_ondas()
+    _escribe(_v1)
+    _escribe(_v2)
+    _escribe(_v3)
+    _escribe(_v4)
+end
+
+func _pistas_de(v: _Voz, ahora: Int, luego: Int)
+    v.pista = buffer_get_long(_pista_de, buffer_get_byte(ahora, 0) * 4)
+    x = buffer_get_byte(ahora, 1)
+    if x > 127
+        x = x - 256
+    end
+    v.sube = x
+    v.otra = buffer_get_long(_pista_de, buffer_get_byte(luego, 0) * 4)
+end
+
+func _nueva_posicion()
+    ahora = _posiciones + mod_orden * 8
+    luego = ahora + 8
+    if mod_orden + 1 >= mod_ordenes
+        luego = _posiciones
+    end
+    _pistas_de(_v1, ahora, luego)
+    _pistas_de(_v2, ahora + 2, luego + 2)
+    _pistas_de(_v3, ahora + 4, luego + 4)
+    _pistas_de(_v4, ahora + 6, luego + 6)
+end
+
+# Una nota que esperaba (EDx) se lee cuando le toca.
+func _lee_tarde(v: _Voz, fila: Int, ritmo: Int)
+    if v.tarda_en <= 0
+        _lee(v, fila, ritmo)
+    else
+        v.tarda_en = v.tarda_en - 1
+    end
+end
+
+func ahx_tic()
+    if _acaba
+        _acaba = false
+        mod_acabada = true
+    end
+    if _espera <= 0
+        if _nueva
+            _nueva = false
+            _nueva_posicion()
+        end
+        donde = mod_fila * 3
+        _lee(_v1, mod_fila, mod_velocidad)
+        _de_todos(_v1.pista + donde)
+        _lee(_v2, mod_fila, mod_velocidad)
+        _de_todos(_v2.pista + donde)
+        _lee(_v3, mod_fila, mod_velocidad)
+        _de_todos(_v3.pista + donde)
+        _lee(_v4, mod_fila, mod_velocidad)
+        _de_todos(_v4.pista + donde)
+        _espera = mod_velocidad
+    end
+    if _v1.tarda
+        _lee_tarde(_v1, mod_fila, mod_velocidad)
+    end
+    _anda(_v1, mod_c1, mod_fila, mod_velocidad)
+    if _v2.tarda
+        _lee_tarde(_v2, mod_fila, mod_velocidad)
+    end
+    _anda(_v2, mod_c2, mod_fila, mod_velocidad)
+    if _v3.tarda
+        _lee_tarde(_v3, mod_fila, mod_velocidad)
+    end
+    _anda(_v3, mod_c3, mod_fila, mod_velocidad)
+    if _v4.tarda
+        _lee_tarde(_v4, mod_fila, mod_velocidad)
+    end
+    _anda(_v4, mod_c4, mod_fila, mod_velocidad)
+    if mod_velocidad == 0
+        return
+    end
+    _espera = _espera - 1
+    if _espera > 0
+        return
+    end
+    if not _corta
+        mod_fila = mod_fila + 1
+        if mod_fila >= _filas
+            _salta = mod_orden + 1
+            _salta_fila = 0
+            _corta = true
+        end
+    end
+    if _corta
+        _corta = false
+        mod_orden = _salta
+        mod_fila = _salta_fila
+        if _vuelve or mod_orden >= mod_ordenes
+            _vuelve = false
+            _acaba = true
+        end
+        if mod_orden >= mod_ordenes
+            mod_orden = _vuelta
+        end
+        _salta = 0
+        _salta_fila = 0
+        _nueva = true
+    end
+end

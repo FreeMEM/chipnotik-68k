@@ -10,6 +10,9 @@
 #   2. Ya han cogido la muestra: se pone lo que viene detrás, que es su bucle o silencio. Y con todo el tiempo que queda
 #      hasta el tic siguiente, se calcula lo que hará.
 #
+# En los formatos que escriben sus ondas mientras suenan (mod_ondas), copiarlas no cabe en el paso 0: la onda, el tono y
+# el volumen se ponen a la vez en el paso 2.
+#
 # El reloj no se para nunca: cada interrupción deja puesto lo que durará el intervalo de después, así que el compás no se
 # va aunque alguna llegue tarde.
 import "exec.dash"
@@ -37,10 +40,14 @@ const IO_DATOS = 34
 const IO_LARGO = 38
 # La más alta: nadie nos quita los canales a media canción.
 const PRIORIDAD = 127
+# Los tics que se llevan más de tres cuartos del tiempo, menos los que no: si llegan a tantos, son más de la mitad.
+const AHOGO_MAX = 100
 
 # Si al acabar la canción vuelve a empezar.
 var paula_repite: Bool = false
 var paula_acabada: Bool = false
+# Se ha parado sola porque calcularla se llevaba casi todo el procesador: seguir sería dejar el ordenador colgado.
+var paula_ahogada: Bool = false
 # Mientras sea true, la canción no avanza y no se oye.
 var paula_pausa: Bool = false
 # A quién avisar cuando acaba la canción, y con qué señales: las llena quien quiera esperar dormido.
@@ -74,6 +81,8 @@ var _segundo: Int = 0
 var _pico: Int = 0
 var _pulso_visto: Int = 0
 var _callada: Bool = false
+# Sube con cada tic que tarda demasiado y baja con los demás.
+var _ahogo: Int = 0
 var _quieta: Bool = false
 var _filtro: Bool = false
 var _filtro_antes: Bool = false
@@ -140,7 +149,14 @@ func _pon_voz(c: Canal, r: Int)
     if c.p_nota != 0
         poke_long(r, c.p_dir)
         poke_word(r + 4, c.p_largo)
+        poke_word(r + 6, c.p_periodo)
     end
+    if not mod_ondas
+        _pon_tono(c, r)
+    end
+end
+
+func _pon_tono(c: Canal, r: Int)
     # Paula no llega a leer más deprisa: lo que no cabe suena una octava más abajo. El 0 es lo más grave que hay.
     p = c.p_periodo
     while p > 0 and p < 108
@@ -173,6 +189,13 @@ func _calla()
     poke_word(CANAL_4 + 8, 0)
 end
 
+func _avisa_del_final()
+    paula_acabada = true
+    if paula_senales != 0
+        exec_avisa(paula_tarea, paula_senales)
+    end
+end
+
 # Calcula el tic que viene. Si la canción ha acabado, ya no suena.
 func _calcula()
     mod_tic()
@@ -184,10 +207,7 @@ func _calcula()
             _pico = 0
         else
             _callada = true
-            paula_acabada = true
-            if paula_senales != 0
-                exec_avisa(paula_tarea, paula_senales)
-            end
+            _avisa_del_final()
         end
     end
     if mod_pulso != _pulso_visto
@@ -268,12 +288,29 @@ func paula_fase()
     _pon_sigue(mod_c2, CANAL_2)
     _pon_sigue(mod_c3, CANAL_3)
     _pon_sigue(mod_c4, CANAL_4)
+    if mod_ondas
+        mod_pon_ondas()
+        _pon_tono(mod_c1, CANAL_1)
+        _pon_tono(mod_c2, CANAL_2)
+        _pon_tono(mod_c3, CANAL_3)
+        _pon_tono(mod_c4, CANAL_4)
+    end
     paula_tics = paula_tics + 1
     _calcula()
     ha_tardado = resto - _quedan()
     paula_suma = paula_suma + ha_tardado
     if ha_tardado > paula_calculo
         paula_calculo = ha_tardado
+    end
+    if ha_tardado > resto - (resto >> 2)
+        _ahogo = _ahogo + 1
+        if _ahogo > AHOGO_MAX and not _callada
+            _callada = true
+            paula_ahogada = true
+            _avisa_del_final()
+        end
+    elif _ahogo > 0
+        _ahogo = _ahogo - 1
     end
 end
 
@@ -387,6 +424,8 @@ func paula_toca()
     _pon_filtro(false)
     mod_empieza()
     paula_acabada = false
+    paula_ahogada = false
+    _ahogo = 0
     paula_pausa = false
     _quieta = false
     paula_segundos = 0

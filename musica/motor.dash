@@ -7,11 +7,13 @@ import "comun.dash"
 import "protracker.dash"
 import "filas.dash"
 import "med.dash"
+import "ahx.dash"
 
 const _NADA = 0
 const _PROTRACKER = 1
 # Los que se convierten a las filas de filas.dash.
 const _MED = 2
+const _AHX = 3
 
 var _formato: Int = _NADA
 
@@ -31,6 +33,8 @@ func _clase(ruta: String) -> Int
         if file_read(fichero, b, 4) == 4
             if buffer_equals(b, 0, 3, "MMD")
                 clase = _MED
+            elif buffer_equals(b, 0, 3, "THX")
+                clase = _AHX
             end
         end
         buffer_free(b)
@@ -44,6 +48,8 @@ func mod_mira(ruta: String) -> String
     clase = _clase(ruta)
     if clase == _MED
         return med_mira(ruta)
+    elif clase == _AHX
+        return ahx_mira(ruta)
     end
     return pt_mira(ruta)
 end
@@ -57,9 +63,15 @@ func mod_abre(ruta: String) -> Bool
     bien = false
     if clase == _MED
         bien = med_abre(ruta)
+    elif clase == _AHX
+        bien = ahx_abre(ruta)
     else
         bien = pt_abre(ruta)
     end
+    if clase != _AHX
+        ahx_olvida_ondas()
+    end
+    mod_ondas = clase == _AHX
     if bien
         _formato = clase
     end
@@ -70,6 +82,8 @@ end
 func mod_lee_muestras(memoria: Int) -> Bool
     if _formato == _MED
         return med_lee_muestras(memoria)
+    elif _formato == _AHX
+        return ahx_lee_muestras(memoria)
     end
     return pt_lee_muestras(memoria)
 end
@@ -91,6 +105,8 @@ func mod_empieza()
         pt_empieza()
     elif _formato == _MED
         fil_empieza()
+    elif _formato == _AHX
+        ahx_empieza()
     end
 end
 
@@ -100,7 +116,14 @@ func mod_tic()
         pt_tic()
     elif _formato == _MED
         fil_tic()
+    elif _formato == _AHX
+        ahx_tic()
     end
+end
+
+# Con mod_ondas, escribe en la memoria chip las ondas del último tic. También corre en la interrupción.
+func mod_pon_ondas()
+    ahx_pon_ondas()
 end
 
 # Da por no oída toda la canción: para repetirla sin que se note.
@@ -109,6 +132,8 @@ func mod_olvida_visto()
         pt_olvida_visto()
     elif _formato == _MED
         fil_olvida_visto()
+    elif _formato == _AHX
+        ahx_olvida_visto()
     end
 end
 
@@ -121,8 +146,27 @@ func mod_cierra()
     elif _formato == _MED
         med_cierra()
         fil_cierra()
+    elif _formato == _AHX
+        ahx_cierra()
     end
     _formato = _NADA
+end
+
+# Con mod_ondas, prepara una onda de las que faltan. false si ya están todas. La canción puede empezar antes. En el Amiga
+# se usa ondas_prepara(), de amiga/ondas.dash, que es más rápida.
+func mod_prepara() -> Bool
+    if not mod_ondas or not ahx_busca_onda()
+        return false
+    end
+    ahx_filtra()
+    ahx_onda_hecha()
+    return true
+end
+
+# Suelta también lo que se guarda de una canción para la siguiente: al parar del todo.
+func mod_olvida()
+    mod_cierra()
+    ahx_olvida_ondas()
 end
 
 # --- Lo que dura ---
@@ -142,6 +186,8 @@ func mod_mide_empieza()
         pt_mide_empieza()
     elif _formato == _MED
         fil_mide_empieza()
+    elif _formato == _AHX
+        ahx_mide_empieza()
     end
 end
 
@@ -151,8 +197,10 @@ func mod_mide(filas: Int) -> Bool
     while i < filas and mid_visto != 0
         if _formato == _PROTRACKER
             pt_mide_fila()
-        else
+        elif _formato == _MED
             fil_mide_fila()
+        else
+            ahx_mide_fila()
         end
         i = i + 1
     end

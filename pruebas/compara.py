@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker y OctaMED.
+"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker, OctaMED y AHX.
 
     pruebas/compara.py cancion.mod [carpeta ...] [--detalle N] [--amiga]
 
@@ -41,10 +41,19 @@ CORRIGE = [
      "if desliza and (v.activa or m.es_mod or m.es_med) and c.periodo > 0 {"),
     # Un arpegio desde más arriba de la última nota de la tabla no hace nada.
     ("musica/motor_xm.pacto", "if arp != 0 { hz =", "if arp != 0 and not m.es_mod { hz ="),
+    # Esto no es que esté mal: los filtros de los AHX, con los enteros que se usan aquí, para que las ondas salgan iguales.
+    ("musica/ahx.pacto", "let q = (25 + f * 9).to_f64() * 0.0125;", "let q: I32 = ((25 + f * 9) * 256 + 2) / 5;"),
+    ("musica/ahx.pacto", "let mut medio = 0.0;", "let mut medio: I32 = 0;"),
+    ("musica/ahx.pacto", "let mut bajo = 0.0;", "let mut bajo: I32 = 0;"),
+    ("musica/ahx.pacto", "let alto = tope_f(base[en + i].to_f64() - medio - bajo);",
+     "let muestra: I32 = base[en + i];\n                    let alto = tope(muestra * 256 - medio - bajo, -32768, 32512);"),
+    ("musica/ahx.pacto", "medio = tope_f(medio + alto * q);", "medio = tope(medio + ((alto * q + 2048) >> 12), -32768, 32512);"),
+    ("musica/ahx.pacto", "bajo = tope_f(bajo + medio * q);", "bajo = tope(bajo + ((medio * q + 2048) >> 12), -32768, 32512);"),
+    ("musica/ahx.pacto", "bajas.push(bajo.to_i64()); altas.push(alto.to_i64());", "bajas.push(bajo >> 8); altas.push(alto >> 8);"),
 ]
 
 
-FORMATOS = ("mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
+FORMATOS = ("ahx", "thx", "mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
 
 
 def construye(tal_cual: bool) -> None:
@@ -56,7 +65,7 @@ def construye(tal_cual: bool) -> None:
                            stdout=subprocess.DEVNULL)
     ref = OBRA / ("ref_tal_cual" if tal_cual else "ref")
     fuente = AQUI / "pruebas/traza_mod.pacto"
-    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/voces.pacto"):
+    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/ahx.pacto", CHIPNOTIK / "musica/voces.pacto"):
         shutil.rmtree(ref, ignore_errors=True)
         for d in ("musica", "maquinas", "comun", "bibliotecas"):
             shutil.copytree(CHIPNOTIK / d, ref / d)
@@ -105,8 +114,37 @@ def lee(linea: str, de_dash: bool):
     return cab, voces
 
 
+def compara_ahx(mia: list, suya: list, detalle: int):
+    """Como compara(), para los AHX: el periodo, el volumen y ocho bytes de la onda de cada voz."""
+    fallos = collections.Counter()
+    # Chipnotik da por acabada la canción al empezar la última fila cuando esta vuelve atrás; aquí se oye entera.
+    if not 0 <= len(mia) - len(suya) <= 256 and len(suya) < 30000:
+        fallos["dura"] += 1
+    for t, (a, b) in enumerate(zip(mia, suya)):
+        clases = []
+        va, vb = a.split("|"), b.split("|")
+        if va[0].split()[1] != vb[0].split()[1]:
+            clases.append("tempo")
+        for c, (x, y) in enumerate(zip(va[1:], vb[1:])):
+            p, q = x.split(), y.split()
+            if p[0] != q[0]:
+                clases.append(f"periodo c{c + 1}")
+            if p[1] != q[1]:
+                clases.append(f"volumen c{c + 1}")
+            if p[-1] != q[-1]:
+                clases.append(f"onda c{c + 1}")
+        for clase in clases:
+            fallos[clase.split(" c")[0]] += 1
+        if clases and detalle > 0:
+            detalle -= 1
+            print(f"    tic {t}: {', '.join(clases)}\n      Dash      {a}\n      Chipnotik {b}")
+    return fallos, min(len(mia), len(suya)), 0
+
+
 def compara(ruta: Path, mia: list, suya: list, detalle: int):
     """Las diferencias por clase, y cuántos tics y notas se han mirado."""
+    if ruta.read_bytes()[:3] == b"THX":
+        return compara_ahx(mia, suya, detalle)
     es_mod = ruta.read_bytes()[:3] != b"MMD"
     donde = muestras(ruta) if es_mod else {}
     fallos = collections.Counter()

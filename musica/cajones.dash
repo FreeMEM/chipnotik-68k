@@ -25,7 +25,7 @@ func cajon_es(ruta: String) -> Bool
 end
 
 # Lo que llevan en el nombre las canciones que se saben tocar. En el Amiga, lo normal es que vaya delante: "mod.nombre".
-var _nombres: [String] = ["MOD", "MED", "MMD0", "MMD1", "MMD2", "MMD3"]
+var _nombres: [String] = ["MOD", "MED", "MMD0", "MMD1", "MMD2", "MMD3", "AHX", "THX"]
 
 # Si un fichero que se llama así parece una canción.
 func cajon_parece(nombre: String) -> Bool

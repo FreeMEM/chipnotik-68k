@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Compara lo que suena en el Amiga emulado (pruebas/amiga.py --graba) con lo que hace openmpt123 del mismo módulo.
+"""Compara lo que suena en el Amiga emulado (pruebas/amiga.py --graba) con lo que hace openmpt123 del mismo módulo, o con
+otro WAV a 48000 Hz: para los AHX, el que hace a_wav.pacto de Chipnotik.
 
-    pruebas/sonido.py grabado.wav cancion.mod [segundos]
+    pruebas/sonido.py grabado.wav cancion.mod|otro.wav [segundos]
 
 Alinea las dos y dice, para cada lado, cuánto se parecen sus espectros cada 23 milésimas (1 es idéntico) y cuánto se va
-el compás a lo largo de la canción. Pide numpy y openmpt123.
+el compás a lo largo de la canción. Y para las ondas hechas al vuelo, que se suman según en qué punto pille a cada una, lo
+mismo en mono y por tercios de octava. Pide numpy y openmpt123.
 """
 
 import subprocess
@@ -45,6 +47,23 @@ def espectro(x):
     return np.log10(t + t.max() * 1e-3 + 1e-9)
 
 
+def por_tercios(a, b):
+    """Cuánto se parecen, en mono, la fuerza de cada tercio de octava y cómo cambia con el tiempo."""
+    n = 4096
+    f = np.fft.rfftfreq(n, 1 / HZ)
+    cortes = [80 * 2 ** (k / 3) for k in range(20)]
+    bandas = [(f >= p) & (f < q) for p, q in zip(cortes, cortes[1:]) if ((f >= p) & (f < q)).any()]
+
+    def fuerza(x):
+        t = np.array([np.abs(np.fft.rfft(x[i:i + n] * np.hanning(n))) ** 2 for i in range(0, len(x) - n, 480)])
+        t = np.stack([t[:, b].mean(axis=1) for b in bandas], axis=1)
+        return np.log10(t + t.max() * 1e-5)
+
+    a, b = fuerza(a.sum(axis=1)), fuerza(b.sum(axis=1))
+    m = min(len(a), len(b)) - 20
+    return max(np.corrcoef(a[max(0, d):][:m].ravel(), b[max(0, -d):][:m].ravel())[0, 1] for d in range(-15, 16))
+
+
 def desfase(a, b, margen):
     """Cuántos instantes hay que quitar de a para que cuadre con b."""
     n = 1 << int(np.ceil(np.log2(len(a) + len(b))))
@@ -54,7 +73,7 @@ def desfase(a, b, margen):
 
 
 def main():
-    mio, suyo = abre(sys.argv[1]), openmpt(sys.argv[2])
+    mio, suyo = abre(sys.argv[1]), (abre if sys.argv[2].endswith(".wav") else openmpt)(sys.argv[2])
     if np.abs(mio).max() == 0:
         print("la grabación está en silencio")
         return 1
@@ -92,6 +111,7 @@ def main():
             continue
         print(f"  {nombre}: parecido {np.mean(iguales[lado]):.3f} (el 5 % peor, por debajo de "
               f"{np.quantile(iguales[lado], 0.05):.3f}); con el lado contrario, {np.mean(cruzados[lado]):.3f}")
+    print(f"  en mono y por tercios de octava: {por_tercios(mio, suyo):.3f}")
     print("  compás, en milésimas de segundo: " + " ".join(f"{x:.0f}" for x in va))
     return 0
 

@@ -81,6 +81,9 @@ var mod_tempo: Int = 125
 var mod_pulso: Int = 32000
 # El filtro de agudos del Amiga, encendido.
 var mod_filtro: Bool = false
+# Las ondas se escriben en la memoria chip mientras suenan: en cada tic hay que llamar a mod_pon_ondas() (motor.dash) justo
+# antes de ponerle a Paula el tono y el volumen.
+var mod_ondas: Bool = false
 
 # Para medir lo que dura, aparte de lo que esté sonando (mod_mide, en motor.dash). mid_visto es un búfer con las filas
 # vistas y, detrás, 12 bytes para lo que lleve cada canal; con 0, no se está midiendo.

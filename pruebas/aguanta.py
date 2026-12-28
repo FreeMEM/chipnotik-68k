@@ -26,11 +26,11 @@ TICS = 4000
 
 # Apunta los búferes que se piden y mira que cada acceso caiga entero en uno.
 VIGILA = """
-static struct { char *p; long n; } _vig[64];
+static struct { char *p; long n; } _vig[512];
 static void _vig_mal(const char *q, long d, long n) { fprintf(stderr, "FUERA %s %ld %ld\\n", q, d, n); fflush(stdout); _Exit(99); }
 static void _vig_mira(void *b, long d, long n) {
     int i;
-    for (i = 0; i < 64; i++) if (_vig[i].p && (char *)b >= _vig[i].p && (char *)b <= _vig[i].p + _vig[i].n) {
+    for (i = 0; i < 512; i++) if (_vig[i].p && (char *)b >= _vig[i].p && (char *)b <= _vig[i].p + _vig[i].n) {
         if ((char *)b + d < _vig[i].p || (char *)b + d + n > _vig[i].p + _vig[i].n) _vig_mal("de su sitio", d, n);
         return;
     }
@@ -38,13 +38,13 @@ static void _vig_mira(void *b, long d, long n) {
 }
 static void *_vig_apunta(void *p, long n) {
     int i;
-    for (i = 0; i < 64; i++) if (!_vig[i].p || _vig[i].p == (char *)p) { _vig[i].p = p; _vig[i].n = n; return p; }
+    for (i = 0; i < 512; i++) if (!_vig[i].p || _vig[i].p == (char *)p) { _vig[i].p = p; _vig[i].n = n; return p; }
     _vig_mal("sin apuntar", 0, n);
     return p;
 }
 static void _vig_quita(void *p) {
     int i;
-    for (i = 0; i < 64; i++) if (p && _vig[i].p == (char *)p) { _vig[i].p = 0; return; }
+    for (i = 0; i < 512; i++) if (p && _vig[i].p == (char *)p) { _vig[i].p = 0; return; }
 }
 #define _vig_lee(f, b, n) ({ long _vig_n = (n); if (_vig_n > 0) _vig_mira((void *)(unsigned long)(b), 0, _vig_n); Read(f, b, _vig_n); })
 """
@@ -68,6 +68,8 @@ def construye(sale: Path) -> None:
         # Lo que se llena de una vez, lo que se lee del fichero y lo que se suelta.
         for busca, pone in ((r"(static void _dash_buffer_fill\(APTR buffer, LONG offset, LONG length, UBYTE value\) \{\n)",
                              r"\1    if (length > 0) _vig_mira(buffer, offset, length);\n"),
+                            (r"(static void _dash_buffer_copy\([^)]*\) \{\n)",
+                             r"\1    if (length > 0) { _vig_mira(dest, dest_offset, length); _vig_mira(src, src_offset, length); }\n"),
                             (r"(static void _dash_free_buffer\(APTR buffer\) \{\n)", r"\1    _vig_quita(buffer);\n"),
                             (r"\bRead\((?=\w*fichero)", "_vig_lee(")):
             c, veces = re.subn(busca, pone, c)
@@ -96,7 +98,7 @@ def prueba(programa: Path, ruta: Path, semilla: int):
         f = Path(d) / "roto"
         f.write_bytes(rompe(semilla, ruta.read_bytes()))
         try:
-            r = subprocess.run([programa, f, str(TICS)], capture_output=True, timeout=60)
+            r = subprocess.run([programa, f, str(TICS), *(["tarde"] if semilla & 1 else [])], capture_output=True, timeout=60)
         except subprocess.TimeoutExpired:
             return f"{ruta.name} {semilla}: no acaba", False
         sale = r.stdout.decode("latin-1")

@@ -1,0 +1,91 @@
+# Filtra las ondas de los AHX: lo mismo que ahx_filtra(), de musica/ahx.dash, en ensamblador. Son cientos de miles de
+# cuentas, y en un A500 se notan. pruebas/ondas.dash mira que las dos den lo mismo.
+import "../musica/comun.dash"
+import "../musica/ahx.dash"
+
+# Todo va por 256. d2 y d3 son lo que recuerda el filtro (el medio y lo grave); d4, lo agudo de esta muestra.
+asm func ondas_filtra(de: Int, n: Int, grave: Int, agudo: Int, fuerza: Int) in a0 = de, d0 = n, a1 = grave, a2 = agudo, d1 = fuerza uses d2-d7/a3
+    subq.l  #4,sp
+    clr.w   2(sp)
+    move.l  #32512,d6
+    move.l  #-32768,d7
+    move.w  #2048,a3
+    moveq   #0,d2
+    moveq   #0,d3
+    subq.w  #1,d0
+    move.l  a0,-(sp)
+    move.w  d0,-(sp)
+    bsr.s   .vuelta1
+    move.w  (sp)+,d0
+    move.l  (sp)+,a0
+.vuelta2:
+    move.b  (a0)+,2(sp)
+    move.w  2(sp),d4
+    bsr.s   .paso
+    move.w  d3,(sp)
+    move.b  (sp),(a1)+
+    move.w  d4,(sp)
+    move.b  (sp),(a2)+
+    dbf     d0,.vuelta2
+    addq.l  #4,sp
+    bra.s   .fin
+.vuelta1:
+    move.b  (a0)+,d4
+    ext.w   d4
+    asl.w   #8,d4
+    bsr.s   .paso
+    dbf     d0,.vuelta1
+    rts
+.paso:
+    ext.l   d4
+    sub.l   d2,d4
+    sub.l   d3,d4
+    cmp.l   d6,d4
+    ble.s   .a1
+    move.l  d6,d4
+.a1:
+    cmp.l   d7,d4
+    bge.s   .a2
+    move.l  d7,d4
+.a2:
+    move.w  d4,d5
+    muls    d1,d5
+    add.l   a3,d5
+    asr.l   #8,d5
+    asr.l   #4,d5
+    add.l   d5,d2
+    cmp.l   d6,d2
+    ble.s   .m1
+    move.l  d6,d2
+.m1:
+    cmp.l   d7,d2
+    bge.s   .m2
+    move.l  d7,d2
+.m2:
+    move.w  d2,d5
+    muls    d1,d5
+    add.l   a3,d5
+    asr.l   #8,d5
+    asr.l   #4,d5
+    add.l   d5,d3
+    cmp.l   d6,d3
+    ble.s   .g1
+    move.l  d6,d3
+.g1:
+    cmp.l   d7,d3
+    bge.s   .g2
+    move.l  d7,d3
+.g2:
+    rts
+.fin:
+end
+
+# Prepara una onda de las que le faltan a la canción. false si ya están todas.
+func ondas_prepara() -> Bool
+    if not mod_ondas or not ahx_busca_onda()
+        return false
+    end
+    ondas_filtra(ahx_de, ahx_n, ahx_grave, ahx_agudo, ahx_fuerza)
+    ahx_onda_hecha()
+    return true
+end

@@ -1,0 +1,60 @@
+# Mira que el filtro en ensamblador de amiga/ondas.dash dé lo mismo que el de musica/ahx.dash. Se corre en el Amiga.
+#
+#     ondas cancion.ahx [cada]
+#
+# Prueba una de cada tantas ondas de las que usa la canción (7 si no se dice) y mide lo que tarda cada uno.
+import "../musica/motor.dash"
+import "../musica/ahx.dash"
+import "../amiga/ondas.dash"
+
+Main
+    if arg_count() < 1 or not mod_abre(arg(0))
+        Print "uso: ondas cancion.ahx [cada]"
+        program_exit(10)
+    end
+    cada = 7
+    if arg_count() > 1
+        cada = Int(arg(1))
+    end
+    memoria = buffer_alloc(mod_bytes_muestras)
+    a = buffer_alloc(1920)
+    b = buffer_alloc(1920)
+    if memoria == 0 or a == 0 or b == 0 or not mod_lee_muestras(memoria)
+        Print "no hay memoria"
+        program_exit(20)
+    end
+    n = 0
+    miradas = 0
+    mal = 0
+    lento = 0
+    rapido = 0
+    while ahx_busca_onda()
+        if n % cada == 0
+            t = time_ms()
+            ahx_filtra()
+            lento = lento + time_ms() - t
+            t = time_ms()
+            ondas_filtra(ahx_de, ahx_n, a, b, ahx_fuerza)
+            rapido = rapido + time_ms() - t
+            miradas = miradas + 1
+            i = 0
+            while i < ahx_n
+                if buffer_get_byte(a, i) != buffer_get_byte(ahx_grave, i) or buffer_get_byte(b, i) != buffer_get_byte(ahx_agudo, i)
+                    mal = mal + 1
+                    break
+                end
+                i = i + 1
+            end
+        end
+        ahx_onda_hecha()
+        n = n + 1
+    end
+    Print "#{n} ondas, #{miradas} miradas, #{mal} mal; en Dash #{lento} ms, en ensamblador #{rapido} ms"
+    buffer_free(a)
+    buffer_free(b)
+    mod_olvida()
+    buffer_free(memoria)
+    if mal > 0
+        program_exit(20)
+    end
+end

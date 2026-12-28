@@ -1,5 +1,6 @@
 module pruebas.traza_mod level 1
 
+use musica.ahx
 use musica.fichero
 use musica.med
 use musica.mod
@@ -12,13 +13,40 @@ use musica.motor_xm
 // Lee nombres de fichero (dentro de --root) hasta una línea vacía. De cada uno, una línea "M" y luego una por tic:
 // pulsos por minuto por 256, si ya acabó y si el filtro está encendido; y por cada canal, periodo, volumen, si la voz
 // sigue sonando y, si empieza una nota, "n" con la muestra, el byte desde el que suena, cuántos quedan, cuántos se
-// repiten después y una suma de los 64 primeros.
+// repiten después y una suma de los 64 primeros; o, si es un AHX, "w" y ocho bytes de la onda que se oye.
 
 fn si(b: Bool) -> Text { if b { "1" } else { "0" } }
 
 fn abre(d: ref List[U8]) -> Option[Modulo] effects { alloc } {
     if med.es(ref d) { return med.leer(ref d); }
     mod.leer(ref d)
+}
+
+/// Un AHX, que tiene su propio motor: de cada voz, periodo, volumen y ocho bytes de la onda que se oye.
+fn traza_ahx(c: ref Key[Console], d: ref List[U8]) effects { console.print, alloc } {
+    let mut a = ahx.monta(ref d, 0, 44100);
+    c.print("M 4 " + a.cuantas.to_text() + " 0");
+    let pulso: I64 = (a.hz * 640.0 + 0.5).to_i64();
+    let mut n: U64 = 0;
+    let mut nada: List[F32] = [0.0, 0.0];
+    while n < 30000 and not a.acabada {
+        a.falta = 0.0;
+        // Un solo instante hace un tic y nada más.
+        nada[0] = 0.0;
+        nada[1] = 0.0;
+        ahx.rellena(mut a, mut nada, 1);
+        let mut s = "T " + pulso.to_text() + " " + si(a.acabada) + " 0";
+        for i in 0..4 {
+            let v = ref a.voces[i];
+            s = s + "|" + v.periodo.to_text() + " " + v.volumen.to_text() + " 1 w";
+            for k in 0..8 {
+                let x = v.buf[if k == 7 { 639 } else { k * 5 + k * k }];
+                s = s + (x & 255).to_text() + ",";
+            }
+        }
+        c.print(s);
+        n += 1;
+    }
 }
 
 /// Los pulsos por minuto de un tempo, por 256.
@@ -36,7 +64,7 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
             match fichero.lee(ref disco, ref nombre) {
                 Err(e) => { c.print("ERROR no se lee"); let _e = e; },
                 Ok(d) => {
-                    match abre(ref d) {
+                    if ahx.es(ref d) { traza_ahx(ref c, ref d); } else { match abre(ref d) {
                         None => { c.print("ERROR no se conoce"); },
                         Some(m) => {
                             c.print("M " + m.canales.to_text() + " " + m.ordenes.len().to_text() + " " + m.patrones.len().to_text());
@@ -76,7 +104,7 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
                                 let _resto = motor_xm.avanza(ref m, mut e, falta);
                             }
                         },
-                    }
+                    } }
                 },
             }
         }

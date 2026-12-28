@@ -9,7 +9,7 @@ ordenadores y consolas de 8 y 16 bits.
 
 ## Cómo va
 
-Acaba de empezar: todavía no hay nada que descargar. Toca por Paula módulos de ProTracker y OctaMED de cuatro canales, con su ventana MUI (pide un
+Acaba de empezar: todavía no hay nada que descargar. Toca por Paula módulos de ProTracker y OctaMED de cuatro canales, y canciones de AHX, con su ventana MUI (pide un
 68020), desde el Shell (`Chipnotik cancion.mod`) o por su puerto ARexx ([docs/AREXX.md](docs/AREXX.md)). De momento solo se ha probado en
 Amigas emulados. Los pasos están en [docs/PLAN.md](docs/PLAN.md).
 

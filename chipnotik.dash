@@ -119,6 +119,10 @@ Main
     ventana_al_dia()
 
     while not mando_adios
+        if toca_estado() != PARADO and toca_prepara(50)
+            # Quedan ondas por preparar: se atiende lo que haya llegado, sin dormirse, y se sigue.
+            exec_avisa(paula_tarea, paula_senales)
+        end
         senales = paula_senales | rexx_signal()
         if ventana_hay()
             if not ventana_atiende(senales)

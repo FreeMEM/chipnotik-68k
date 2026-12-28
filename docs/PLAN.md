@@ -5,7 +5,7 @@ Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase l
 1. **Un módulo suena.** *Hecho, en el emulador; falta oírlo en un Amiga de verdad.* `Chipnotik cancion.mod [REPITE] [MIDE]`, y Ctrl-C para parar. Lo que se sabe, más abajo.
 2. **Que se deje mandar.** *Hecho, en el emulador.* El puerto ARexx `CHIPNOTIK`, con sus órdenes en [AREXX.md](AREXX.md), y una sola copia en marcha: la segunda le pasa los ficheros a la primera. Es lo que usará Tachyon.
 3. **Ventana.** *Hecho, en el emulador.* Con MUI: la canción, el tiempo, los mandos y la lista, a la que se le sueltan ficheros o cajones. Donde no hay MUI o un 68020, sigue sirviendo desde el Shell.
-4. **Más formatos de Amiga** que cuestan poca CPU, por cuántas canciones hay en el catálogo: OctaMED de cuatro canales (*hecho, en el emulador*), AHX, SoundFX y Future Composer.
+4. **Más formatos de Amiga** que cuestan poca CPU, por cuántas canciones hay en el catálogo: OctaMED de cuatro canales y AHX (*hechos, en el emulador*), SoundFX y Future Composer.
 5. **Chips de otras máquinas** cuando la CPU llegue: AY (Spectrum, CPC, Atari ST, MSX) y SID. Medir en 68030, 68060 y PiStorm antes de prometer nada.
 
 ## Cómo quedó el paso 1
@@ -50,6 +50,15 @@ Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten es
 - Suena como en openmpt123 (parecido de 0,80 a 0,94), y cuesta lo mismo que un módulo de ProTracker: un 12 % de un A500 y un 5 % de un A1200.
 - 1975 copias rotas, con las direcciones de dentro cambiadas, sin tocar nada fuera de su sitio.
 - No toca, y lo dice: los de más de cuatro canales (los de ocho del Amiga y los que mezclan) y los comprimidos (MMDC). Los sonidos hechos con su sintetizador callan, y avisa. Los hechos para el mezclador que caben en cuatro canales suenan, avisando de que puede no ser igual. Una muestra de más de 128 KB se corta ahí, que es lo que toca Paula de una vez.
+
+**AHX** (y THX):
+
+- No lleva muestras: cuatro ondas en memoria chip, 2,5 KB, que se reescriben mientras suenan. Las ondas pasadas por los filtros (hasta 400 KB en las canciones que los usan todos) las prepara el programa, no la interrupción: segundo y medio antes de empezar y el resto mientras suena, primero las que se piden. Hasta que una está, suena la del filtro más parecido. Las pesadas empiezan en 2,5 segundos en un A500 y en menos de 2 en un A1200.
+- Igual que Chipnotik en 83 canciones, tic a tic: tempo, periodo, volumen y ocho bytes de cada onda. Chipnotik filtra con decimales y aquí con enteros, así que se compara con una copia suya que usa los mismos enteros. Con unos pocos filtros, que oscilan solos, la onda no puede ser idéntica a la de los decimales.
+- El compilado para 68000 da lo mismo que en el PC en 6 canciones, y el filtro en ensamblador, lo mismo que en Dash. Grabado en un A500 emulado y comparado con Chipnotik voz a voz, por tercios de octava: de 0,94 a 0,99.
+- Cuesta más que un módulo: entre un 35 y un 50 % de un A500 y un 16 % de un A1200. Mientras prepara ondas usa lo que quede libre, a medias con los demás programas: en un A500, entre 30 y 45 segundos en una de las más cargadas. Las hay a 100, 150 y 200 veces por segundo: si calcular se come el ordenador, la canción se para sola y lo dice.
+- 1992 copias rotas sin tocar nada fuera de su sitio, también preparando las ondas mientras suena.
+- De las que llevan varias canciones dentro toca solo la primera.
 
 ## La web, igual que en el Chipnotik de escritorio
 

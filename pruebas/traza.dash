@@ -4,11 +4,12 @@
 #     traza cancion.mod [tics] [suma]
 #
 # Con "suma" solo escribe cuántos tics hizo y una suma de control de todo, que tiene que salir igual en el PC y en el
-# Amiga: escribirlo entero en un Amiga tarda mucho.
+# Amiga: escribirlo entero en un Amiga tarda mucho. Con "tarde", las ondas de los AHX se preparan mientras suena.
 #
 # Una línea por tic: pulsos por minuto por 256, si ya acabó y si el filtro está encendido; y por cada canal,
 # periodo, volumen y, si empieza una nota, "n" con dónde, cuántas palabras y una suma de los 64 primeros bytes; si cambia
-# lo que viene detrás, "b" con dónde y cuántas palabras. Las direcciones son desde la primera muestra; el silencio cae justo detrás de la última.
+# lo que viene detrás, "b" con dónde y cuántas palabras. En los AHX, "w" y ocho bytes de la onda que se oye. Las
+# direcciones son desde la primera muestra; el silencio cae justo detrás de la última.
 import "../musica/comun.dash"
 import "../musica/motor.dash"
 
@@ -37,6 +38,28 @@ func canal(c: Canal) -> String
     end
     c.p_nota = 0
     c.p_sigue = 0
+    return s
+end
+
+# Con las ondas que se escriben mientras suenan, unos cuantos bytes de la que se oye.
+func trozo(n: Int, k: Int) -> Int
+    x = k * 5 + k * k
+    if k == 7
+        x = 639
+    end
+    return buffer_get_byte(memoria, n * 640 + x)
+end
+
+func ondas(n: Int) -> String
+    if not mod_ondas
+        return ""
+    end
+    s = " w"
+    k = 0
+    while k < 8
+        s = s + "#{trozo(n, k)},"
+        k = k + 1
+    end
     return s
 end
 
@@ -98,16 +121,28 @@ Main
         Print "ERROR al leer las muestras"
         program_exit(5)
     end
+    # Con "tarde", las ondas de los AHX se preparan una por tic, mientras suena.
+    tarde = arg_count() > 2 and arg(2) == "tarde"
+    while not tarde and mod_prepara()
+        continue
+    end
     Print "M #{mod_canales} #{mod_ordenes} #{mod_patrones} #{mod_bytes_muestras}"
     mod_empieza()
-    entera = arg_count() < 3
+    entera = arg_count() < 3 or tarde
     n = 0
     while n < tope and not mod_acabada
         mod_tic()
+        if tarde
+            mod_prepara()
+        end
+        if mod_ondas
+            mod_pon_ondas()
+        end
         n = n + 1
         if entera
             s = "T #{mod_pulso} #{si(mod_acabada)} #{si(mod_filtro)}"
-            s = s + canal(mod_c1) + canal(mod_c2) + canal(mod_c3) + canal(mod_c4)
+            s = s + canal(mod_c1) + ondas(0) + canal(mod_c2) + ondas(1)
+            s = s + canal(mod_c3) + ondas(2) + canal(mod_c4) + ondas(3)
             Print s
         else
             apunta(mod_pulso)
@@ -116,6 +151,13 @@ Main
             suma_canal(mod_c2)
             suma_canal(mod_c3)
             suma_canal(mod_c4)
+            if mod_ondas
+                k = 0
+                while k < 32
+                    apunta(trozo(k & 3, k >> 2))
+                    k = k + 1
+                end
+            end
         end
     end
     if not entera

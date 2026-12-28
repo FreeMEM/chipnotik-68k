@@ -70,9 +70,27 @@ def rompe_med(r, b: bytearray) -> None:
             b[donde:donde + 2] = r.choice([0, 1, 255, 0x7FFF, 0xFFFF, r.getrandbits(16)]).to_bytes(2, "big")
 
 
+def rompe_ahx(r, b: bytearray) -> None:
+    """De un AHX se estropean las cuentas de la cabecera, la lista de posiciones y los programas de los instrumentos."""
+    lista = 14 + b[13] * 2
+    pistas = lista + ((b[6] & 15) << 8 | b[7]) * 8
+    instrumentos = pistas + (b[11] + 1) * b[10] * 3
+    for _ in range(r.choice([0, 0, 1, 2])):
+        b[r.randrange(4, 14)] = r.choice([0, 1, 63, 64, 127, 128, 255, r.randrange(256)])
+    for desde, hasta in ((lista, pistas), (instrumentos, len(b))):
+        for _ in range(r.choice([0, 1, 10, 100])):
+            if desde < hasta <= len(b):
+                b[r.randrange(desde, hasta)] = r.choice([0, 1, 63, 64, 127, 128, 255, r.randrange(256)])
+
+
 def rompe(semilla: int, d: bytes) -> bytes:
     r = random.Random(semilla)
     b = bytearray(d)
+    if d[:3] == b"THX":
+        rompe_ahx(r, b)
+        if r.random() < 0.2:
+            b = b[:r.randrange(4, len(b))]
+        return bytes(b)
     if d[:3] == b"MMD":
         rompe_med(r, b)
     for _ in range(r.choice([1, 5, 40, 300])):

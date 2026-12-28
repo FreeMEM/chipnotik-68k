@@ -3,6 +3,7 @@
 import "aviso.dash"
 import "exec.dash"
 import "paula.dash"
+import "ondas.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
 import "../musica/lista.dash"
@@ -10,6 +11,8 @@ import "../musica/lista.dash"
 const PARADO = 0
 const SONANDO = 1
 const EN_PAUSA = 2
+# Los milisegundos que se dedican a preparar ondas antes de empezar; las que falten, mientras suena.
+const PREPARA_ANTES = 1500
 
 var toca_error: String = ""
 # Si al acabar la lista vuelve a empezar.
@@ -24,12 +27,15 @@ var _estado: Int = PARADO
 var _chip: Int = 0
 var _chip_bytes: Int = 0
 var _empezo: Int = 0
+# Lo que ha tardado en abrirse la de ahora.
+var _tardo: Int = 0
 
 func toca_estado() -> Int
     return _estado
 end
 
 func _cuenta_medidas()
+    cuenta("#{_tardo} ms en abrirla")
     ms = time_ms() - _empezo
     if ms > 0 and paula_tics > 0
         # 709 pulsos por milésima de segundo.
@@ -55,12 +61,24 @@ end
 # Para y lo devuelve todo, también los canales: otro programa puede sonar.
 func toca_para()
     _suelta_cancion()
+    mod_olvida()
     paula_cierra()
 end
 
 func _no_suena(motivo: String) -> Bool
     toca_para()
     toca_error = motivo
+    return false
+end
+
+# Prepara durante esos milisegundos las ondas que le falten a la canción. Da true si quedan.
+func toca_prepara(ms: Int) -> Bool
+    empieza = time_ms()
+    while ondas_prepara()
+        if time_ms() - empieza >= ms
+            return true
+        end
+    end
     return false
 end
 
@@ -84,6 +102,7 @@ func toca_esta() -> Bool
         return false
     end
     _suelta_cancion()
+    _tardo = time_ms()
     if not mod_abre(ruta)
         return _no_suena(ruta + ": " + mod_error)
     end
@@ -96,12 +115,14 @@ func toca_esta() -> Bool
     if not mod_lee_muestras(_chip)
         return _no_suena(ruta + ": " + mod_error)
     end
+    toca_prepara(PREPARA_ANTES)
     if not paula_abierta() and not paula_abre()
         return _no_suena("no puede sonar: " + paula_error)
     end
     toca_mira_repite()
     paula_toca()
     _empezo = time_ms()
+    _tardo = _empezo - _tardo
     _estado = SONANDO
     toca_van = toca_van + 1
     cuenta("#{mod_titulo} (#{mod_firma}, #{mod_ordenes} posiciones)")
@@ -197,6 +218,13 @@ end
 
 # La canción ha acabado sola: la siguiente, o el principio si se repite. false si ya no queda nada, y entonces está parado.
 func toca_acabo() -> Bool
+    if paula_ahogada
+        avisa("#{lista_ruta()}: este ordenador no llega a tocarla")
+        if lista_total() == 1
+            toca_para()
+            return false
+        end
+    end
     if toca_otra(1)
         return true
     end
