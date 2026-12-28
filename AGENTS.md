@@ -26,3 +26,4 @@ Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de P
 - `pruebas/interrupcion.py`: que nada de la interrupción pida memoria.
 - `pruebas/convive.py build/Chipnotik larga.mod corta.mod`: canales cogidos, Ctrl-C y memoria devuelta.
 - `pruebas/amiga.py [--maquina a500|coffin|coffin-fsuae] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.
+- `pruebas/libre.dash`: lo que le queda libre al procesador; con Chipnotik de fondo y sin él, dice lo que cuesta de verdad.

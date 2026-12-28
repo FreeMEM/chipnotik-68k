@@ -1,0 +1,16 @@
+# Cuenta cuántas vueltas da un bucle en diez segundos: lo que le queda libre al procesador. Se corre con Chipnotik
+# sonando de fondo y sin él; la diferencia es lo que cuesta de verdad, con interrupciones y todo.
+Main
+    # Que lo de fondo ya esté sonando.
+    time_delay(250)
+    fin = time_ms() + 10000
+    n = 0
+    while time_ms() < fin
+        i = 0
+        while i < 200
+            i = i + 1
+        end
+        n = n + 1
+    end
+    Print "libre #{n}"
+end

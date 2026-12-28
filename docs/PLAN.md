@@ -11,8 +11,8 @@ Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase l
 ## Cómo quedó el paso 1
 
 - **Igual que Chipnotik:** 159 módulos de cuatro canales (99 de verdad y 60 hechos al azar con todos los efectos), comparados tic a tic: tempo, periodo, volumen, nota y byte desde el que suena. Ninguno distinto, después de corregir en la copia con la que se compara dos cosas en las que Chipnotik se aparta de ProTracker (`CORRIGE`, en `pruebas/compara.py`). El motor compilado para 68000 da lo mismo que en el PC en 15 de ellos.
-- **Máquina:** en un A500 emulado (68000, 512 KB de chip y 512 KB más), calcular la música se lleva entre el 5 y el 8 % del tiempo; en un A1200 sin memoria rápida, un 2 o un 3 %. Las muestras van enteras a memoria chip: si no caben, lo dice.
-- **CoffinOS** (68040 con JIT, OS 3.2, MUI, tarjeta gráfica), en Amiberry y en FS-UAE: toca a su tiempo con el escritorio en marcha, y el cálculo no llega al 1 %. El motor da lo mismo que en el PC en 13 módulos.
+- **Máquina:** con música, a otro programa le queda un 14 o un 15 % menos de procesador en un A500 emulado (68000, 512 KB de chip y 512 KB más), y un 6 o un 7 % menos en un A1200 sin memoria rápida (`pruebas/libre.dash`). Lo que dice MIDE es solo el cálculo, más o menos la mitad: falta entrar y salir de tres interrupciones por tic. Las muestras van enteras a memoria chip: si no caben, lo dice.
+- **CoffinOS** (68040 con JIT, OS 3.2, MUI, tarjeta gráfica), en Amiberry y en FS-UAE: toca a su tiempo con el escritorio en marcha, y el cálculo no llega al 1 %. Oído en Amiberry, suena bien si el PC no está a tope; si lo está, se entrecorta. El motor da lo mismo que en el PC en 13 módulos.
 - **Sonido:** grabado del emulador y comparado con openmpt123, suenan las mismas notas, en su lado y a su tiempo. De Amiberry no hay una grabación que valga: la forma de grabarlo mete cortes, también con otro reproductor.
 - **Convivencia:** con los canales cogidos por otro, lo dice y sale. Al acabar o con Ctrl-C no falta memoria, y otro programa puede sonar después.
 - **Ficheros rotos:** 1120 copias, sin una lectura ni una escritura fuera de su sitio.
