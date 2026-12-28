@@ -40,6 +40,11 @@ const PRIORIDAD = 127
 # Si al acabar la canción vuelve a empezar.
 var paula_repite: Bool = false
 var paula_acabada: Bool = false
+# Mientras sea true, la canción no avanza y no se oye.
+var paula_pausa: Bool = false
+# A quién avisar cuando acaba la canción, y con qué señales: las llena quien quiera esperar dormido.
+var paula_tarea: Int = 0
+var paula_senales: Int = 0
 var paula_error: String = ""
 # Para medir: tics hechos y, en pulsos del reloj, lo que han tardado todos los cálculos, el peor de ellos y la
 # interrupción que más ha tardado en llegar.
@@ -64,6 +69,7 @@ var _nuevas: Int = 0
 var _tic_dura: Int = 0
 var _pulso_visto: Int = 0
 var _callada: Bool = false
+var _quieta: Bool = false
 var _filtro: Bool = false
 var _filtro_antes: Bool = false
 var _adkcon_antes: Int = 0
@@ -148,6 +154,12 @@ func _pon_sigue(c: Canal, r: Int)
     c.p_nota = 0
 end
 
+# Sin volumen y al paso más lento de Paula, que es casi parar: al seguir, cada muestra sigue por donde iba.
+func _aquieta(r: Int)
+    poke_word(r + 6, 65535)
+    poke_word(r + 8, 0)
+end
+
 func _calla()
     poke_word(DMACON, LOS_CUATRO)
     poke_word(CANAL_1 + 8, 0)
@@ -166,6 +178,9 @@ func _calcula()
         else
             _callada = true
             paula_acabada = true
+            if paula_senales != 0
+                exec_avisa(paula_tarea, paula_senales)
+            end
         end
     end
     if mod_pulso != _pulso_visto
@@ -188,6 +203,17 @@ func paula_fase()
             return
         end
         _nuevas = 0
+        if paula_pausa
+            if not _quieta
+                _quieta = true
+                _aquieta(CANAL_1)
+                _aquieta(CANAL_2)
+                _aquieta(CANAL_3)
+                _aquieta(CANAL_4)
+            end
+            return
+        end
+        _quieta = false
         if mod_c1.p_nota != 0
             _nuevas = 1
         end
@@ -223,7 +249,7 @@ func paula_fase()
     end
     _luego(CALLAN)
     _paso = 0
-    if _callada
+    if _callada or _quieta
         return
     end
     _pon_sigue(mod_c1, CANAL_1)
@@ -263,6 +289,10 @@ func _no_puede(motivo: String) -> Bool
     paula_error = motivo
     paula_cierra()
     return false
+end
+
+func paula_abierta() -> Bool
+    return _reloj >= 0
 end
 
 # Pide los canales y el reloj. Si algo lo tiene otro programa, da false y deja el motivo en paula_error.
@@ -312,6 +342,9 @@ func paula_abre() -> Bool
     _mando = 0xBFDE00 + _reloj * 0x100
     # Lo que dura un tic, en pulsos, es esto dividido por el tempo: dos tics y medio por pulso y segundo.
     _pulsos = peek_long(peek_long(4) + 568) * 5 / 2
+    _filtro_antes = peek_byte(0xBFE001) & 2 == 0
+    _filtro = _filtro_antes
+    _adkcon_antes = peek_word(ADKCONR) & 255
     return true
 end
 
@@ -324,17 +357,24 @@ func _para_reloj()
     end
 end
 
+# Calla y deja de llamar al motor, pero se queda con los canales: para cambiar de canción.
+func paula_para()
+    if _reloj >= 0
+        _para_reloj()
+        _calla()
+    end
+end
+
 # Empieza a tocar desde el principio el módulo abierto.
 func paula_toca()
-    _para_reloj()
-    _calla()
-    _filtro_antes = peek_byte(0xBFE001) & 2 == 0
-    _adkcon_antes = peek_word(ADKCONR) & 255
+    paula_para()
     # Ningún canal modula a otro.
     poke_word(ADKCON, 255)
     _pon_filtro(false)
     mod_empieza()
     paula_acabada = false
+    paula_pausa = false
+    _quieta = false
     paula_tics = 0
     paula_suma = 0
     paula_calculo = 0

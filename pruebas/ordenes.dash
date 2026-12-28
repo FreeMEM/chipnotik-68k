@@ -1,0 +1,71 @@
+# Prueba en el PC la lista y la lectura de las órdenes de ARexx. Escribe "bien" o en qué falla.
+#
+#     dash --linux --x64 pruebas/ordenes.dash -o build/ordenes && build/ordenes
+import "../musica/lista.dash"
+import "../musica/ordenes.dash"
+
+var mal: Int = 0
+
+func es(que: String, sale: String, esperado: String)
+    if sale != esperado
+        mal = mal + 1
+        Print "MAL #{que}: [#{sale}] y no [#{esperado}]"
+    end
+end
+
+func si(b: Bool) -> String
+    if b
+        return "sí"
+    end
+    return "no"
+end
+
+Main
+    es("verbo", orden_verbo("  open  RAM:x.mod "), "OPEN")
+    es("verbo solo", orden_verbo("Next"), "NEXT")
+    es("verbo vacío", orden_verbo("   "), "")
+    es("resto", orden_resto("  open  RAM:x.mod "), "RAM:x.mod")
+    es("resto con comillas", orden_resto("OPEN \"RAM:una canción.mod\""), "RAM:una canción.mod")
+    es("resto con espacios", orden_resto("OPEN RAM:una canción.mod"), "RAM:una canción.mod")
+    es("comillas dentro", orden_resto("OPEN RAM:la \"buena\".mod"), "RAM:la \"buena\".mod")
+    es("una comilla", orden_resto("OPEN \""), "\"")
+    es("comillas vacías", orden_resto("OPEN \"\""), "")
+    es("sin resto", orden_resto("OPEN"), "")
+
+    es("buena", orden_mala("OPEN RAM:canción.mod"), "")
+    es("vacía", orden_mala(""), "")
+    es("salto de línea", si(orden_mala("OPEN a" + str_char(10) + "b") != ""), "sí")
+    es("escape", si(orden_mala("OPEN " + str_char(155) + "31m") != ""), "sí")
+    larga = "OPEN "
+    while larga.length < ORDEN_MAX
+        larga = larga + "a"
+    end
+    es("la más larga", orden_mala(larga), "")
+    es("demasiado larga", si(orden_mala(larga + "a") != ""), "sí")
+
+    es("lista vacía", "#{lista_va()} #{lista_total()} [#{lista_ruta()}]", "0 0 []")
+    es("mueve vacía", si(lista_mueve(1)) + si(lista_mueve(-1)) + si(lista_mueve(0)), "nonono")
+    lista_anade("a")
+    lista_anade("b")
+    lista_anade("c")
+    es("primera", "#{lista_va()} #{lista_total()} #{lista_ruta()}", "1 3 a")
+    es("atrás del todo", si(lista_mueve(-1)) + lista_ruta(), "noa")
+    es("adelante", si(lista_mueve(1)) + lista_ruta(), "síb")
+    es("de dos en dos", si(lista_mueve(2)) + lista_ruta(), "nob")
+    es("última", si(lista_mueve(1)) + si(lista_mueve(1)) + lista_ruta(), "sínoc")
+    lista_principio()
+    es("principio", lista_ruta(), "a")
+    lista_vacia()
+    es("vaciada", "#{lista_va()} #{lista_total()} [#{lista_ruta()}]", "0 0 []")
+    n = 0
+    while lista_anade("x")
+        n = n + 1
+    end
+    es("tope", "#{n}", "#{LISTA_MAX}")
+
+    if mal == 0
+        Print "bien"
+    else
+        program_exit(10)
+    end
+end

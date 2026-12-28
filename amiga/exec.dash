@@ -1,4 +1,5 @@
-# Las llamadas a exec que hacen falta y que Dash no trae: memoria chip, dispositivos, recursos y puertos.
+# Las llamadas a exec que hacen falta y que Dash no trae: memoria chip, dispositivos, recursos, puertos y
+# señales.
 # Los números son los desplazamientos de exec.library (NDK 3.x).
 
 const MEMF_CHIP = 0x2
@@ -51,4 +52,42 @@ end
 asm func exec_abre_recurso(nombre: String) -> Int in a1 = nombre uses d1/a0/a6
     move.l  SysBase,a6
     jsr     -498(a6)            ; OpenResource
+end
+
+# El puerto público de ese nombre, o 0. Solo vale si es nuestro: el de otro puede irse en cualquier momento.
+asm func exec_busca_puerto(nombre: String) -> Int in a1 = nombre uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -390(a6)            ; FindPort
+end
+
+asm func exec_yo() -> Int uses d1/a0/a1/a6
+    suba.l  a1,a1
+    move.l  SysBase,a6
+    jsr     -294(a6)            ; FindTask
+end
+
+# El número de una señal libre, o -1.
+asm func exec_pide_senal() -> Int uses d1/a0/a1/a6
+    moveq   #-1,d0
+    move.l  SysBase,a6
+    jsr     -330(a6)            ; AllocSignal
+    ext.w   d0
+    ext.l   d0
+end
+
+asm func exec_suelta_senal(cual: Int) in d0 = cual uses d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -336(a6)            ; FreeSignal
+end
+
+# Se puede llamar desde una interrupción.
+asm func exec_avisa(tarea: Int, senales: Int) in a1 = tarea, d0 = senales uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -324(a6)            ; Signal
+end
+
+# Duerme, sin gastar, hasta que llegue alguna de esas señales. Da las que llegaron.
+asm func exec_espera(senales: Int) -> Int in d0 = senales uses d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -318(a6)            ; Wait
 end

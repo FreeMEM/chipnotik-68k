@@ -3,7 +3,7 @@
 Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase las canciones que se pulsen en una web.
 
 1. **Un módulo suena.** *Hecho, en el emulador; falta oírlo en un Amiga de verdad.* `Chipnotik cancion.mod [REPITE] [MIDE]`, y Ctrl-C para parar. Lo que se sabe, más abajo.
-2. **Que se deje mandar.** Un puerto ARexx (abrir, parar, seguir, siguiente, qué suena) y una sola copia en marcha: si ya está abierto, la segunda le pasa el fichero. Es lo que usará Tachyon.
+2. **Que se deje mandar.** *Hecho, en el emulador.* El puerto ARexx `CHIPNOTIK`, con sus órdenes en [AREXX.md](AREXX.md), y una sola copia en marcha: la segunda le pasa los ficheros a la primera. Es lo que usará Tachyon.
 3. **Ventana.** Lista, tiempo, siguiente y anterior. MUI, como los demás programas de Dash.
 4. **Más formatos de Amiga** que cuestan poca CPU: AHX, Future Composer, SoundFX, OctaMED de cuatro canales. El orden, por cuántas canciones hay en el catálogo.
 5. **Chips de otras máquinas** cuando la CPU llegue: AY (Spectrum, CPC, Atari ST, MSX) y SID. Medir en 68030, 68060 y PiStorm antes de prometer nada.
@@ -11,13 +11,22 @@ Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase l
 ## Cómo quedó el paso 1
 
 - **Igual que Chipnotik:** 159 módulos de cuatro canales (99 de verdad y 60 hechos al azar con todos los efectos), comparados tic a tic: tempo, periodo, volumen, nota y byte desde el que suena. Ninguno distinto, después de corregir en la copia con la que se compara dos cosas en las que Chipnotik se aparta de ProTracker (`CORRIGE`, en `pruebas/compara.py`). El motor compilado para 68000 da lo mismo que en el PC en 15 de ellos.
-- **Máquina:** con música, a otro programa le queda un 14 o un 15 % menos de procesador en un A500 emulado (68000, 512 KB de chip y 512 KB más), y un 6 o un 7 % menos en un A1200 sin memoria rápida (`pruebas/libre.dash`). Lo que dice MIDE es solo el cálculo, más o menos la mitad: falta entrar y salir de tres interrupciones por tic. Las muestras van enteras a memoria chip: si no caben, lo dice.
+- **Máquina:** con música, a otro programa le queda un 13 % menos de procesador en un A500 emulado (68000, 512 KB de chip y 512 KB más), y un 5 o un 6 % menos en un A1200 sin memoria rápida (`pruebas/libre.dash`). Lo que dice MIDE es solo el cálculo, más o menos la mitad: falta entrar y salir de tres interrupciones por tic. Las muestras van enteras a memoria chip: si no caben, lo dice.
 - **CoffinOS** (68040 con JIT, OS 3.2, MUI, tarjeta gráfica), en Amiberry y en FS-UAE: toca a su tiempo con el escritorio en marcha, y el cálculo no llega al 1 %. Oído en Amiberry, suena bien si el PC no está a tope; si lo está, se entrecorta. El motor da lo mismo que en el PC en 13 módulos.
 - **Sonido:** grabado del emulador y comparado con openmpt123, suenan las mismas notas, en su lado y a su tiempo. De Amiberry no hay una grabación que valga: la forma de grabarlo mete cortes, también con otro reproductor.
 - **Convivencia:** con los canales cogidos por otro, lo dice y sale. Al acabar o con Ctrl-C no falta memoria, y otro programa puede sonar después.
 - **Ficheros rotos:** 1120 copias, sin una lectura ni una escritura fuera de su sitio.
 
 Lo que no hace: módulos de 6 y 8 canales (Paula tiene cuatro; habría que mezclar), los sonidos sintéticos de Startrekker (avisa) y el portamento por semitonos (E3x), que tampoco está en Chipnotik. Y si el programa muriera por un error de ejecución mientras suena, la interrupción se quedaría puesta: hace falta que Dash deje registrar algo que se haga siempre al salir.
+
+## Cómo quedó el paso 2
+
+- 132 órdenes seguidas, buenas y malas, en un A500, un A1200 y un CoffinOS emulados: ficheros que no existen, que no son música, de discos que no están, órdenes vacías, enormes o con basura. Nada de eso para lo que suena ni gasta memoria. En un A500, una pregunta tarda unas 8 milésimas en contestarse.
+- Un guion de ARexx de verdad, en CoffinOS.
+- La pausa, grabada: calla del todo y sigue por donde iba.
+- Con varios ficheros en la línea del Shell, los toca seguidos y se salta los que no puede.
+
+Lo que falta: que Tachyon lo use, y que el nombre de un cajón valga por todo lo que lleva dentro.
 
 ## La web, igual que en el Chipnotik de escritorio
 

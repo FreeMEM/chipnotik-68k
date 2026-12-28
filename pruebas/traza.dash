@@ -63,7 +63,14 @@ Main
     if arg_count() > 1
         tope = Int(arg(1))
     end
-    if not mod_abre(arg(0))
+    # Mirar un fichero sin abrirlo tiene que decir lo mismo que abrirlo.
+    miro = mod_mira(arg(0))
+    abre = mod_abre(arg(0))
+    if miro != mod_error
+        Print "MIRA [#{miro}] y al abrir [#{mod_error}]"
+        program_exit(20)
+    end
+    if not abre
         Print "ERROR " + mod_error
         program_exit(5)
     end

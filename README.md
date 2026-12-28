@@ -10,7 +10,8 @@ computers and consoles on Linux.
 ## Status
 
 Just started: there is nothing to download yet. It plays four-channel ProTracker modules through Paula from the Shell
-(`Chipnotik song.mod`), so far only tested on emulated Amigas. The steps are in [docs/PLAN.md](docs/PLAN.md) (in Spanish).
+(`Chipnotik song.mod`) and takes orders on its ARexx port ([docs/AREXX.md](docs/AREXX.md), in Spanish). So far it has only been
+tested on emulated Amigas. The steps are in [docs/PLAN.md](docs/PLAN.md) (in Spanish).
 
 To build it, with [Dash](https://github.com/FreeMEM/dash): `dash chipnotik.dash -o build/Chipnotik`.
 

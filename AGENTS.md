@@ -15,7 +15,9 @@ Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik]
 
 ## Qué hay
 
-- `chipnotik.dash`: el programa. `musica/protracker.dash`: lector y motor, sin tocar la máquina. `amiga/paula.dash`: los canales, el reloj de la CIA-B y la interrupción. `amiga/exec.dash`: las llamadas a exec que faltan en Dash.
+- `chipnotik.dash`: el programa: argumentos y el bucle, que duerme hasta que llega algo.
+- `musica/protracker.dash`: lector y motor. `musica/lista.dash`: qué se toca y por cuál va. `musica/ordenes.dash`: lee las órdenes que llegan. Ninguno toca la máquina.
+- `amiga/paula.dash`: los canales, el reloj de la CIA-B y la interrupción. `amiga/tocador.dash`: carga cada canción y pasa a la siguiente. `amiga/mando.dash`: el puerto ARexx (`docs/AREXX.md`) y la segunda copia. `amiga/exec.dash`: las llamadas a exec que faltan en Dash.
 
 ## Pruebas
 
@@ -24,6 +26,7 @@ Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de P
 - `pruebas/compara.py CARPETA`: el motor, tic a tic contra el de Chipnotik. Con `--amiga`, el compilado para 68000 contra el del PC.
 - `pruebas/aguanta.py cancion.mod`: copias rotas, vigilando cada acceso a memoria.
 - `pruebas/interrupcion.py`: que nada de la interrupción pida memoria.
-- `pruebas/convive.py build/Chipnotik larga.mod corta.mod`: canales cogidos, Ctrl-C y memoria devuelta.
+- `pruebas/convive.py build/Chipnotik corta.mod`: canales cogidos por otro y memoria devuelta.
+- `pruebas/ordenes.dash`: la lista y las órdenes, en el PC. `pruebas/mando.py build/Chipnotik [a1200 a500fast coffin]`: el puerto ARexx y las dos copias. `pruebas/pausa.py build/Chipnotik cancion.mod`: graba una pausa y la compara.
 - `pruebas/amiga.py [--maquina a500|coffin|coffin-fsuae] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.
 - `pruebas/libre.dash`: lo que le queda libre al procesador; con Chipnotik de fondo y sin él, dice lo que cuesta de verdad.

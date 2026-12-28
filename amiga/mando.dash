@@ -1,0 +1,202 @@
+# El puerto ARexx, CHIPNOTIK: otros programas, y una segunda copia de este, mandan aquí. Las órdenes están contadas en
+# docs/AREXX.md. Lo que llega no es de fiar: lo mira musica/ordenes.dash, y un fichero solo se abre para leerlo.
+import "exec.dash"
+import "tocador.dash"
+import "../musica/lista.dash"
+import "../musica/ordenes.dash"
+import "../musica/protracker.dash"
+
+const PUERTO = "CHIPNOTIK"
+const VERSION = "Chipnotik 0.2"
+
+# Han pedido que el programa acabe.
+var mando_adios: Bool = false
+
+var _puerto: Int = 0
+var _error: String = ""
+
+# Abre el puerto. false si ya lo tiene otra copia, o si no hay ARexx.
+func mando_abre() -> Bool
+    if not rexx_port(PUERTO)
+        return false
+    end
+    _puerto = exec_busca_puerto(PUERTO)
+    return _puerto != 0
+end
+
+func _bien(resultado: String)
+    rexx_reply(0, resultado)
+end
+
+func _mal(rc: Int, motivo: String)
+    _error = motivo
+    rexx_reply(rc, "")
+end
+
+func _estado_texto() -> String
+    if toca_estado() == SONANDO
+        return "PLAYING"
+    end
+    if toca_estado() == EN_PAUSA
+        return "PAUSED"
+    end
+    return "STOPPED"
+end
+
+func _abre(ruta: String)
+    if ruta == ""
+        _mal(10, "falta el fichero")
+        return
+    end
+    # Antes de cambiar la lista: un fichero que no vale no quita lo que hay.
+    motivo = mod_mira(ruta)
+    if motivo != ""
+        _mal(10, ruta + ": " + motivo)
+        return
+    end
+    lista_vacia()
+    lista_anade(ruta)
+    if toca_esta()
+        _bien(mod_titulo)
+    else
+        _mal(10, toca_error)
+    end
+end
+
+func _anade(ruta: String)
+    if ruta == ""
+        _mal(10, "falta el fichero")
+        return
+    end
+    motivo = mod_mira(ruta)
+    if motivo != ""
+        _mal(10, ruta + ": " + motivo)
+        return
+    end
+    if not lista_anade(ruta)
+        _mal(10, "la lista está llena")
+        return
+    end
+    toca_mira_repite()
+    if lista_total() == 1 and not toca_esta()
+        _mal(10, toca_error)
+        return
+    end
+    _bien("#{lista_total()}")
+end
+
+func _pasa(hacia: Int)
+    if toca_otra(hacia)
+        _bien(mod_titulo)
+    else
+        _mal(5, toca_error)
+    end
+end
+
+func _hace(orden: String)
+    motivo = orden_mala(orden)
+    if motivo != ""
+        _mal(10, motivo)
+        return
+    end
+    verbo = orden_verbo(orden)
+    if verbo == "OPEN"
+        _abre(orden_resto(orden))
+    elif verbo == "ADD"
+        _anade(orden_resto(orden))
+    elif verbo == "PLAY"
+        if toca_sigue()
+            _bien("")
+        else
+            _mal(10, toca_error)
+        end
+    elif verbo == "PAUSE"
+        if toca_estado() == PARADO
+            _mal(5, "no suena nada")
+        else
+            toca_pausa()
+            _bien("")
+        end
+    elif verbo == "STOP"
+        toca_para()
+        _bien("")
+    elif verbo == "NEXT"
+        _pasa(1)
+    elif verbo == "PREV"
+        _pasa(-1)
+    elif verbo == "GETSTATE"
+        _bien(_estado_texto())
+    elif verbo == "GETTITLE"
+        if toca_estado() == PARADO
+            _bien("")
+        else
+            _bien(mod_titulo)
+        end
+    elif verbo == "GETFILE"
+        _bien(lista_ruta())
+    elif verbo == "GETPOS"
+        if toca_estado() == PARADO
+            _bien("#{lista_va()} #{lista_total()} 0 0 0")
+        else
+            _bien("#{lista_va()} #{lista_total()} #{mod_orden} #{mod_ordenes} #{mod_fila}")
+        end
+    elif verbo == "GETERROR"
+        _bien(_error)
+    elif verbo == "VERSION"
+        _bien(VERSION)
+    elif verbo == "QUIT"
+        mando_adios = true
+        _bien("")
+    else
+        _mal(10, "no conozco esa orden")
+    end
+end
+
+# Si queda algún mensaje en el puerto: su lista (struct MsgPort) está vacía cuando el último apunta a la cabeza.
+func _queda() -> Bool
+    return _puerto != 0 and peek_long(_puerto + 28) != _puerto + 20
+end
+
+# Contesta todo lo que haya llegado.
+func mando_atiende()
+    while _queda() and not mando_adios
+        orden = rexx_get()
+        if orden == ""
+            # Una orden vacía también espera respuesta. Si no era una orden, ya se contestó sola.
+            _mal(10, "la orden está vacía")
+        else
+            _hace(orden)
+        end
+    end
+end
+
+# Le pasa los ficheros a la copia que ya está abierta. Da el código con el que acabar.
+func mando_pasa(ficheros: [String]) -> Int
+    i = 0
+    while i < ficheros.length
+        verbo = "ADD"
+        if i == 0
+            verbo = "OPEN"
+        end
+        # La otra copia puede estar en otro cajón: se le da la ruta entera.
+        ruta = file_real_path(ficheros[i])
+        if ruta == ""
+            Print "Chipnotik: #{ficheros[i]}: no existe"
+            return 10
+        end
+        titulo = rexx_send_wait(PUERTO, verbo + " \"" + ruta + "\"", 30000)
+        if rexx_rc() != 0
+            motivo = "no contesta"
+            if rexx_rc() > 0
+                motivo = rexx_send_wait(PUERTO, "GETERROR", 5000)
+            end
+            Print "Chipnotik: la copia que ya estaba abierta dice: " + motivo
+            return 10
+        end
+        if i == 0
+            Print "En la copia que ya estaba abierta: " + titulo
+        end
+        i = i + 1
+    end
+    return 0
+end

@@ -8,7 +8,7 @@
 # de listas, ni de funciones que devuelvan un struct. Y una función que recibe un canal no cambia variables globales: a
 # esas, Dash les presta el objeto, y para eso pide memoria. Lo vigila pruebas/interrupcion.py.
 #
-# El orden de uso: mod_abre(ruta), pedir mod_bytes_muestras de memoria chip, mod_lee_muestras(memoria), mod_empieza() y
+# mod_mira(ruta) dice si un fichero se podrá abrir, sin tocar el que suena. El orden de uso: mod_abre(ruta), pedir mod_bytes_muestras de memoria chip, mod_lee_muestras(memoria), mod_empieza() y
 # un mod_tic() tras otro. Al acabar, mod_cierra().
 import "tablas.dash"
 
@@ -105,6 +105,9 @@ var _seno: Int = 0
 var _visto: Int = 0
 var _vuelta_va: Int = 1
 var _muestras: Int = 0
+# Lo que vio el último _mira_cabecera().
+var _miradas: Int = 0
+var _con_firma: Bool = false
 var _vuelta: Int = 0
 var _silencio: Int = 0
 var _tic: Int = 0
@@ -124,7 +127,7 @@ func _falla(motivo: String) -> Bool
 end
 
 # Cuántos canales dice la firma, o 0 si no es de un módulo.
-func _canales_de(firma: String) -> Int
+func _canales_de(cab: Int, firma: String) -> Int
     if firma in ["M.K.", "M!K!", "M&K!", "N.T.", "FLT4", "NSMS", "LARD", "PATT"]
         return 4
     end
@@ -134,8 +137,8 @@ func _canales_de(firma: String) -> Int
     if firma in ["OKTA", "CD81", "OCTA", "FLT8"]
         return 8
     end
-    a = buffer_get_byte(_cabecera, 1080) - 48
-    b = buffer_get_byte(_cabecera, 1081) - 48
+    a = buffer_get_byte(cab, 1080) - 48
+    b = buffer_get_byte(cab, 1081) - 48
     if a >= 0 and a <= 9
         if firma[1:4] == "CHN"
             return a
@@ -144,7 +147,7 @@ func _canales_de(firma: String) -> Int
             return a * 10 + b
         end
     end
-    c = buffer_get_byte(_cabecera, 1083) - 48
+    c = buffer_get_byte(cab, 1083) - 48
     if firma[0:3] == "TDZ" and c >= 1 and c <= 9
         return c
     end
@@ -152,23 +155,23 @@ func _canales_de(firma: String) -> Int
 end
 
 # Los primeros módulos, de 15 muestras, no llevan firma: se reconocen porque todo lo que dicen es posible.
-func _parece_de_15(largo: Int) -> Bool
+func _parece_de_15(cab: Int, largo: Int) -> Bool
     if largo < 1624
         return false
     end
-    n = buffer_get_byte(_cabecera, 470)
+    n = buffer_get_byte(cab, 470)
     if n == 0 or n > MAX_ORDENES
         return false
     end
     i = 0
     while i < 15
         p = 20 + i * 30
-        if buffer_get_byte(_cabecera, p + 24) > 15 or buffer_get_byte(_cabecera, p + 25) > 64
+        if buffer_get_byte(cab, p + 24) > 15 or buffer_get_byte(cab, p + 25) > 64
             return false
         end
         k = 0
         while k < 22
-            c = buffer_get_byte(_cabecera, p + k)
+            c = buffer_get_byte(cab, p + k)
             if c != 0 and c < 32
                 return false
             end
@@ -179,7 +182,7 @@ func _parece_de_15(largo: Int) -> Bool
     alto = 0
     i = 0
     while i < MAX_ORDENES
-        o = buffer_get_byte(_cabecera, 472 + i)
+        o = buffer_get_byte(cab, 472 + i)
         if o > 63
             return false
         end
@@ -191,7 +194,7 @@ func _parece_de_15(largo: Int) -> Bool
     # Las notas del primer patrón tienen que ser periodos del Amiga.
     i = 0
     while i < 256
-        q = buffer_get_word(_cabecera, 600 + i * 4)
+        q = buffer_get_word(cab, 600 + i * 4)
         if q > 900 or (q != 0 and q < 100)
             return false
         end
@@ -201,22 +204,82 @@ func _parece_de_15(largo: Int) -> Bool
 end
 
 # Los textos de los módulos llevan de todo: solo queda lo que se puede escribir.
-func _texto(desde: Int, n: Int) -> String
+func _texto(cab: Int, desde: Int, n: Int) -> String
     r = ""
     i = 0
     while i < n
-        c = buffer_get_byte(_cabecera, desde + i)
+        c = buffer_get_byte(cab, desde + i)
         if c == 0
             break
         end
         if c < 32 or (c > 126 and c < 160)
             r = r + "."
         else
-            r = r + str_from_buffer(_cabecera, desde + i, 1)
+            r = r + str_from_buffer(cab, desde + i, 1)
         end
         i = i + 1
     end
     return r
+end
+
+# Lee la cabecera del fichero abierto y mira si es un módulo que sepamos tocar. Da por qué no, o "". Deja en _miradas los
+# canales y en _con_firma si la lleva.
+func _mira_cabecera(fichero: Int, cab: Int, largo: Int) -> String
+    # Hasta el final del primer patrón: hace falta para reconocer los de 15 muestras.
+    if file_read(fichero, cab, 1624) < 1084
+        return "no se puede leer"
+    end
+    _miradas = _canales_de(cab, _texto(cab, 1080, 4))
+    _con_firma = _miradas > 0
+    if not _con_firma
+        if not _parece_de_15(cab, largo)
+            return "no es un módulo de ProTracker"
+        end
+        _miradas = 4
+    end
+    if _miradas > 4
+        return "tiene #{_miradas} canales, y Paula solo cuatro"
+    end
+    ordenes = buffer_get_byte(cab, 470)
+    if _con_firma
+        ordenes = buffer_get_byte(cab, 950)
+    end
+    if ordenes == 0
+        return "está vacío"
+    end
+    return ""
+end
+
+func _mal_tamano(largo: Int) -> String
+    if largo < 0
+        return "no existe"
+    end
+    if largo < 1084
+        return "no es un módulo de ProTracker"
+    end
+    return ""
+end
+
+# Si ese fichero se podrá abrir, sin tocar el que está sonando. Da por qué no, o "".
+func mod_mira(ruta: String) -> String
+    largo = file_size(ruta)
+    motivo = _mal_tamano(largo)
+    if motivo != ""
+        return motivo
+    end
+    fichero = file_open(ruta, 1005)
+    if fichero == 0
+        return "no se puede abrir"
+    end
+    cab = buffer_alloc(1624)
+    if cab == 0
+        motivo = "no hay memoria"
+    else
+        motivo = _mira_cabecera(fichero, cab, largo)
+        buffer_free(cab)
+    end
+    file_close(fichero)
+    return motivo
 end
 
 # Las tablas, en búferes: en la interrupción no se tocan listas.
@@ -280,43 +343,34 @@ func mod_abre(ruta: String) -> Bool
     mod_error = ""
     mod_aviso = ""
     largo = file_size(ruta)
-    if largo < 0
-        return _falla("no existe")
-    end
-    if largo < 1084
-        return _falla("no es un módulo de ProTracker")
+    motivo = _mal_tamano(largo)
+    if motivo != ""
+        return _falla(motivo)
     end
     _fichero = file_open(ruta, 1005)
     if _fichero == 0
         return _falla("no se puede abrir")
     end
-    # Hasta el final del primer patrón: hace falta para reconocer los de 15 muestras.
     _cabecera = buffer_alloc(1624)
     if _cabecera == 0
         return _falla("no hay memoria")
     end
-    if file_read(_fichero, _cabecera, 1624) < 1084
-        return _falla("no se puede leer")
+    motivo = _mira_cabecera(_fichero, _cabecera, largo)
+    if motivo != ""
+        return _falla(motivo)
     end
-    mod_firma = _texto(1080, 4)
-    mod_canales = _canales_de(mod_firma)
+    mod_canales = _miradas
+    mod_firma = _texto(_cabecera, 1080, 4)
     _muestras = 31
     tabla_ordenes = 950
     empieza = 1084
-    if mod_canales == 0
-        if not _parece_de_15(largo)
-            return _falla("no es un módulo de ProTracker")
-        end
+    if not _con_firma
         mod_firma = "15 muestras"
-        mod_canales = 4
         _muestras = 15
         tabla_ordenes = 470
         empieza = 600
     end
-    if mod_canales > 4
-        return _falla("tiene #{mod_canales} canales, y Paula solo cuatro")
-    end
-    mod_titulo = _texto(0, 20)
+    mod_titulo = _texto(_cabecera, 0, 20)
     # Startrekker guarda aparte los sonidos que hacía él, sin muestra.
     if mod_firma == "FLT4" and (file_exists(ruta + ".nt") or file_exists(ruta + ".as"))
         mod_aviso = "faltan los sonidos sintéticos de Startrekker"
@@ -325,9 +379,6 @@ func mod_abre(ruta: String) -> Bool
     mod_ordenes = buffer_get_byte(_cabecera, tabla_ordenes)
     if mod_ordenes > MAX_ORDENES
         mod_ordenes = MAX_ORDENES
-    end
-    if mod_ordenes == 0
-        return _falla("está vacío")
     end
     _vuelta = buffer_get_byte(_cabecera, tabla_ordenes + 1)
     if _vuelta >= mod_ordenes or _muestras == 15

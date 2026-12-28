@@ -1,0 +1,54 @@
+# La lista de lo que se va a tocar: rutas, y por cuál va. No abre nada ni toca la máquina.
+
+const LISTA_MAX = 1000
+
+var _rutas: [String] = []
+var _va: Int = 0
+
+func lista_vacia()
+    _rutas.clear()
+    _va = 0
+end
+
+# false si ya no caben más.
+func lista_anade(ruta: String) -> Bool
+    if _rutas.length >= LISTA_MAX
+        return false
+    end
+    _rutas.push(ruta)
+    return true
+end
+
+func lista_total() -> Int
+    return _rutas.length
+end
+
+# Por cuál va, desde 1; 0 si está vacía.
+func lista_va() -> Int
+    if _rutas.length == 0
+        return 0
+    end
+    return _va + 1
+end
+
+# La de ahora, o "" si está vacía.
+func lista_ruta() -> String
+    if _va < 0 or _va >= _rutas.length
+        return ""
+    end
+    return _rutas[_va]
+end
+
+# Pasa tantas adelante (o atrás, con un número negativo). Si no las hay, no se mueve y da false.
+func lista_mueve(cuantas: Int) -> Bool
+    n = _va + cuantas
+    if n < 0 or n >= _rutas.length
+        return false
+    end
+    _va = n
+    return true
+end
+
+func lista_principio()
+    _va = 0
+end

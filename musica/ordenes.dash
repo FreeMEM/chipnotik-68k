@@ -1,0 +1,46 @@
+# Lee las órdenes que llegan al puerto ARexx. Vienen de otros programas, así que no se da nada por bueno.
+#
+#     orden_verbo("open \"RAM:una canción.mod\"")    # "OPEN"
+#     orden_resto("open \"RAM:una canción.mod\"")    # RAM:una canción.mod
+
+# Una ruta de AmigaDOS no pasa de 255.
+const ORDEN_MAX = 300
+
+# Por qué no vale, o "".
+func orden_mala(orden: String) -> String
+    if orden.length > ORDEN_MAX
+        return "la orden es demasiado larga"
+    end
+    i = 0
+    while i < orden.length
+        c = str_code(orden, i)
+        if c < 32 or (c > 126 and c < 160)
+            return "la orden lleva caracteres que no son texto"
+        end
+        i = i + 1
+    end
+    return ""
+end
+
+func orden_verbo(orden: String) -> String
+    o = str_trim(orden)
+    p = str_find(o, " ")
+    if p > 0
+        o = o[:p]
+    end
+    return str_upper(o)
+end
+
+# Lo de detrás del verbo, sin las comillas que lo envuelvan.
+func orden_resto(orden: String) -> String
+    o = str_trim(orden)
+    p = str_find(o, " ")
+    if p < 0
+        return ""
+    end
+    r = str_trim(o[p + 1:])
+    if r.length >= 2 and str_starts(r, "\"") and str_ends(r, "\"")
+        r = r[1:r.length - 1]
+    end
+    return r
+end

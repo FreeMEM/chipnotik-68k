@@ -10,7 +10,8 @@ ordenadores y consolas de 8 y 16 bits.
 ## Cómo va
 
 Acaba de empezar: todavía no hay nada que descargar. Toca por Paula módulos de ProTracker de cuatro canales, desde el Shell
-(`Chipnotik cancion.mod`), y de momento solo se ha probado en Amigas emulados. Los pasos están en [docs/PLAN.md](docs/PLAN.md).
+(`Chipnotik cancion.mod`), y se deja mandar por su puerto ARexx ([docs/AREXX.md](docs/AREXX.md)). De momento solo se ha probado en
+Amigas emulados. Los pasos están en [docs/PLAN.md](docs/PLAN.md).
 
 Para compilarlo, con [Dash](https://github.com/FreeMEM/dash): `dash chipnotik.dash -o build/Chipnotik`.
 

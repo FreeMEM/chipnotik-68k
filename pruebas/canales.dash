@@ -1,0 +1,16 @@
+# Coge los canales de sonido como otro programa cualquiera, y los suelta. Dice si pudo.
+#
+#     canales [tics que se los queda]
+import "../amiga/paula.dash"
+
+Main
+    if paula_abre()
+        if arg_count() > 0
+            time_delay(Int(arg(0)))
+        end
+        paula_cierra()
+        Print "canales libres"
+    else
+        Print "canales cogidos: " + paula_error
+    end
+end

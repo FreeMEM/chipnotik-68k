@@ -1,0 +1,60 @@
+# Manda órdenes a un puerto ARexx y escribe lo que contesta: para probar el de Chipnotik (pruebas/mando.py).
+#
+#     pide PUERTO "ORDEN|ORDEN|..."
+#
+# Por cada una, una línea: ORDEN -> rc [resultado] milisegundos. Entre ellas puede haber:
+#     @ESPERA n     n tics sin hacer nada
+#     @LARGA n      una orden OPEN de n letras
+#     @RARA         una orden con caracteres que no son texto
+#     @VACIA        una orden sin nada
+#     @LIBRE        dice la memoria libre
+#     @PUERTO       espera a que exista el puerto, 10 segundos como mucho
+
+func manda(puerto: String, nombre: String, orden: String)
+    empieza = time_ms()
+    r = rexx_send_wait(puerto, orden, 20000)
+    Print "#{nombre} -> #{rexx_rc()} [#{r}] #{time_ms() - empieza}"
+end
+
+func espera_puerto(puerto: String)
+    i = 0
+    while i < 100
+        n = ports_read()
+        k = 0
+        while k < n
+            if port_name(k) == puerto
+                return
+            end
+            k = k + 1
+        end
+        time_delay(5)
+        i = i + 1
+    end
+end
+
+Main
+    dos_requesters(false)
+    puerto = arg(0)
+    for o in str_split(arg(1), "|")
+        orden = str_trim(o)
+        if str_starts(orden, "@ESPERA ")
+            time_delay(Int(orden[8:]))
+        elif str_starts(orden, "@LARGA ")
+            larga = "OPEN "
+            while larga.length < Int(orden[7:])
+                larga = larga + "RAM:aaaaaaaaaaaaaaaaaaaa"
+            end
+            manda(puerto, orden, larga)
+        elif orden == "@RARA"
+            manda(puerto, orden, "OPEN RAM:" + str_char(27) + "c" + str_char(10) + "x")
+        elif orden == "@VACIA"
+            manda(puerto, orden, "")
+        elif orden == "@LIBRE"
+            Print "libre #{mem_total()}"
+        elif orden == "@PUERTO"
+            espera_puerto(puerto)
+        elif orden != ""
+            manda(puerto, orden, orden)
+        end
+    end
+end
