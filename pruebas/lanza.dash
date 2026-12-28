@@ -1,0 +1,12 @@
+# Lanza una orden sin esperar a que acabe, como Run del Shell, que en el disco de pruebas no está.
+#
+#     lanza programa argumentos...
+Main
+    orden = ""
+    for i in (0..arg_count() - 1)
+        orden = orden + arg(i) + " "
+    end
+    if not run_program(orden)
+        Print "no se puede lanzar"
+    end
+end

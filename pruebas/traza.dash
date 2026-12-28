@@ -74,6 +74,11 @@ Main
         Print "ERROR " + mod_error
         program_exit(5)
     end
+    # También lee del fichero, y no puede salirse.
+    mod_mide_empieza()
+    while not mod_mide(500)
+        continue
+    end
     memoria = buffer_alloc(mod_bytes_muestras + 2)
     if memoria == 0 or not mod_lee_muestras(memoria)
         Print "ERROR al leer las muestras"

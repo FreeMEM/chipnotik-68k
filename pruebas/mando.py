@@ -37,7 +37,7 @@ ORDENES = [
     ("GETERROR", 0, "{}ocho.mod: tiene 8 canales, y Paula solo cuatro"), ("OPEN {}corto.txt", 10, ""), ("ADD {}corto.txt", 10, ""),
     ("@LARGA 400", 10, ""), ("@LARGA 6000", 10, ""), ("GETERROR", 0, "la orden es demasiado larga"),
     ("@RARA", 10, ""), ("@VACIA", 10, ""), ("@VACIA", 10, ""), ("GETERROR", 0, "la orden está vacía"),
-    ("BAILA", 10, ""), ("open\"uno.mod\"", 10, ""),
+    ("BAILA", 10, ""), ("SHOW", 5, ""), ("GETERROR", 0, "no hay ventana"), ("open\"uno.mod\"", 10, ""),
     ("GETSTATE", 0, "PLAYING"), ("GETTITLE", 0, "azar 11"),
     # La lista.
     ("ADD {}dos.mod", 0, "2"), ("ADD \"{}tres con espacios.mod\"", 0, "3"), ("GETTITLE", 0, "azar 11"),
@@ -108,7 +108,7 @@ def ordenes(programa, maquina, d):
     libre = pide(maquina, "@LIBRE")
     partes = [pide(maquina, "@PUERTO"), primera, [canales], libre, segunda, [canales], libre,
               pide(maquina, "QUIT", "@ESPERA 20", "GETSTATE"), [canales]]
-    r = amiga.corre([x for p in partes for x in p], fs, maquina, tope=170, fondo=[str(programa)])
+    r = amiga.corre([x for p in partes for x in p], fs, maquina, tope=170, fondo=[f"{programa} SINVENTANA"])
     mal = ["no acabó"] if any(x.timed_out for x in r) else []
     s = []
     for p in partes:
@@ -136,9 +136,9 @@ def copias(programa, maquina, d):
     r = amiga.corre([*pide(maquina, "@PUERTO", "@ESPERA 60", "GETTITLE", "GETSTATE"), str(programa), f"{programa} {v}nada.mod",
                      f"{programa} {v}ocho.mod", *pide(maquina, "GETTITLE", "GETSTATE"), f'{programa} {v}dos.mod "{v}{dos}"',
                      *pide(maquina, "GETTITLE", "GETFILE", "GETPOS", "NEXT", "GETFILE"), str(canales), f"{tijera} 5",
-                     str(canales), f"{programa} {v}corta.mod", f"{programa} {v}corta.mod {v}nada.mod {v}corta.mod MIDE"],
+                     str(canales), f"{programa} {v}corta.mod SINVENTANA", f"{programa} {v}corta.mod {v}nada.mod {v}corta.mod MIDE"],
                     [d / x for x in ("uno.mod", "dos.mod", dos, "ocho.mod", "corta.mod")], maquina, tope=120,
-                    fondo=[f"{programa} {v}uno.mod REPITE"], guarda=str(disco))
+                    fondo=[f"{programa} {v}uno.mod REPITE SINVENTANA"], guarda=str(disco))
     s, rc = [x.output or "" for x in r], [x.rc for x in r]
     mal = ["no acabó"] if any(x.timed_out for x in r) else []
     for que, bien in {
@@ -181,7 +181,7 @@ malo = rc
 return titulo'/'estado'/'malo'/'rc
 """, "latin-1")
     r = amiga.corre([*pide(maquina, "@PUERTO", "@ESPERA 100"), *pide(maquina, "DASHRUN:guion.rexx", puerto="REXX")],
-                    [d / "guion.rexx", d / "tres con espacios.mod"], maquina, tope=100, fondo=[str(programa)])
+                    [d / "guion.rexx", d / "tres con espacios.mod"], maquina, tope=100, fondo=[f"{programa} SINVENTANA"])
     return [] if "[azar 13/PLAYING/10/0]" in (r[1].output or "") else [repr([x.output for x in r])]
 
 

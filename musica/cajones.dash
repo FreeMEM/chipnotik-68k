@@ -1,0 +1,90 @@
+# Busca las canciones que hay en un cajón y en los que lleva dentro. Va cajón a cajón, para que quien lo llame pueda
+# atender otras cosas entre uno y otro:
+#
+#     cajon_pide("Work:Musica")
+#     while cajon_faltan()
+#         cajon_sigue()
+#     end
+#     # las rutas están en cajon_halladas
+#
+# Solo mira los nombres: abrir cada fichero de un disco entero tardaría demasiado.
+
+# Un disco puede tener miles de cajones, o uno que se contiene a sí mismo por un enlace.
+const CAJONES_MAX = 500
+const CAJONES_HONDO = 8
+const HALLADAS_MAX = 1000
+
+var cajon_halladas: [String] = []
+
+var _faltan: [String] = []
+var _hondos: [Int] = []
+var _mirados: Int = 0
+
+func cajon_es(ruta: String) -> Bool
+    return ruta != "" and dir_read(ruta) >= 0
+end
+
+# Si un fichero que se llama así parece un módulo. En el Amiga, lo normal es "mod.nombre".
+func cajon_parece(nombre: String) -> Bool
+    n = str_upper(nombre)
+    return (str_starts(n, "MOD.") or str_ends(n, ".MOD")) and not str_ends(n, ".INFO")
+end
+
+func cajon_junta(cajon: String, nombre: String) -> String
+    if cajon == "" or str_ends(cajon, ":") or str_ends(cajon, "/")
+        return cajon + nombre
+    end
+    return cajon + "/" + nombre
+end
+
+func cajon_olvida()
+    _faltan.clear()
+    _hondos.clear()
+    cajon_halladas.clear()
+    _mirados = 0
+end
+
+func cajon_faltan() -> Bool
+    return _faltan.length > 0
+end
+
+func cajon_pide(ruta: String)
+    if _faltan.length == 0
+        _mirados = 0
+    end
+    _faltan.push(ruta)
+    _hondos.push(0)
+end
+
+# Mira un cajón: apunta sus canciones y deja para después los de dentro, que van antes que los que ya esperaban.
+func cajon_sigue()
+    if _faltan.length == 0
+        return
+    end
+    cajon = _faltan[0]
+    hondo = _hondos[0]
+    _faltan.remove(0)
+    _hondos.remove(0)
+    _mirados = _mirados + 1
+    if _mirados > CAJONES_MAX or cajon_halladas.length >= HALLADAS_MAX
+        _faltan.clear()
+        _hondos.clear()
+        return
+    end
+    n = dir_read(cajon)
+    dentro = 0
+    i = 0
+    while i < n
+        nombre = dir_entry_name(i)
+        if dir_entry_is_dir(i)
+            if hondo < CAJONES_HONDO
+                _faltan.insert(dentro, cajon_junta(cajon, nombre))
+                _hondos.insert(dentro, hondo + 1)
+                dentro = dentro + 1
+            end
+        elif cajon_parece(nombre) and cajon_halladas.length < HALLADAS_MAX
+            cajon_halladas.push(cajon_junta(cajon, nombre))
+        end
+        i = i + 1
+    end
+end

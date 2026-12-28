@@ -1,16 +1,21 @@
 # El puerto ARexx, CHIPNOTIK: otros programas, y una segunda copia de este, mandan aquí. Las órdenes están contadas en
 # docs/AREXX.md. Lo que llega no es de fiar: lo mira musica/ordenes.dash, y un fichero solo se abre para leerlo.
+import "aviso.dash"
 import "exec.dash"
+import "mete.dash"
 import "tocador.dash"
 import "../musica/lista.dash"
 import "../musica/ordenes.dash"
 import "../musica/protracker.dash"
 
 const PUERTO = "CHIPNOTIK"
-const VERSION = "Chipnotik 0.2"
 
 # Han pedido que el programa acabe.
 var mando_adios: Bool = false
+# Si hay ventana, y si han pedido que se ponga delante o que se esconda.
+var mando_ventana: Bool = false
+var mando_ensena: Bool = false
+var mando_esconde: Bool = false
 
 var _puerto: Int = 0
 var _error: String = ""
@@ -44,19 +49,12 @@ func _estado_texto() -> String
 end
 
 func _abre(ruta: String)
-    if ruta == ""
-        _mal(10, "falta el fichero")
+    if not mete(ruta, true)
+        _mal(10, mete_error)
         return
     end
-    # Antes de cambiar la lista: un fichero que no vale no quita lo que hay.
-    motivo = mod_mira(ruta)
-    if motivo != ""
-        _mal(10, ruta + ": " + motivo)
-        return
-    end
-    lista_vacia()
-    lista_anade(ruta)
-    if toca_esta()
+    # En un cajón puede haber alguna que no se pueda tocar: se salta.
+    if toca_desde_aqui(1)
         _bien(mod_titulo)
     else
         _mal(10, toca_error)
@@ -64,21 +62,13 @@ func _abre(ruta: String)
 end
 
 func _anade(ruta: String)
-    if ruta == ""
-        _mal(10, "falta el fichero")
-        return
-    end
-    motivo = mod_mira(ruta)
-    if motivo != ""
-        _mal(10, ruta + ": " + motivo)
-        return
-    end
-    if not lista_anade(ruta)
-        _mal(10, "la lista está llena")
+    estaba_vacia = lista_total() == 0
+    if not mete(ruta, false)
+        _mal(10, mete_error)
         return
     end
     toca_mira_repite()
-    if lista_total() == 1 and not toca_esta()
+    if estaba_vacia and not toca_desde_aqui(1)
         _mal(10, toca_error)
         return
     end
@@ -143,7 +133,15 @@ func _hace(orden: String)
     elif verbo == "GETERROR"
         _bien(_error)
     elif verbo == "VERSION"
-        _bien(VERSION)
+        _bien(program_version())
+    elif verbo == "SHOW" or verbo == "HIDE"
+        if mando_ventana
+            mando_ensena = verbo == "SHOW"
+            mando_esconde = verbo == "HIDE"
+            _bien("")
+        else
+            _mal(5, "no hay ventana")
+        end
     elif verbo == "QUIT"
         mando_adios = true
         _bien("")
@@ -170,6 +168,12 @@ func mando_atiende()
     end
 end
 
+# Sin ficheros, le dice a la copia abierta que enseñe su ventana. false si no la tiene.
+func mando_llama() -> Bool
+    rexx_send_wait(PUERTO, "SHOW", 5000)
+    return rexx_rc() == 0
+end
+
 # Le pasa los ficheros a la copia que ya está abierta. Da el código con el que acabar.
 func mando_pasa(ficheros: [String]) -> Int
     i = 0
@@ -181,7 +185,7 @@ func mando_pasa(ficheros: [String]) -> Int
         # La otra copia puede estar en otro cajón: se le da la ruta entera.
         ruta = file_real_path(ficheros[i])
         if ruta == ""
-            Print "Chipnotik: #{ficheros[i]}: no existe"
+            avisa("#{ficheros[i]}: no existe")
             return 10
         end
         titulo = rexx_send_wait(PUERTO, verbo + " \"" + ruta + "\"", 30000)
@@ -190,11 +194,11 @@ func mando_pasa(ficheros: [String]) -> Int
             if rexx_rc() > 0
                 motivo = rexx_send_wait(PUERTO, "GETERROR", 5000)
             end
-            Print "Chipnotik: la copia que ya estaba abierta dice: " + motivo
+            avisa("la copia que ya estaba abierta dice: " + motivo)
             return 10
         end
         if i == 0
-            Print "En la copia que ya estaba abierta: " + titulo
+            cuenta("En la copia que ya estaba abierta: " + titulo)
         end
         i = i + 1
     end

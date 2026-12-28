@@ -114,6 +114,17 @@ var _tic: Int = 0
 # Como _tic, pero vuelve a 0 en cada repetición de una fila que espera (EEx).
 var _tic_fila: Int = 0
 var _espera: Int = 0
+# Para medir lo que dura, aparte de lo que esté sonando (mod_mide).
+var mod_dura_ms: Int = 0
+var _m_visto: Int = 0
+var _m_orden: Int = 0
+var _m_fila: Int = 0
+var _m_velocidad: Int = 6
+var _m_us: Int = 0
+var _m_suma: Int = 0
+var _m_segundos: Int = 0
+var _m_filas: Int = 0
+
 var _salta_orden: Int = -1
 var _salta_fila: Int = -1
 var _vuelve_fila: Int = -1
@@ -519,6 +530,8 @@ end
 
 # Suelta todo lo del módulo. Las muestras, no: esa memoria es de quien la pidió.
 func mod_cierra()
+    mod_mide_olvida()
+    mod_dura_ms = 0
     if _fichero != 0
         file_close(_fichero)
         _fichero = 0
@@ -590,6 +603,161 @@ func mod_olvida_visto()
     if _vuelta_va > 255
         _vuelta_va = 1
     end
+end
+
+# --- Lo que dura ---
+#
+# Recorre las filas sin tocarlas: solo mira lo que cambia el orden o el tiempo. Tiene que ir por donde iría el motor
+# (_empieza_fila y _avanza_fila): lo comprueba pruebas/duracion.dash. No escribe en nada que use la interrupción.
+
+# Dos repeticiones cruzadas en dos canales pueden no acabar nunca.
+const M_FILAS_MAX = 60000
+
+func mod_mide_olvida()
+    if _m_visto != 0
+        buffer_free(_m_visto)
+        _m_visto = 0
+    end
+end
+
+# Empieza a medir el módulo abierto. Después, mod_mide(filas) hasta que dé true.
+func mod_mide_empieza()
+    mod_mide_olvida()
+    mod_dura_ms = 0
+    # Detrás de las filas vistas, la fila a la que vuelve cada canal y las veces que le quedan.
+    _m_visto = buffer_alloc(MAX_ORDENES * FILAS + 8)
+    if _m_visto == 0
+        return
+    end
+    buffer_fill(_m_visto, 0, MAX_ORDENES * FILAS + 8, 0)
+    _m_orden = 0
+    _m_fila = 0
+    _m_velocidad = 6
+    _m_us = 20000
+    _m_suma = 0
+    _m_segundos = 0
+    _m_filas = 0
+end
+
+func _mide_acaba()
+    mod_dura_ms = _m_segundos * 1000 + _m_suma / 1000
+    mod_mide_olvida()
+end
+
+func _mide_pon(us: Int)
+    _m_suma = _m_suma + us
+    while _m_suma >= 1000000
+        _m_suma = _m_suma - 1000000
+        _m_segundos = _m_segundos + 1
+    end
+end
+
+func _mide_fila()
+    k = _m_orden * FILAS + _m_fila
+    if buffer_get_byte(_m_visto, k) != 0
+        _mide_acaba()
+        return
+    end
+    buffer_set_byte(_m_visto, k, 1)
+    bucles = MAX_ORDENES * FILAS
+    donde = (buffer_get_byte(_ordenes_en(), _m_orden) * FILAS + _m_fila) * mod_canales * 4
+    us_antes = _m_us
+    vuelve = -1
+    salta_orden = -1
+    salta_fila = -1
+    espera = 0
+    i = 0
+    while i < mod_canales
+        e = 0
+        x = 0
+        if donde + 4 <= _bytes_patrones
+            e = buffer_get_byte(_datos_patrones, donde + 2) & 15
+            x = buffer_get_byte(_datos_patrones, donde + 3)
+        end
+        if e == 11
+            salta_orden = x
+            if salta_fila < 0
+                salta_fila = 0
+            end
+        elif e == 13
+            salta_fila = (x >> 4) * 10 + (x & 15)
+            if salta_fila > 63
+                salta_fila = 0
+            end
+            if salta_orden < 0
+                salta_orden = _m_orden + 1
+            end
+        elif e == 15
+            if x >= 32
+                _m_us = 2500000 / x
+            elif x > 0
+                _m_velocidad = x
+            else
+                _mide_acaba()
+                return
+            end
+        elif e == 14 and x >> 4 == 14
+            espera = x & 15
+        elif e == 14 and x >> 4 == 6
+            z = x & 15
+            quedan = buffer_get_byte(_m_visto, bucles + 4 + i)
+            if z == 0
+                buffer_set_byte(_m_visto, bucles + i, _m_fila)
+            elif quedan == 0
+                buffer_set_byte(_m_visto, bucles + 4 + i, z)
+                vuelve = buffer_get_byte(_m_visto, bucles + i)
+            else
+                buffer_set_byte(_m_visto, bucles + 4 + i, quedan - 1)
+                if quedan > 1
+                    vuelve = buffer_get_byte(_m_visto, bucles + i)
+                end
+            end
+        end
+        donde = donde + 4
+        i = i + 1
+    end
+    # El tempo nuevo vale desde el segundo tic.
+    _mide_pon(us_antes)
+    _mide_pon((_m_velocidad * (1 + espera) - 1) * _m_us)
+    if vuelve >= 0
+        i = vuelve
+        while i <= _m_fila
+            buffer_set_byte(_m_visto, _m_orden * FILAS + i, 0)
+            i = i + 1
+        end
+        _m_fila = vuelve
+        return
+    end
+    if salta_orden >= 0
+        _m_orden = salta_orden
+        _m_fila = salta_fila
+    else
+        _m_fila = _m_fila + 1
+        if _m_fila < FILAS
+            return
+        end
+        _m_fila = 0
+        _m_orden = _m_orden + 1
+    end
+    if _m_orden >= mod_ordenes
+        _mide_acaba()
+        return
+    end
+    buffer_fill(_m_visto + bucles, 0, 8, 0)
+end
+
+# Sigue midiendo unas cuantas filas. true cuando ya está, con el resultado en mod_dura_ms: 0 si no se puede saber.
+func mod_mide(filas: Int) -> Bool
+    i = 0
+    while i < filas and _m_visto != 0
+        _mide_fila()
+        i = i + 1
+    end
+    _m_filas = _m_filas + filas
+    if _m_filas > M_FILAS_MAX
+        mod_mide_olvida()
+    end
+    return _m_visto == 0
 end
 
 # --- El tic (dentro de la interrupción) ---

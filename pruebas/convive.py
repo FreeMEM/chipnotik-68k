@@ -27,7 +27,7 @@ def main() -> int:
     tijera, canales = AQUI / "build/corta", AQUI / "build/canales"
     mal = 0
     for maquina in sys.argv[3:] or ("a1200", "a500fast"):
-        toca, mide = f"{programa} {corta.name}", f"{tijera} 5 no"
+        toca, mide = f"{programa} {corta.name} SINVENTANA", f"{tijera} 5 no"
         with tempfile.TemporaryDirectory() as d:
             disco = Path(d) / "disco"
             r = amiga.corre([f"{tijera} 50 no", toca, f"{tijera} 500 no", toca, mide, toca, mide], [corta], maquina, tope=100,

@@ -4,7 +4,7 @@ Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase l
 
 1. **Un módulo suena.** *Hecho, en el emulador; falta oírlo en un Amiga de verdad.* `Chipnotik cancion.mod [REPITE] [MIDE]`, y Ctrl-C para parar. Lo que se sabe, más abajo.
 2. **Que se deje mandar.** *Hecho, en el emulador.* El puerto ARexx `CHIPNOTIK`, con sus órdenes en [AREXX.md](AREXX.md), y una sola copia en marcha: la segunda le pasa los ficheros a la primera. Es lo que usará Tachyon.
-3. **Ventana.** Lista, tiempo, siguiente y anterior. MUI, como los demás programas de Dash.
+3. **Ventana.** *Hecho, en el emulador.* Con MUI: la canción, el tiempo, los mandos y la lista, a la que se le sueltan ficheros o cajones. Donde no hay MUI o un 68020, sigue sirviendo desde el Shell.
 4. **Más formatos de Amiga** que cuestan poca CPU: AHX, Future Composer, SoundFX, OctaMED de cuatro canales. El orden, por cuántas canciones hay en el catálogo.
 5. **Chips de otras máquinas** cuando la CPU llegue: AY (Spectrum, CPC, Atari ST, MSX) y SID. Medir en 68030, 68060 y PiStorm antes de prometer nada.
 
@@ -26,7 +26,19 @@ Lo que no hace: módulos de 6 y 8 canales (Paula tiene cuatro; habría que mezcl
 - La pausa, grabada: calla del todo y sigue por donde iba.
 - Con varios ficheros en la línea del Shell, los toca seguidos y se salta los que no puede.
 
-Lo que falta: que Tachyon lo use, y que el nombre de un cajón valga por todo lo que lleva dentro.
+Lo que falta: que Tachyon lo use.
+
+## Cómo quedó el paso 3
+
+- Manejada con ratón y teclado en AmigaOS 3.1 y 3.2 emulados (`pruebas/ventana.py`): botones, doble clic, atajos, menús, esconderla, arrastrar el icono de un disco, quitar la que suena, repetir y cerrar. En CoffinOS, los atajos y un menú.
+- Lo que dura cada canción se mide mirando solo los saltos, la velocidad y el tempo, a ratos y mientras suena. Sale lo mismo que contando los tics del motor en 213 módulos (`pruebas/duracion.dash`).
+- La ventana cuesta un 3 o un 4 % más de procesador en un A1200 emulado con memoria rápida, por el tiempo y la barra.
+- MUI no devuelve 1448 bytes cada vez que se abre y se cierra. Le pasa igual a un programa que solo cree los mismos objetos.
+
+Lo que falta:
+
+- Mientras está abierto el diálogo de elegir fichero, el programa no atiende nada más: si acaba la canción, la siguiente espera a que se cierre. El diálogo da los ficheros de uno en uno. Las dos cosas son de Dash.
+- La ventana solo está en español: antes de la primera versión para descargar, su catálogo en inglés y un icono.
 
 ## La web, igual que en el Chipnotik de escritorio
 

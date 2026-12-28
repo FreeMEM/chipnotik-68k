@@ -1,0 +1,508 @@
+# La ventana, con MUI: la canción que suena, por dónde va, los mandos y la lista. Solo se abre donde hay MUI y un 68020;
+# sin ella, el programa sigue sirviendo desde el Shell y por ARexx.
+#
+# No lleva la cuenta de lo que pasa: después de cada cosa, ventana_al_dia() mira la lista y el tocador y pinta solo lo que
+# haya cambiado. Así da igual que lo haya pedido un botón, ARexx o el final de una canción.
+import "aviso.dash"
+import "mete.dash"
+import "paula.dash"
+import "tocador.dash"
+import "../musica/lista.dash"
+import "../musica/cajones.dash"
+import "../musica/protracker.dash"
+
+const ID_ANTERIOR = 1
+const ID_TOCA = 2
+const ID_PARA = 3
+const ID_SIGUIENTE = 4
+const ID_ANADE = 5
+const ID_QUITA = 6
+const ID_VACIA = 7
+const ID_REPITE = 8
+const ID_ELIGE = 9
+const ID_SUELTAN = 10
+const ID_RELOJ = 11
+const ID_ESCONDE = 12
+const ID_ACERCA = 13
+const ID_CIERRA_ACERCA = 14
+const ID_SALE = 15
+
+const TEXTO_MAX = 56
+# Filas que se miden de una vez para saber lo que dura la canción: en un 68020, unas centésimas de segundo.
+const FILAS_POR_VEZ = 64
+
+var _win: Int = 0
+var _acerca: Int = 0
+var _o_titulo: Int = 0
+var _o_donde: Int = 0
+var _o_tiempo: Int = 0
+var _o_dura: Int = 0
+var _o_barra: Int = 0
+var _o_toca: Int = 0
+var _o_para: Int = 0
+var _o_anterior: Int = 0
+var _o_siguiente: Int = 0
+var _o_lista: Int = 0
+var _o_repite: Int = 0
+var _o_dice: Int = 0
+
+# Lo que hay pintado.
+var _v_van: Int = -1
+var _v_estado: Int = -1
+var _v_segundos: Int = -1
+var _v_orden: Int = -1
+var _v_dura: Int = -1
+var _v_tanda: Int = -1
+var _v_total: Int = 0
+var _v_marca: Int = 0
+var _v_avisos: Int = 0
+
+var _hay_reloj: Bool = false
+var _midiendo: Bool = false
+# Se están mirando cajones, y al encontrar la primera canción hay que tocarla.
+var _toca_al_hallar: Bool = false
+
+func ventana_puede() -> Bool
+    return cpu_model() >= 68020 and library_version("muimaster.library") >= 19
+end
+
+func ventana_hay() -> Bool
+    return _win != 0
+end
+
+# Un texto que venga de fuera: MUI entiende códigos dentro, y uno muy largo ensancharía la ventana. Se queda el final, que
+# en una ruta es lo que importa.
+func _llano(texto: String, tope: Int) -> String
+    t = texto
+    if t.length > tope
+        t = "..." + t[t.length - tope + 3:]
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if c < 32 or (c > 126 and c < 160)
+            t = t[:i] + "?" + t[i + 1:]
+        end
+        i = i + 1
+    end
+    return t
+end
+
+func _nombre(ruta: String) -> String
+    i = ruta.length - 1
+    while i >= 0
+        c = str_code(ruta, i)
+        if c == 47 or c == 58
+            return _llano(ruta[i + 1:], 100)
+        end
+        i = i - 1
+    end
+    return _llano(ruta, 100)
+end
+
+func _reloj_texto(segundos: Int) -> String
+    s = segundos % 60
+    if s < 10
+        return "#{segundos / 60}:0#{s}"
+    end
+    return "#{segundos / 60}:#{s}"
+end
+
+func _haz_menus()
+    mui_menu_begin("Chipnotik")
+        mui_menu_item("Añadir...", "A", ID_ANADE)
+        mui_menu_separator()
+        mui_menu_item("Acerca de...", "?", ID_ACERCA)
+        mui_menu_item("Esconder", "H", ID_ESCONDE)
+        mui_menu_separator()
+        mui_menu_item("Salir", "Q", ID_SALE)
+    mui_menu_end()
+    mui_menu_begin("Canciones")
+        mui_menu_item("Tocar o pausar", "P", ID_TOCA)
+        mui_menu_item("Parar", ".", ID_PARA)
+        mui_menu_item("Anterior", "B", ID_ANTERIOR)
+        mui_menu_item("Siguiente", "N", ID_SIGUIENTE)
+        mui_menu_separator()
+        mui_menu_item("Quitar de la lista", "D", ID_QUITA)
+        mui_menu_item("Vaciar la lista", "", ID_VACIA)
+    mui_menu_end()
+end
+
+func _haz_ventana()
+    _win = mui_window_begin("Chipnotik", 1)
+        _haz_menus()
+        mui_frame_begin("", false)
+            _o_titulo = mui_text("")
+            _o_donde = mui_text("")
+            mui_hgroup_begin()
+                _o_tiempo = mui_text("0:00")
+                _o_barra = mui_gauge(100)
+                _o_dura = mui_text("0:00")
+            mui_group_end()
+        mui_group_end()
+        mui_hgroup_begin()
+            _o_anterior = mui_button("A_nterior")
+            _o_toca = mui_button("_Tocar")
+            _o_para = mui_button("_Parar")
+            _o_siguiente = mui_button("_Siguiente")
+        mui_group_end()
+        _o_lista = mui_list()
+        mui_hgroup_begin()
+            anade = mui_button("_Añadir...")
+            quita = mui_button("_Quitar")
+            vacia = mui_button("_Vaciar")
+            mui_space()
+            mui_label("Repetir")
+            _o_repite = mui_checkbox(toca_repite)
+        mui_group_end()
+        _o_dice = mui_text("")
+    mui_window_end()
+    mui_weight(_o_tiempo, 0)
+    mui_weight(_o_dura, 0)
+    mui_list_stripes(_o_lista, true)
+    mui_on_press(_o_anterior, ID_ANTERIOR)
+    mui_on_press(_o_toca, ID_TOCA)
+    mui_on_press(_o_para, ID_PARA)
+    mui_on_press(_o_siguiente, ID_SIGUIENTE)
+    mui_on_press(anade, ID_ANADE)
+    mui_on_press(quita, ID_QUITA)
+    mui_on_press(vacia, ID_VACIA)
+    mui_on_change(_o_repite, ID_REPITE)
+    mui_on_double(_o_lista, ID_ELIGE)
+    mui_on_drop(_win, ID_SUELTAN)
+    mui_help(_o_lista, "Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos.")
+end
+
+# Una ventana y no una pregunta: una pregunta pararía el programa hasta que la contestaran.
+func _haz_acerca()
+    _acerca = mui_window_begin("Acerca de Chipnotik", 0)
+        mui_text("\33c\33b" + program_version() + "\33n\n\nMúsica de chip para AmigaOS 3.x\nEscrito en Dash por FreeMEM\n\ngithub.com/FreeMEM/chipnotik-68k")
+        vale = mui_button("_Vale")
+    mui_window_end()
+    mui_on_press(vale, ID_CIERRA_ACERCA)
+    mui_on_close(_acerca, ID_CIERRA_ACERCA)
+end
+
+func ventana_abre() -> Bool
+    if mui_app_begin("Chipnotik", "CHIPNOTIK") == 0
+        return false
+    end
+    _haz_ventana()
+    _haz_acerca()
+    if _win == 0 or not mui_window_open(_win)
+        _win = 0
+        mui_app_end()
+        return false
+    end
+    aviso_calla = true
+    ventana_al_dia()
+    return true
+end
+
+func ventana_cierra()
+    if _win != 0
+        _win = 0
+        mui_app_end()
+    end
+end
+
+func ventana_ensena()
+    mui_app_iconify(false)
+    mui_window_activate(_win)
+end
+
+func ventana_esconde()
+    mui_app_iconify(true)
+end
+
+func _pinta_cancion()
+    if toca_estado() == PARADO
+        mui_set_text(_o_titulo, "\33bChipnotik")
+        dice = "Suelta aquí tus módulos de ProTracker"
+        if lista_total() > 0
+            dice = "Parado"
+        end
+        mui_set_text(_o_donde, dice)
+        mui_set_text(_o_tiempo, "0:00")
+        mui_set_text(_o_dura, "0:00")
+        mui_set_value(_o_barra, 0)
+        return
+    end
+    titulo = str_trim(mod_titulo)
+    if titulo == ""
+        titulo = _nombre(lista_ruta())
+    end
+    mui_set_text(_o_titulo, "\33b" + _llano(titulo, TEXTO_MAX))
+end
+
+func _pinta_estado()
+    texto = "Tocar"
+    if toca_estado() == SONANDO
+        texto = "Pausa"
+    elif toca_estado() == EN_PAUSA
+        texto = "Seguir"
+    end
+    mui_set_text(_o_toca, texto)
+    mui_set_enabled(_o_para, toca_estado() != PARADO)
+end
+
+func _pinta_dura()
+    if mod_dura_ms == 0
+        mui_set_text(_o_dura, "-:--")
+    else
+        mui_set_text(_o_dura, _reloj_texto(mod_dura_ms / 1000))
+    end
+end
+
+func _pinta_sitio()
+    mui_set_text(_o_tiempo, _reloj_texto(paula_segundos))
+    v = 0
+    if mod_dura_ms >= 1000
+        v = paula_segundos * 100 / (mod_dura_ms / 1000)
+        if v > 100
+            v = 100
+        end
+    end
+    mui_set_value(_o_barra, v)
+end
+
+# Cambia una línea sin que se mueva la elegida.
+func _pon_linea(n: Int, marcada: Bool)
+    if n < 1 or n > mui_list_count(_o_lista)
+        return
+    end
+    texto = _nombre(lista_en(n))
+    if marcada
+        texto = "\33b> " + texto
+    end
+    elegida = mui_get_value(_o_lista)
+    mui_list_remove(_o_lista, n - 1)
+    mui_list_insert(_o_lista, n - 1, texto)
+    if mui_get_value(_o_lista) != elegida
+        mui_set_value(_o_lista, elegida)
+    end
+end
+
+func _pinta_lista()
+    elegida = -1
+    if lista_tanda != _v_tanda
+        elegida = mui_get_value(_o_lista)
+        mui_list_clear(_o_lista)
+        _v_tanda = lista_tanda
+        _v_total = 0
+        _v_marca = 0
+    end
+    while _v_total < lista_total()
+        # A puñados: juntar mil líneas en un solo texto es lento.
+        lineas = ""
+        i = 0
+        while i < 40 and _v_total < lista_total()
+            _v_total = _v_total + 1
+            lineas = lineas + _nombre(lista_en(_v_total)) + "\n"
+            i = i + 1
+        end
+        mui_list_add_lines(_o_lista, lineas)
+    end
+    if elegida >= _v_total
+        elegida = _v_total - 1
+    end
+    if elegida >= 0
+        mui_set_value(_o_lista, elegida)
+    end
+    if lista_va() != _v_marca
+        mui_list_quiet(_o_lista, true)
+        _pon_linea(_v_marca, false)
+        _v_marca = lista_va()
+        _pon_linea(_v_marca, true)
+        mui_list_quiet(_o_lista, false)
+    end
+end
+
+func ventana_al_dia()
+    if _win == 0
+        return
+    end
+    if lista_tanda != _v_tanda or lista_total() != _v_total or lista_va() != _v_marca
+        _pinta_lista()
+        # Lo que dice cuando no suena nada depende de si hay canciones.
+        if toca_estado() == PARADO
+            _v_estado = -1
+        end
+        _v_orden = -1
+    end
+    otra = toca_van != _v_van
+    if otra or toca_estado() != _v_estado
+        _pinta_cancion()
+        _pinta_estado()
+        _v_van = toca_van
+        _v_estado = toca_estado()
+        _v_segundos = -1
+        _v_orden = -1
+        _v_dura = -1
+        if otra
+            mui_set_text(_o_dice, "")
+            _midiendo = toca_estado() != PARADO
+            if _midiendo
+                mod_mide_empieza()
+            end
+        end
+    end
+    if toca_estado() != PARADO
+        if mod_dura_ms != _v_dura
+            _v_dura = mod_dura_ms
+            _v_segundos = -1
+            _pinta_dura()
+        end
+        if paula_segundos != _v_segundos
+            _v_segundos = paula_segundos
+            _pinta_sitio()
+        end
+        if mod_orden != _v_orden
+            _v_orden = mod_orden
+            mui_set_text(_o_donde, "Posición #{_v_orden + 1} de #{mod_ordenes}, canción #{lista_va()} de #{lista_total()}")
+        end
+    end
+    if aviso_van != _v_avisos
+        _v_avisos = aviso_van
+        mui_set_text(_o_dice, _llano(aviso_texto, TEXTO_MAX))
+    end
+    if toca_estado() == SONANDO and not _hay_reloj
+        _hay_reloj = true
+        # Escondida, nadie mira el tiempo.
+        if mui_app_iconified()
+            mui_timer(2000, ID_RELOJ)
+        else
+            mui_timer(250, ID_RELOJ)
+        end
+    end
+end
+
+# Añade lo que eligen o sueltan. Un cajón se mira poco a poco, en _trabaja().
+func _anade(ruta: String)
+    if ruta == ""
+        return
+    end
+    vacia = lista_total() == 0
+    if cajon_es(ruta)
+        cajon_pide(ruta)
+        if vacia
+            _toca_al_hallar = true
+        end
+        avisa("Buscando canciones...")
+        return
+    end
+    if not mete(ruta, false)
+        avisa(mete_error)
+        return
+    end
+    toca_mira_repite()
+    if vacia
+        toca_desde_aqui(1)
+    end
+end
+
+func _trabaja()
+    if _midiendo
+        _midiendo = not mod_mide(FILAS_POR_VEZ)
+    end
+    if cajon_faltan()
+        cajon_sigue()
+        caben = mete_halladas()
+        toca_mira_repite()
+        if _toca_al_hallar and lista_total() > 0
+            _toca_al_hallar = false
+            toca_desde_aqui(1)
+        end
+        if not caben
+            cajon_olvida()
+            avisa("Solo caben #{LISTA_MAX} canciones")
+        elif not cajon_faltan()
+            if lista_total() == 0
+                avisa("No hay módulos de ProTracker en ese cajón")
+            else
+                avisa("#{lista_total()} canciones en la lista")
+            end
+        end
+    end
+end
+
+func _toca_o_pausa()
+    if toca_estado() == SONANDO
+        toca_pausa()
+    elif not toca_sigue()
+        avisa(toca_error)
+    end
+end
+
+func _quita_elegida()
+    n = mui_get_value(_o_lista)
+    if n < 0
+        avisa("Elige antes una canción de la lista")
+    else
+        toca_quita(n + 1)
+    end
+end
+
+func _hace(ev: Int)
+    if ev == ID_RELOJ
+        _hay_reloj = false
+    elif ev == ID_ANTERIOR
+        if not toca_otra(-1)
+            avisa(toca_error)
+        end
+    elif ev == ID_SIGUIENTE
+        if not toca_otra(1)
+            avisa(toca_error)
+        end
+    elif ev == ID_TOCA
+        _toca_o_pausa()
+    elif ev == ID_PARA
+        toca_para()
+    elif ev == ID_ELIGE
+        if not toca_a(mui_get_value(_o_lista) + 1)
+            avisa(toca_error)
+        end
+    elif ev == ID_ANADE
+        # Con un cajón abierto y sin nombre, da el cajón entero.
+        if file_open_dialog("Elige una canción, o un cajón entero", "#?")
+            _anade(file_fullpath())
+        end
+    elif ev == ID_SUELTAN
+        ruta = app_drop()
+        while ruta != ""
+            _anade(ruta)
+            ruta = app_drop()
+        end
+    elif ev == ID_QUITA
+        _quita_elegida()
+    elif ev == ID_VACIA
+        cajon_olvida()
+        toca_para()
+        lista_vacia()
+    elif ev == ID_REPITE
+        toca_repite = mui_get_value(_o_repite) != 0
+        toca_mira_repite()
+    elif ev == ID_ESCONDE
+        ventana_esconde()
+    elif ev == ID_ACERCA
+        mui_window_open(_acerca)
+    elif ev == ID_CIERRA_ACERCA
+        mui_window_close(_acerca)
+    end
+end
+
+# Espera a que pase algo en la ventana, o a que llegue una de esas señales, y lo hace. false si hay que acabar.
+func ventana_atiende(senales: Int) -> Bool
+    ev = 0
+    if _midiendo or cajon_faltan()
+        ev = mui_poll_event()
+        _trabaja()
+    else
+        ev = mui_wait_event_signals(senales)
+    end
+    if ev == -1 or ev == ID_SALE
+        return false
+    end
+    _hace(ev)
+    return true
+end

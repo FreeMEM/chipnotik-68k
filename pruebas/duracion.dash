@@ -1,0 +1,58 @@
+# Compara lo que dice mod_mide() que dura un módulo con lo que tarda de verdad el motor en acabarlo, sumando sus tics.
+#
+#     duracion cancion.mod...
+#
+# Una línea por módulo: "bien" o "MAL", los dos tiempos en milésimas y el fichero. Se corre en el PC.
+import "../musica/protracker.dash"
+
+const TICS_MAX = 400000
+
+Main
+    mal = 0
+    i = 0
+    while i < arg_count()
+        if mod_abre(arg(i))
+            memoria = buffer_alloc(mod_bytes_muestras + 2)
+            mod_lee_muestras(memoria)
+            mod_empieza()
+            suma = 0
+            ms = 0
+            n = 0
+            while n < TICS_MAX
+                mod_tic()
+                if mod_acabada
+                    break
+                end
+                suma = suma + 2500000 / mod_pulso
+                ms = ms + suma / 1000
+                suma = suma % 1000
+                n = n + 1
+            end
+            # A media canción, como cuando está sonando.
+            mod_mide_empieza()
+            while not mod_mide(37)
+                mod_tic()
+            end
+            # Si el motor no acaba nunca, no se puede saber. El último tic, que ya no se oye, puede contar o no.
+            dice = "bien"
+            if n >= TICS_MAX
+                if mod_dura_ms != 0
+                    dice = "MAL "
+                end
+            elif mod_dura_ms < ms or mod_dura_ms > ms + 80
+                dice = "MAL "
+            end
+            if dice != "bien"
+                mal = mal + 1
+            end
+            Print "#{dice} #{mod_dura_ms} #{ms} #{n} #{arg(i)}"
+            mod_cierra()
+            buffer_free(memoria)
+        end
+        i = i + 1
+    end
+    Print "#{mal} mal"
+    if mal > 0
+        program_exit(5)
+    end
+end

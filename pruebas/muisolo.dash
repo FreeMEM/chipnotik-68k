@@ -1,0 +1,20 @@
+# Abre y cierra una ventana con las mismas clases de MUI que la de Chipnotik, y nada más. MUI no devuelve toda la memoria
+# al cerrar: pruebas/ventana.py mide con esto cuánta es suya.
+Main
+    if mui_app_begin("Solo", "SOLO") != 0
+        win = mui_window_begin("Solo", 0)
+            mui_frame_begin("", false)
+                mui_text("texto")
+                mui_gauge(100)
+            mui_group_end()
+            mui_button("_Uno")
+            mui_list()
+            mui_label("Dos")
+            mui_checkbox(false)
+        mui_window_end()
+        if mui_window_open(win)
+            time_delay(20)
+        end
+        mui_app_end()
+    end
+end

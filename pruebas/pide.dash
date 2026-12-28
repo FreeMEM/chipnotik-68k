@@ -9,6 +9,17 @@
 #     @VACIA        una orden sin nada
 #     @LIBRE        dice la memoria libre
 #     @PUERTO       espera a que exista el puerto, 10 segundos como mucho
+#
+# Y con el ratón y el teclado, sobre la ventana Chipnotik:
+#     @CLIC x y     desde la esquina de la ventana; @DOBLE x y, dos seguidos
+#     @ENCIMA x y   un clic en la ventana que esté activa, sea la que sea
+#     @TECLA letra
+#     @RAW código   una tecla por su código: 68 es Return, 69 Esc
+#     @ESCRIBE t    en la ventana que esté activa, sin tocar cuál es
+#     @MENU m i     la opción i del menú m, desde 0
+#     @ICONO n      lleva el icono que se llama así, del fondo del Workbench, hasta la ventana
+#     @HAY título   si hay una ventana cuyo título empiece así
+#     @ACTIVA       el título de la ventana activa
 
 func manda(puerto: String, nombre: String, orden: String)
     empieza = time_ms()
@@ -32,6 +43,110 @@ func espera_puerto(puerto: String)
     end
 end
 
+# Pone delante la ventana de Chipnotik y espera a que le llegue el ratón. 0 si no está.
+func la_ventana() -> Int
+    w = window_find("Chipnotik")
+    if w != 0
+        window_found_activate(w)
+        time_delay(10)
+    end
+    return w
+end
+
+func dos_numeros(t: String) -> [Int]
+    var n: [Int] = [0, 0]
+    p = str_split(str_trim(t), " ")
+    if p.length == 2
+        n[0] = Int(p[0])
+        n[1] = Int(p[1])
+    end
+    return n
+end
+
+# Arrastra un icono del fondo, que dice dónde está por el ARexx del Workbench.
+func lleva_icono(nombre: String, w: Int)
+    n = Int(rexx_send_wait("WORKBENCH", "GETATTR WINDOW.ICONS.ALL.COUNT NAME root", 5000))
+    k = 0
+    while k < n
+        q = "GETATTR WINDOW.ICONS.ALL.#{k}."
+        if rexx_send_wait("WORKBENCH", q + "NAME NAME root", 5000) == nombre
+            x = Int(rexx_send_wait("WORKBENCH", q + "LEFT NAME root", 5000)) + Int(rexx_send_wait("WORKBENCH", q + "WIDTH NAME root", 5000)) / 2
+            y = Int(rexx_send_wait("WORKBENCH", q + "TOP NAME root", 5000)) + Int(rexx_send_wait("WORKBENCH", q + "HEIGHT NAME root", 5000)) / 2 + wm_bar_height()
+            cx = window_found_box(w, 0) + window_found_box(w, 2) / 2
+            cy = window_found_box(w, 1) + window_found_box(w, 3) / 2
+            input_move_screen(x, y, 0)
+            input_button(1, true)
+            input_move_screen(x + 10, y + 10, 1)
+            input_move_screen(cx, cy, 1)
+            time_delay(25)
+            input_move_screen(cx + 2, cy + 2, 1)
+            time_delay(10)
+            input_button(1, false)
+            time_delay(10)
+            return
+        end
+        k = k + 1
+    end
+    Print "no hay ningún icono #{nombre}, de #{n}"
+end
+
+# Lo que se hace con el ratón y el teclado. false si no era nada de esto.
+func a_mano(orden: String) -> Bool
+    if str_starts(orden, "@HAY ")
+        Print "#{orden} -> #{window_find(orden[5:]) != 0}"
+        return true
+    end
+    if orden == "@ACTIVA"
+        Print "@ACTIVA -> #{input_active_title()}"
+        return true
+    end
+    if str_starts(orden, "@ESCRIBE ")
+        input_text(orden[9:])
+        return true
+    end
+    if str_starts(orden, "@RAW ")
+        input_key(Int(orden[5:]), 0)
+        return true
+    end
+    p = str_find(orden, " ")
+    if p < 0
+        return false
+    end
+    que = orden[:p]
+    if que == "@ENCIMA"
+        sitio = dos_numeros(orden[p + 1:])
+        input_click(sitio[0], sitio[1], 0)
+        time_delay(25)
+        return true
+    end
+    if que != "@CLIC" and que != "@DOBLE" and que != "@TECLA" and que != "@MENU" and que != "@ICONO"
+        return false
+    end
+    w = la_ventana()
+    if w == 0
+        Print "no hay ventana"
+        return true
+    end
+    resto = orden[p + 1:]
+    n = dos_numeros(resto)
+    if que == "@TECLA"
+        input_text(resto)
+    elif que == "@ICONO"
+        lleva_icono(resto, w)
+    elif que == "@MENU"
+        if not input_menu(n[0], n[1], 5)
+            Print "no hay ese menú"
+        end
+    else
+        input_click(n[0], n[1], 0)
+        if que == "@DOBLE"
+            input_click(n[0], n[1], 0)
+        end
+    end
+    time_delay(25)
+    return true
+end
+
 Main
     dos_requesters(false)
     puerto = arg(0)
@@ -53,6 +168,8 @@ Main
             Print "libre #{mem_total()}"
         elif orden == "@PUERTO"
             espera_puerto(puerto)
+        elif str_starts(orden, "@") and a_mano(orden)
+            continue
         elif orden != ""
             manda(puerto, orden, orden)
         end

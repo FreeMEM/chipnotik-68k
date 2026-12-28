@@ -8,6 +8,8 @@ Se apoya en tools/emu_run.py de Dash (DASH dice dónde está), que necesita sus 
 DASH_KICKSTART_A500 y DASH_EMU_SYS. Los programas ya van compilados; los ficheros quedan en el disco del que arrancan.
 Con --graba, la salida de sonido del emulador va a un fichero en vez de a los altavoces.
 
+Las máquinas "mui" y "mui32" llevan MUI, para la ventana: quieren DASH_EMU_SYS_MUI y DASH_EMU_SYS_32_MUI.
+
 La máquina "coffin" es un CoffinOS entero en Amiberry (68040 con JIT, tarjeta gráfica, MUI): tools/coffin de Dash. Con
 "coffin-fsuae", el mismo sistema en FS-UAE. Quieren DASH_KICKSTART_32 y DASH_EMU_DISK_COFFIN, y arranca siempre una copia del disco, que se tira al acabar.
 """
@@ -34,13 +36,20 @@ MAQUINAS = {
                                             "uae_cpu_speed = real\n"),
     "a500fast": ("DASH_KICKSTART_A500", "A500", "amiga_model = A500\nchip_memory = 1024\nfast_memory = 4096\n"
                                                 "uae_cpu_speed = real\n"),
+    # Con MUI y sitio de sobra, para la ventana. El segundo, con AmigaOS 3.2 y su Workbench.
+    "mui": ("DASH_KICKSTART", "A1200", ""),
+    "mui32": ("DASH_KICKSTART_32", "A1200", ""),
     "coffin-fsuae": ("DASH_KICKSTART_32", "A1200", emu_run.COFFIN_CONFIG),
 }
 
 
+# De dónde salen los ficheros del sistema, si no es DASH_EMU_SYS, y si arranca el Workbench.
+SISTEMAS = {"mui": ("DASH_EMU_SYS_MUI", False), "mui32": ("DASH_EMU_SYS_32_MUI", True)}
+
+
 def corre(ordenes, ficheros=(), maquina="a1200", graba=None, tope=60.0, fondo=(), guarda=None, foto=None):
     """ordenes: textos "programa argumentos"; fondo: otras que se quedan corriendo, con su salida en bg0.txt, bg1.txt... de
-    la carpeta guarda, donde se copia el disco al acabar. Da los resultados de emu_run (.output y .rc)."""
+    la carpeta guarda, donde se copia el disco al acabar. En ficheros puede haber carpetas. Da los resultados de emu_run (.output y .rc)."""
     disco = {}
     if maquina.startswith("coffin"):
         # Los programas y los ficheros están en DASHRUN:, que no es la carpeta en la que arrancan.
@@ -51,6 +60,8 @@ def corre(ordenes, ficheros=(), maquina="a1200", graba=None, tope=60.0, fondo=()
     if maquina == "coffin":
         return _amiberry(disco, graba, _comun(ordenes, ficheros, tope, fondo, guarda, foto))
     rom, modelo, config = MAQUINAS[maquina]
+    if maquina in SISTEMAS:
+        disco = dict(system=os.environ[SISTEMAS[maquina][0]], workbench=SISTEMAS[maquina][1])
     antes = os.environ["PATH"]
     with tempfile.TemporaryDirectory() as d:
         if graba:
@@ -74,7 +85,8 @@ def _comun(ordenes, ficheros, tope, fondo, guarda, foto):
     partes = [o.partition(" ") for o in ordenes]
     return dict(programs=[p[0] for p in partes], args=[p[2] for p in partes], timeout=tope, keep=guarda,
                 background=[(f.partition(" ")[0], f.partition(" ")[2]) for f in fondo], screenshot=foto,
-                on_disk=lambda hd: [shutil.copy(f, hd) for f in ficheros])
+                on_disk=lambda hd: [(shutil.copytree(f, Path(hd) / Path(f).name) if Path(f).is_dir() else shutil.copy(f, hd))
+                                    for f in ficheros])
 
 
 def _amiberry(disco, graba, comun):

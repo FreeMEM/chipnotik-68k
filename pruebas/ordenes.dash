@@ -3,6 +3,7 @@
 #     dash --linux --x64 pruebas/ordenes.dash -o build/ordenes && build/ordenes
 import "../musica/lista.dash"
 import "../musica/ordenes.dash"
+import "../musica/cajones.dash"
 
 var mal: Int = 0
 
@@ -20,7 +21,41 @@ func si(b: Bool) -> String
     return "no"
 end
 
+func rutas() -> String
+    r = ""
+    i = 1
+    while i <= lista_total()
+        r = r + lista_en(i)
+        i = i + 1
+    end
+    return r + " #{lista_va()}"
+end
+
+func prueba_quitar()
+    lista_vacia()
+    for x in ["a", "b", "c", "d"]
+        lista_anade(x)
+    end
+    lista_mueve(1)
+    es("quitar una de antes", si(lista_quita(1)) + rutas(), "síbcd 1")
+    es("quitar la de ahora", si(lista_quita(1)) + rutas(), "sícd 1")
+    lista_mueve(1)
+    es("quitar la última, que es la de ahora", si(lista_quita(2)) + rutas(), "síc 1")
+    es("quitar fuera", si(lista_quita(2)) + si(lista_quita(0)) + si(lista_quita(-1)) + rutas(), "nononoc 1")
+    es("quitar la única", si(lista_quita(1)) + rutas(), "sí 0")
+    es("quitar de una vacía", si(lista_quita(1)) + rutas(), "no 0")
+end
+
+func prueba_cajones()
+    es("parece", si(cajon_parece("mod.Algo")) + si(cajon_parece("algo.MOD")) + si(cajon_parece("mod.algo.info")) + si(cajon_parece("modal")), "sísínono")
+    es("juntar", cajon_junta("Work:", "x") + cajon_junta("a/", "x") + cajon_junta("a", "x") + cajon_junta("", "x"), "Work:xa/xa/xx")
+    es("no es un cajón", si(cajon_es("no hay tal cosa")) + si(cajon_es("")), "nono")
+end
+
 Main
+    prueba_quitar()
+    prueba_cajones()
+    lista_vacia()
     es("verbo", orden_verbo("  open  RAM:x.mod "), "OPEN")
     es("verbo solo", orden_verbo("Next"), "NEXT")
     es("verbo vacío", orden_verbo("   "), "")

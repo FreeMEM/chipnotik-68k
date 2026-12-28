@@ -46,6 +46,8 @@ var paula_pausa: Bool = false
 var paula_tarea: Int = 0
 var paula_senales: Int = 0
 var paula_error: String = ""
+# Lo que lleva sonando la canción. Con ella parada o en pausa, no corre.
+var paula_segundos: Int = 0
 # Para medir: tics hechos y, en pulsos del reloj, lo que han tardado todos los cálculos, el peor de ellos y la
 # interrupción que más ha tardado en llegar.
 var paula_tics: Int = 0
@@ -67,6 +69,8 @@ var _pulsos: Int = 0
 var _paso: Int = 0
 var _nuevas: Int = 0
 var _tic_dura: Int = 0
+var _segundo: Int = 0
+var _pico: Int = 0
 var _pulso_visto: Int = 0
 var _callada: Bool = false
 var _quieta: Bool = false
@@ -175,6 +179,8 @@ func _calcula()
         if paula_repite
             mod_acabada = false
             mod_olvida_visto()
+            paula_segundos = 0
+            _pico = 0
         else
             _callada = true
             paula_acabada = true
@@ -186,6 +192,11 @@ func _calcula()
     if mod_pulso != _pulso_visto
         _pulso_visto = mod_pulso
         _tic_dura = _pulsos / mod_pulso
+    end
+    _pico = _pico + _tic_dura
+    if _pico >= _segundo
+        _pico = _pico - _segundo
+        paula_segundos = paula_segundos + 1
     end
 end
 
@@ -341,7 +352,8 @@ func paula_abre() -> Bool
     _alto = _bajo + 0x100
     _mando = 0xBFDE00 + _reloj * 0x100
     # Lo que dura un tic, en pulsos, es esto dividido por el tempo: dos tics y medio por pulso y segundo.
-    _pulsos = peek_long(peek_long(4) + 568) * 5 / 2
+    _segundo = peek_long(peek_long(4) + 568)
+    _pulsos = _segundo * 5 / 2
     _filtro_antes = peek_byte(0xBFE001) & 2 == 0
     _filtro = _filtro_antes
     _adkcon_antes = peek_word(ADKCONR) & 255
@@ -375,6 +387,8 @@ func paula_toca()
     paula_acabada = false
     paula_pausa = false
     _quieta = false
+    paula_segundos = 0
+    _pico = 0
     paula_tics = 0
     paula_suma = 0
     paula_calculo = 0

@@ -1,16 +1,24 @@
-# Chipnotik para AmigaOS 3.x: toca módulos de ProTracker desde el Shell, y se deja mandar por ARexx.
+# Chipnotik para AmigaOS 3.x: toca módulos de ProTracker, con su ventana, desde el Shell o mandado por ARexx.
 #
-#     Chipnotik [cancion.mod ...] [REPITE] [MIDE]
+#     Chipnotik [cancion.mod | cajón ...] [REPITE] [SINVENTANA] [MIDE]
 #
-# Con canciones, las toca y acaba. Sin ellas, se queda esperando órdenes en el puerto CHIPNOTIK (docs/AREXX.md). Con
-# REPITE vuelve a empezar al acabar la lista. Con MIDE, dice cuánto trabajo ha dado cada canción. Ctrl-C para todo.
+# Abre su ventana si hay MUI y un 68020. Sin ella, porque no se puede o con SINVENTANA, toca las canciones y acaba; si no se
+# le da ninguna, se queda esperando órdenes en el puerto CHIPNOTIK (docs/AREXX.md). Con REPITE vuelve a empezar al acabar la
+# lista. Con MIDE, sin ventana, dice cuánto trabajo ha dado cada canción. Ctrl-C para todo.
 #
-# Solo hay una copia abierta: la segunda le pasa los ficheros a la primera y se va.
+# Solo hay una copia abierta: la segunda le pasa los ficheros a la primera y se va; sin ficheros, le hace enseñar su ventana.
+@version "Chipnotik 0.3"
+# Solo se escribe ahí si no hay ventana que abrir.
+@workbench_output "CON:0/20/600/80/Chipnotik/AUTO/CLOSE/WAIT"
+
 import "musica/lista.dash"
+import "amiga/aviso.dash"
 import "amiga/exec.dash"
+import "amiga/mete.dash"
 import "amiga/paula.dash"
 import "amiga/tocador.dash"
 import "amiga/mando.dash"
+import "amiga/ventana.dash"
 
 const CTRL_C = 0x1000
 
@@ -18,6 +26,7 @@ var senal: Int = -1
 
 func acaba(codigo: Int)
     toca_para()
+    ventana_cierra()
     if senal >= 0
         exec_suelta_senal(senal)
         senal = -1
@@ -26,18 +35,27 @@ func acaba(codigo: Int)
 end
 
 func uso()
-    Print "uso: Chipnotik [cancion.mod ...] [REPITE] [MIDE]"
+    Print "uso: Chipnotik [cancion.mod | cajón ...] [REPITE] [SINVENTANA] [MIDE]"
+end
+
+# Si arrancó desde su icono: un proceso sin Shell (pr_CLI, en struct Process).
+func desde_icono() -> Bool
+    return peek_long(exec_yo() + 172) == 0
 end
 
 Main
     var ficheros: [String] = []
+    con_ventana = true
     i = 0
     while i < arg_count()
         a = str_upper(arg(i))
         if a == "REPITE"
             toca_repite = true
+        elif a == "SINVENTANA"
+            con_ventana = false
         elif a == "MIDE"
             toca_mide = true
+            con_ventana = false
         elif a == "?"
             uso()
             acaba(0)
@@ -46,53 +64,71 @@ Main
         end
         i = i + 1
     end
+    icono = desde_icono()
+    aviso_calla = icono
 
     # Mandado por otro programa, un "Inserta el volumen" lo dejaría esperando a alguien que no está.
     dos_requesters(false)
     puerto = mando_abre()
     if not puerto and exec_busca_puerto(PUERTO) != 0
-        if ficheros.length == 0
-            Print "Chipnotik ya está abierto"
-            acaba(5)
+        if ficheros.length > 0
+            acaba(mando_pasa(ficheros))
         end
-        acaba(mando_pasa(ficheros))
+        if mando_llama()
+            acaba(0)
+        end
+        avisa("ya está abierto")
+        acaba(5)
     end
 
     # La interrupción avisa con esta señal cuando acaba una canción.
     senal = exec_pide_senal()
     if senal < 0
-        Print "Chipnotik: no quedan señales"
+        avisa("no quedan señales")
         acaba(20)
     end
     paula_tarea = exec_yo()
     paula_senales = 1 << senal
 
-    se_queda = ficheros.length == 0
-    if se_queda
+    if con_ventana and ventana_puede()
+        mando_ventana = ventana_abre()
+    end
+    se_queda = ficheros.length == 0 or ventana_hay()
+    if not ventana_hay() and ficheros.length == 0
+        if icono
+            Print "Chipnotik: la ventana necesita MUI y un 68020. Sin ellos, úsalo desde el Shell."
+            acaba(10)
+        end
         if not puerto
-            Print "Chipnotik: sin rexxsyslib.library no puede recibir órdenes"
+            avisa("sin rexxsyslib.library no puede recibir órdenes")
             uso()
             acaba(10)
         end
         Print "Chipnotik espera órdenes en el puerto " + PUERTO + ". Ctrl-C para acabar."
-    else
-        i = 0
-        while i < ficheros.length
-            if not lista_anade(ficheros[i])
-                Print "Chipnotik: solo caben #{LISTA_MAX} canciones"
-                break
-            end
-            i = i + 1
-        end
-        if not toca_desde_aqui(1)
-            acaba(10)
-        end
     end
+    i = 0
+    while i < ficheros.length
+        if not mete(ficheros[i], false)
+            avisa(mete_error)
+        end
+        i = i + 1
+    end
+    if ficheros.length > 0 and not toca_desde_aqui(1) and not se_queda
+        acaba(10)
+    end
+    ventana_al_dia()
 
     while not mando_adios
-        llega = exec_espera(CTRL_C | paula_senales | rexx_signal())
-        if llega & CTRL_C != 0 or break_check()
-            break
+        senales = paula_senales | rexx_signal()
+        if ventana_hay()
+            if not ventana_atiende(senales)
+                break
+            end
+        else
+            llega = exec_espera(CTRL_C | senales)
+            if llega & CTRL_C != 0 or break_check()
+                break
+            end
         end
         if paula_acabada and toca_estado() == SONANDO
             if not toca_acabo() and not se_queda
@@ -100,6 +136,15 @@ Main
             end
         end
         mando_atiende()
+        if mando_ensena
+            mando_ensena = false
+            ventana_ensena()
+        end
+        if mando_esconde
+            mando_esconde = false
+            ventana_esconde()
+        end
+        ventana_al_dia()
     end
     acaba(0)
 end

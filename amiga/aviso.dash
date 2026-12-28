@@ -1,0 +1,23 @@
+# Lo que el programa tiene que decir: en el Shell se escribe, y con la ventana abierta lo enseña ella.
+
+# Ni se escribe ni hay dónde: con la ventana, o arrancado desde su icono, donde escribir abriría una consola.
+var aviso_calla: Bool = false
+var aviso_texto: String = ""
+# Cuántos van, para saber si hay uno nuevo.
+var aviso_van: Int = 0
+
+# Algo que ha ido mal, o que la persona tiene que saber.
+func avisa(texto: String)
+    if not aviso_calla
+        Print "Chipnotik: " + texto
+    end
+    aviso_texto = texto
+    aviso_van = aviso_van + 1
+end
+
+# Lo que va pasando, que en la ventana ya se ve.
+func cuenta(texto: String)
+    if not aviso_calla
+        Print texto
+    end
+end

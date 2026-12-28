@@ -16,8 +16,8 @@ Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik]
 ## Qué hay
 
 - `chipnotik.dash`: el programa: argumentos y el bucle, que duerme hasta que llega algo.
-- `musica/protracker.dash`: lector y motor. `musica/lista.dash`: qué se toca y por cuál va. `musica/ordenes.dash`: lee las órdenes que llegan. Ninguno toca la máquina.
-- `amiga/paula.dash`: los canales, el reloj de la CIA-B y la interrupción. `amiga/tocador.dash`: carga cada canción y pasa a la siguiente. `amiga/mando.dash`: el puerto ARexx (`docs/AREXX.md`) y la segunda copia. `amiga/exec.dash`: las llamadas a exec que faltan en Dash.
+- `musica/protracker.dash`: lector y motor. `musica/lista.dash`: qué se toca y por cuál va. `musica/cajones.dash`: busca módulos en un cajón. `musica/ordenes.dash`: lee las órdenes que llegan. Ninguno toca la máquina.
+- `amiga/paula.dash`: los canales, el reloj de la CIA-B y la interrupción. `amiga/tocador.dash`: carga cada canción y pasa a la siguiente. `amiga/mando.dash`: el puerto ARexx (`docs/AREXX.md`) y la segunda copia. `amiga/mete.dash`: ficheros y cajones, a la lista. `amiga/ventana.dash`: la ventana MUI; no guarda estado, pinta lo que haya cambiado en la lista y el tocador. `amiga/aviso.dash`: lo que hay que decir, que va al Shell o a la ventana: fuera del principal, nada de `Print`. `amiga/exec.dash`: las llamadas a exec que faltan en Dash.
 
 ## Pruebas
 
@@ -28,5 +28,6 @@ Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de P
 - `pruebas/interrupcion.py`: que nada de la interrupción pida memoria.
 - `pruebas/convive.py build/Chipnotik corta.mod`: canales cogidos por otro y memoria devuelta.
 - `pruebas/ordenes.dash`: la lista y las órdenes, en el PC. `pruebas/mando.py build/Chipnotik [a1200 a500fast coffin]`: el puerto ARexx y las dos copias. `pruebas/pausa.py build/Chipnotik cancion.mod`: graba una pausa y la compara.
-- `pruebas/amiga.py [--maquina a500|coffin|coffin-fsuae] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.
+- `pruebas/ventana.py build/Chipnotik [mui mui32] [--solo mandos|menus|memoria|icono]`: maneja la ventana con ratón y teclado (`DASH_EMU_SYS_MUI`, `DASH_EMU_SYS_32_MUI`). `pruebas/duracion.dash`: lo que dura una canción, contra el motor, en el PC.
+- `pruebas/amiga.py [--maquina a500|mui|mui32|coffin|coffin-fsuae] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.
 - `pruebas/libre.dash`: lo que le queda libre al procesador; con Chipnotik de fondo y sin él, dice lo que cuesta de verdad.

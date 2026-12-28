@@ -4,10 +4,13 @@ const LISTA_MAX = 1000
 
 var _rutas: [String] = []
 var _va: Int = 0
+# Cambia cada vez que se quita algo: a quien la enseña le vale con mirarlo para saber si basta con añadir las nuevas.
+var lista_tanda: Int = 0
 
 func lista_vacia()
     _rutas.clear()
     _va = 0
+    lista_tanda = lista_tanda + 1
 end
 
 # false si ya no caben más.
@@ -37,6 +40,30 @@ func lista_ruta() -> String
         return ""
     end
     return _rutas[_va]
+end
+
+# La que está en ese sitio, desde 1, o "".
+func lista_en(n: Int) -> String
+    if n < 1 or n > _rutas.length
+        return ""
+    end
+    return _rutas[n - 1]
+end
+
+# Quita la que está en ese sitio, desde 1. Si era la de ahora, pasa a serlo la de detrás, o la última.
+func lista_quita(n: Int) -> Bool
+    if n < 1 or n > _rutas.length
+        return false
+    end
+    _rutas.remove(n - 1)
+    if n - 1 < _va or _va >= _rutas.length
+        _va = _va - 1
+    end
+    if _va < 0
+        _va = 0
+    end
+    lista_tanda = lista_tanda + 1
+    return true
 end
 
 # Pasa tantas adelante (o atrás, con un número negativo). Si no las hay, no se mueve y da false.

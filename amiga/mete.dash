@@ -1,0 +1,68 @@
+# Mete en la lista un fichero, o todo lo que haya en un cajón. Lo que no se puede tocar no entra.
+import "aviso.dash"
+import "../musica/lista.dash"
+import "../musica/cajones.dash"
+import "../musica/protracker.dash"
+
+var mete_error: String = ""
+
+func _no(motivo: String) -> Bool
+    mete_error = motivo
+    return false
+end
+
+# Pasa a la lista lo que se haya encontrado en los cajones. false si no cabe todo.
+func mete_halladas() -> Bool
+    caben = true
+    i = 0
+    while i < cajon_halladas.length and caben
+        caben = lista_anade(cajon_halladas[i])
+        i = i + 1
+    end
+    cajon_halladas.clear()
+    return caben
+end
+
+# Con nueva, la lista se queda solo con esto; si no vale, sigue como estaba. false y el motivo en mete_error si no entra
+# nada.
+func mete(ruta: String, nueva: Bool) -> Bool
+    mete_error = ""
+    if ruta == ""
+        return _no("falta el fichero")
+    end
+    if cajon_es(ruta)
+        if nueva
+            cajon_olvida()
+        end
+        cajon_pide(ruta)
+        while cajon_faltan()
+            cajon_sigue()
+        end
+        if cajon_halladas.length == 0
+            return _no(ruta + ": no hay módulos de ProTracker")
+        end
+        if nueva
+            lista_vacia()
+        end
+        habia = lista_total()
+        if not mete_halladas()
+            avisa("solo caben #{LISTA_MAX} canciones")
+        end
+        if lista_total() == habia
+            return _no("la lista está llena")
+        end
+        return true
+    end
+    motivo = mod_mira(ruta)
+    if motivo != ""
+        return _no(ruta + ": " + motivo)
+    end
+    if nueva
+        cajon_olvida()
+        lista_vacia()
+    end
+    if not lista_anade(ruta)
+        return _no("la lista está llena")
+    end
+    return true
+end

@@ -1,5 +1,6 @@
 # Toca la lista: carga cada canción en memoria chip, la pone a sonar y pasa a la siguiente. Todo esto es del programa; lo
 # que corre en la interrupción está en paula.dash.
+import "aviso.dash"
 import "exec.dash"
 import "paula.dash"
 import "../musica/protracker.dash"
@@ -15,6 +16,9 @@ var toca_repite: Bool = false
 # Si se escribe cuánto trabajo ha dado cada canción.
 var toca_mide: Bool = false
 
+# Cuántas canciones se han puesto a sonar: quien enseñe la de ahora sabe así que ha cambiado.
+var toca_van: Int = 0
+
 var _estado: Int = PARADO
 var _chip: Int = 0
 var _chip_bytes: Int = 0
@@ -28,8 +32,8 @@ func _cuenta_medidas()
     ms = time_ms() - _empezo
     if ms > 0 and paula_tics > 0
         # 709 pulsos por milésima de segundo.
-        Print "#{paula_tics} tics en #{ms} ms; calcular se lleva el #{paula_suma / 7 / ms}.#{paula_suma * 10 / 7 / ms % 10} % del tiempo"
-        Print "un cálculo, #{paula_suma / paula_tics * 1000 / 709} us de media y #{paula_calculo * 1000 / 709} el peor; la interrupción más tardía, #{paula_tarde * 1000 / 709} us"
+        cuenta("#{paula_tics} tics en #{ms} ms; calcular se lleva el #{paula_suma / 7 / ms}.#{paula_suma * 10 / 7 / ms % 10} % del tiempo")
+        cuenta("un cálculo, #{paula_suma / paula_tics * 1000 / 709} us de media y #{paula_calculo * 1000 / 709} el peor; la interrupción más tardía, #{paula_tarde * 1000 / 709} us")
     end
 end
 
@@ -98,9 +102,10 @@ func toca_esta() -> Bool
     paula_toca()
     _empezo = time_ms()
     _estado = SONANDO
-    Print "#{mod_titulo} (#{mod_firma}, #{mod_ordenes} posiciones)"
+    toca_van = toca_van + 1
+    cuenta("#{mod_titulo} (#{mod_firma}, #{mod_ordenes} posiciones)")
     if mod_aviso != ""
-        Print "Chipnotik: aviso: " + mod_aviso
+        avisa("aviso: " + mod_aviso)
     end
     return true
 end
@@ -111,7 +116,7 @@ func toca_desde_aqui(hacia: Int) -> Bool
         if toca_esta()
             return true
         end
-        Print "Chipnotik: " + toca_error
+        avisa(toca_error)
         if not lista_mueve(hacia)
             return false
         end
@@ -132,6 +137,37 @@ func toca_otra(hacia: Int) -> Bool
     end
     lista_mueve(estaba - lista_va())
     return false
+end
+
+# Toca la que está en ese sitio de la lista, desde 1. Si no se puede, sigue lo que sonaba.
+func toca_a(n: Int) -> Bool
+    estaba = lista_va()
+    if not lista_mueve(n - estaba)
+        toca_error = "no hay ninguna canción en ese sitio"
+        return false
+    end
+    if toca_esta()
+        return true
+    end
+    lista_mueve(estaba - lista_va())
+    return false
+end
+
+# Quita la que está en ese sitio. Si era la que sonaba, pasa a la siguiente.
+func toca_quita(n: Int) -> Bool
+    era = n == lista_va()
+    sonaba = _estado == SONANDO
+    if not lista_quita(n)
+        return false
+    end
+    if era and _estado != PARADO
+        toca_para()
+        if sonaba and lista_total() > 0
+            toca_desde_aqui(1)
+        end
+    end
+    toca_mira_repite()
+    return true
 end
 
 func toca_pausa()
