@@ -5,7 +5,7 @@ Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase l
 1. **Un módulo suena.** *Hecho, en el emulador; falta oírlo en un Amiga de verdad.* `Chipnotik cancion.mod [REPITE] [MIDE]`, y Ctrl-C para parar. Lo que se sabe, más abajo.
 2. **Que se deje mandar.** *Hecho, en el emulador.* El puerto ARexx `CHIPNOTIK`, con sus órdenes en [AREXX.md](AREXX.md), y una sola copia en marcha: la segunda le pasa los ficheros a la primera. Es lo que usará Tachyon.
 3. **Ventana.** *Hecho, en el emulador.* Con MUI: la canción, el tiempo, los mandos y la lista, a la que se le sueltan ficheros o cajones. Donde no hay MUI o un 68020, sigue sirviendo desde el Shell.
-4. **Más formatos de Amiga** que cuestan poca CPU: AHX, Future Composer, SoundFX, OctaMED de cuatro canales. El orden, por cuántas canciones hay en el catálogo.
+4. **Más formatos de Amiga** que cuestan poca CPU, por cuántas canciones hay en el catálogo: OctaMED de cuatro canales (*hecho, en el emulador*), AHX, SoundFX y Future Composer.
 5. **Chips de otras máquinas** cuando la CPU llegue: AY (Spectrum, CPC, Atari ST, MSX) y SID. Medir en 68030, 68060 y PiStorm antes de prometer nada.
 
 ## Cómo quedó el paso 1
@@ -39,6 +39,17 @@ Lo que falta:
 
 - Mientras está abierto el diálogo de elegir fichero, el programa no atiende nada más: si acaba la canción, la siguiente espera a que se cierre. El diálogo da los ficheros de uno en uno. Las dos cosas son de Dash.
 - La ventana solo está en español: antes de la primera versión para descargar, su catálogo en inglés y un icono.
+
+## Cómo va el paso 4
+
+Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten está en `musica/comun.dash`; el motor de ProTracker se queda como estaba.
+
+**OctaMED** (MMD0 a MMD3):
+
+- Igual que Chipnotik, tic a tic, en 79 módulos de cuatro pistas: tempo, periodo, volumen, filtro y qué bytes suenan en cada nota. Con una cosa corregida en la copia con la que se compara: deslizar hacia una nota no la vuelve a empezar. El compilado para 68000 da lo mismo que en el PC en 6 de ellos.
+- Suena como en openmpt123 (parecido de 0,80 a 0,94), y cuesta lo mismo que un módulo de ProTracker: un 12 % de un A500 y un 5 % de un A1200.
+- 1975 copias rotas, con las direcciones de dentro cambiadas, sin tocar nada fuera de su sitio.
+- No toca, y lo dice: los de más de cuatro canales (los de ocho del Amiga y los que mezclan) y los comprimidos (MMDC). Los sonidos hechos con su sintetizador callan, y avisa. Los hechos para el mezclador que caben en cuatro canales suenan, avisando de que puede no ser igual. Una muestra de más de 128 KB se corta ahí, que es lo que toca Paula de una vez.
 
 ## La web, igual que en el Chipnotik de escritorio
 

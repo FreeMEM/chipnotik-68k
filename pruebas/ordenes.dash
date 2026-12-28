@@ -47,7 +47,7 @@ func prueba_quitar()
 end
 
 func prueba_cajones()
-    es("parece", si(cajon_parece("mod.Algo")) + si(cajon_parece("algo.MOD")) + si(cajon_parece("mod.algo.info")) + si(cajon_parece("modal")), "sísínono")
+    es("parece", si(cajon_parece("mod.Algo")) + si(cajon_parece("algo.MOD")) + si(cajon_parece("mod.algo.info")) + si(cajon_parece("modal")) + si(cajon_parece("a.b.mmd1")) + si(cajon_parece("med.a.b")) + si(cajon_parece("lee.me")), "sísínonosísíno")
     es("juntar", cajon_junta("Work:", "x") + cajon_junta("a/", "x") + cajon_junta("a", "x") + cajon_junta("", "x"), "Work:xa/xa/xx")
     es("no es un cajón", si(cajon_es("no hay tal cosa")) + si(cajon_es("")), "nono")
 end

@@ -1,98 +1,28 @@
 # Lee y toca los módulos de ProTracker y sus parientes de hasta cuatro canales, con 15 o 31 muestras.
 #
-# Aquí no se toca la máquina. mod_tic() hace un tic de la canción y deja en cada canal (los campos p_ de Canal) lo que
+# Aquí no se toca la máquina. pt_tic() hace un tic de la canción y deja en cada canal (los campos p_ de Canal) lo que
 # hay que ponerle a Paula. Así el mismo motor corre en el Amiga, dentro de una interrupción, y en el PC, donde se
 # compara con Chipnotik (pruebas/compara.py).
 #
-# Lo que hay desde mod_tic() hacia dentro corre en una interrupción: solo cuentas, campos y búferes. Nada de textos, ni
+# Lo que hay desde pt_tic() hacia dentro corre en una interrupción: solo cuentas, campos y búferes. Nada de textos, ni
 # de listas, ni de funciones que devuelvan un struct. Y una función que recibe un canal no cambia variables globales: a
 # esas, Dash les presta el objeto, y para eso pide memoria. Lo vigila pruebas/interrupcion.py.
 #
-# mod_mira(ruta) dice si un fichero se podrá abrir, sin tocar el que suena. El orden de uso: mod_abre(ruta), pedir mod_bytes_muestras de memoria chip, mod_lee_muestras(memoria), mod_empieza() y
-# un mod_tic() tras otro. Al acabar, mod_cierra().
+# A esto no se le llama derecho, sino a través de motor.dash, que explica en qué orden.
 import "tablas.dash"
+import "comun.dash"
 
-const FILAS = 64
-const BYTES_PATRON = 1024
-const MAX_ORDENES = 128
+const _FILAS = 64
+const _BYTES_PATRON = 1024
+const _MAX_ORDENES = 128
 # Los periodos caben en 12 bits.
-const MAX_PERIODO = 4096
-const NOTAS = 96
+const _MAX_PERIODO = 4096
+const _NOTAS = 96
 # La primera nota de las 36 de ProTracker.
-const NOTA_PT = 24
-# Mientras no hay memoria chip, la dirección de lo que es silencio: ningún módulo llega a tanto.
-const SILENCIO = 0x7FFFFFFF
+const _NOTA_PT = 24
 # La ficha de una muestra: dirección (0), dirección del bucle (4), palabras (8), palabras del bucle (10), volumen (12)
 # y afinación (14).
-const FICHA = 16
-
-struct Canal
-    # La casilla de esta fila. La nota va de 1 a 96; 0 es ninguna.
-    c_ins: Int = 0
-    c_nota: Int = 0
-    efecto: Int = 0
-    dato: Int = 0
-    # Lo que suena.
-    ins: Int = 0
-    muestra: Int = 0
-    afina: Int = 0
-    periodo: Int = 0
-    destino: Int = 0
-    vol: Int = 0
-    # Lo que un efecto cambia solo durante un tic.
-    d_periodo: Int = 0
-    d_vol: Int = 0
-    arpegio: Int = 0
-    # Los últimos valores de cada efecto, para los que siguen con un cero.
-    m_tono: Int = 0
-    m_vib_v: Int = 0
-    m_vib_p: Int = 0
-    m_tre_v: Int = 0
-    m_tre_p: Int = 0
-    m_salto: Int = 0
-    vib_pos: Int = 0
-    tre_pos: Int = 0
-    vib_onda: Int = 0
-    tre_onda: Int = 0
-    bucle_fila: Int = 0
-    bucle_veces: Int = 0
-    # Lo que hay que ponerle a Paula: el tono y el volumen; si p_nota no es 0, una nota nueva desde p_dir (p_largo
-    # palabras); y si p_sigue no es 0, lo que viene detrás.
-    p_periodo: Int = 0
-    p_vol: Int = 0
-    p_nota: Int = 0
-    p_dir: Int = 0
-    p_largo: Int = 0
-    p_sigue: Int = 0
-    p_bdir: Int = 0
-    p_blargo: Int = 0
-end
-
-var mod_c1: Canal = Canal()
-var mod_c2: Canal = Canal()
-var mod_c3: Canal = Canal()
-var mod_c4: Canal = Canal()
-
-# Por qué no se pudo abrir.
-var mod_error: String = ""
-# Se abre, pero no sonará entero.
-var mod_aviso: String = ""
-var mod_titulo: String = ""
-var mod_firma: String = ""
-var mod_canales: Int = 0
-var mod_ordenes: Int = 0
-var mod_patrones: Int = 0
-var mod_bytes_muestras: Int = 0
-# Por dónde va, y si ya ha vuelto a una fila por la que había pasado.
-var mod_orden: Int = 0
-var mod_fila: Int = 0
-var mod_acabada: Bool = false
-var mod_velocidad: Int = 6
-var mod_tempo: Int = 125
-# Los pulsos por minuto que dura el tic que acaba de hacerse: un tempo nuevo vale desde el siguiente.
-var mod_pulso: Int = 125
-# El filtro de agudos del Amiga, encendido.
-var mod_filtro: Bool = false
+const _FICHA = 16
 
 var _fichero: Int = 0
 var _cabecera: Int = 0
@@ -109,21 +39,10 @@ var _muestras: Int = 0
 var _miradas: Int = 0
 var _con_firma: Bool = false
 var _vuelta: Int = 0
-var _silencio: Int = 0
 var _tic: Int = 0
 # Como _tic, pero vuelve a 0 en cada repetición de una fila que espera (EEx).
 var _tic_fila: Int = 0
 var _espera: Int = 0
-# Para medir lo que dura, aparte de lo que esté sonando (mod_mide).
-var mod_dura_ms: Int = 0
-var _m_visto: Int = 0
-var _m_orden: Int = 0
-var _m_fila: Int = 0
-var _m_velocidad: Int = 6
-var _m_us: Int = 0
-var _m_suma: Int = 0
-var _m_segundos: Int = 0
-var _m_filas: Int = 0
 
 var _salta_orden: Int = -1
 var _salta_fila: Int = -1
@@ -133,7 +52,7 @@ var _vuelve_fila: Int = -1
 
 func _falla(motivo: String) -> Bool
     mod_error = motivo
-    mod_cierra()
+    pt_cierra()
     return false
 end
 
@@ -171,7 +90,7 @@ func _parece_de_15(cab: Int, largo: Int) -> Bool
         return false
     end
     n = buffer_get_byte(cab, 470)
-    if n == 0 or n > MAX_ORDENES
+    if n == 0 or n > _MAX_ORDENES
         return false
     end
     i = 0
@@ -192,7 +111,7 @@ func _parece_de_15(cab: Int, largo: Int) -> Bool
     end
     alto = 0
     i = 0
-    while i < MAX_ORDENES
+    while i < _MAX_ORDENES
         o = buffer_get_byte(cab, 472 + i)
         if o > 63
             return false
@@ -211,26 +130,7 @@ func _parece_de_15(cab: Int, largo: Int) -> Bool
         end
         i = i + 1
     end
-    return 600 + (alto + 1) * BYTES_PATRON <= largo
-end
-
-# Los textos de los módulos llevan de todo: solo queda lo que se puede escribir.
-func _texto(cab: Int, desde: Int, n: Int) -> String
-    r = ""
-    i = 0
-    while i < n
-        c = buffer_get_byte(cab, desde + i)
-        if c == 0
-            break
-        end
-        if c < 32 or (c > 126 and c < 160)
-            r = r + "."
-        else
-            r = r + str_from_buffer(cab, desde + i, 1)
-        end
-        i = i + 1
-    end
-    return r
+    return 600 + (alto + 1) * _BYTES_PATRON <= largo
 end
 
 # Lee la cabecera del fichero abierto y mira si es un módulo que sepamos tocar. Da por qué no, o "". Deja en _miradas los
@@ -240,11 +140,11 @@ func _mira_cabecera(fichero: Int, cab: Int, largo: Int) -> String
     if file_read(fichero, cab, 1624) < 1084
         return "no se puede leer"
     end
-    _miradas = _canales_de(cab, _texto(cab, 1080, 4))
+    _miradas = _canales_de(cab, com_texto(cab, 1080, 4))
     _con_firma = _miradas > 0
     if not _con_firma
         if not _parece_de_15(cab, largo)
-            return "no es un módulo de ProTracker"
+            return "no es una canción que se sepa tocar"
         end
         _miradas = 4
     end
@@ -266,13 +166,13 @@ func _mal_tamano(largo: Int) -> String
         return "no existe"
     end
     if largo < 1084
-        return "no es un módulo de ProTracker"
+        return "no es una canción que se sepa tocar"
     end
     return ""
 end
 
 # Si ese fichero se podrá abrir, sin tocar el que está sonando. Da por qué no, o "".
-func mod_mira(ruta: String) -> String
+func pt_mira(ruta: String) -> String
     largo = file_size(ruta)
     motivo = _mal_tamano(largo)
     if motivo != ""
@@ -295,11 +195,11 @@ end
 
 # Las tablas, en búferes: en la interrupción no se tocan listas.
 func _prepara_tablas() -> Bool
-    _tabla = buffer_alloc(16 * NOTAS * 2)
-    _nota_de = buffer_alloc(MAX_PERIODO)
+    _tabla = buffer_alloc(16 * _NOTAS * 2)
+    _nota_de = buffer_alloc(_MAX_PERIODO)
     _seno = buffer_alloc(32)
-    _fichas = buffer_alloc(32 * FICHA)
-    _visto = buffer_alloc(MAX_ORDENES * FILAS)
+    _fichas = buffer_alloc(32 * _FICHA)
+    _visto = buffer_alloc(_MAX_ORDENES * _FILAS)
     if _tabla == 0 or _nota_de == 0 or _seno == 0 or _fichas == 0 or _visto == 0
         return false
     end
@@ -312,8 +212,8 @@ func _prepara_tablas() -> Bool
     a = 0
     while a < 16
         i = 0
-        while i < NOTAS
-            k = i - NOTA_PT
+        while i < _NOTAS
+            k = i - _NOTA_PT
             x = 0
             if a == 0 and (k < 0 or k > 35)
                 x = periodos_notas[i]
@@ -330,15 +230,15 @@ func _prepara_tablas() -> Bool
                 end
                 x = (periodos_pt[a * 36 + k] << dobla) >> parte
             end
-            buffer_set_word(_tabla, (a * NOTAS + i) * 2, x)
+            buffer_set_word(_tabla, (a * _NOTAS + i) * 2, x)
             i = i + 1
         end
         a = a + 1
     end
     # La nota más cercana a cada periodo; a la misma distancia, la más grave.
-    n = NOTAS - 1
+    n = _NOTAS - 1
     p = 1
-    while p < MAX_PERIODO
+    while p < _MAX_PERIODO
         while n > 0 and periodos_notas[n - 1] - p <= p - periodos_notas[n]
             n = n - 1
         end
@@ -349,8 +249,8 @@ func _prepara_tablas() -> Bool
 end
 
 # Abre un módulo y lee todo menos las muestras. Si no puede, da false y deja el motivo en mod_error.
-func mod_abre(ruta: String) -> Bool
-    mod_cierra()
+func pt_abre(ruta: String) -> Bool
+    pt_cierra()
     mod_error = ""
     mod_aviso = ""
     largo = file_size(ruta)
@@ -371,7 +271,7 @@ func mod_abre(ruta: String) -> Bool
         return _falla(motivo)
     end
     mod_canales = _miradas
-    mod_firma = _texto(_cabecera, 1080, 4)
+    mod_firma = com_texto(_cabecera, 1080, 4)
     _muestras = 31
     tabla_ordenes = 950
     empieza = 1084
@@ -381,15 +281,15 @@ func mod_abre(ruta: String) -> Bool
         tabla_ordenes = 470
         empieza = 600
     end
-    mod_titulo = _texto(_cabecera, 0, 20)
+    mod_titulo = com_texto(_cabecera, 0, 20)
     # Startrekker guarda aparte los sonidos que hacía él, sin muestra.
     if mod_firma == "FLT4" and (file_exists(ruta + ".nt") or file_exists(ruta + ".as"))
         mod_aviso = "faltan los sonidos sintéticos de Startrekker"
     end
 
     mod_ordenes = buffer_get_byte(_cabecera, tabla_ordenes)
-    if mod_ordenes > MAX_ORDENES
-        mod_ordenes = MAX_ORDENES
+    if mod_ordenes > _MAX_ORDENES
+        mod_ordenes = _MAX_ORDENES
     end
     _vuelta = buffer_get_byte(_cabecera, tabla_ordenes + 1)
     if _vuelta >= mod_ordenes or _muestras == 15
@@ -398,14 +298,14 @@ func mod_abre(ruta: String) -> Bool
     # Detrás de los patrones van las muestras, y también cuentan los que solo salen más allá del final de la lista.
     mod_patrones = 0
     i = 0
-    while i < MAX_ORDENES
+    while i < _MAX_ORDENES
         o = buffer_get_byte(_cabecera, tabla_ordenes + 2 + i)
         if o >= mod_patrones and (i < mod_ordenes or _muestras == 31)
             mod_patrones = o + 1
         end
         i = i + 1
     end
-    hay = mod_patrones * FILAS * mod_canales * 4
+    hay = mod_patrones * _FILAS * mod_canales * 4
     detras = empieza + hay
     if hay > largo - empieza
         hay = largo - empieza
@@ -446,7 +346,7 @@ end
 # Apunta una muestra que empieza en `desde`, si del fichero quedan `quedan` bytes. Da cuántos ocupa.
 func _lee_ficha(i: Int, desde: Int, quedan: Int) -> Int
     q = 20 + (i - 1) * 30
-    f = i * FICHA
+    f = i * _FICHA
     n = buffer_get_word(_cabecera, q + 22) * 2
     vol = buffer_get_byte(_cabecera, q + 25)
     if vol > 64
@@ -495,7 +395,7 @@ func _lee_ficha(i: Int, desde: Int, quedan: Int) -> Int
 end
 
 # Lee las muestras en `memoria`, que tiene mod_bytes_muestras bytes y 2 más, a cero, para el silencio.
-func mod_lee_muestras(memoria: Int) -> Bool
+func pt_lee_muestras(memoria: Int) -> Bool
     if mod_bytes_muestras > 0
         if file_read(_fichero, memoria, mod_bytes_muestras) != mod_bytes_muestras
             return _falla("no se puede leer")
@@ -503,89 +403,33 @@ func mod_lee_muestras(memoria: Int) -> Bool
     end
     file_close(_fichero)
     _fichero = 0
-    _silencio = memoria + mod_bytes_muestras
     i = 1
     while i <= _muestras
-        f = i * FICHA
-        buffer_set_long(_fichas, f, _en_memoria(memoria, buffer_get_long(_fichas, f)))
-        buffer_set_long(_fichas, f + 4, _en_memoria(memoria, buffer_get_long(_fichas, f + 4)))
+        f = i * _FICHA
+        buffer_set_long(_fichas, f, com_en_memoria(memoria, buffer_get_long(_fichas, f)))
+        buffer_set_long(_fichas, f + 4, com_en_memoria(memoria, buffer_get_long(_fichas, f + 4)))
         i = i + 1
     end
     return true
 end
 
-func _en_memoria(memoria: Int, donde: Int) -> Int
-    if donde == SILENCIO
-        return _silencio
-    end
-    return memoria + donde
-end
-
-func _suelta(b: Int) -> Int
-    if b != 0
-        buffer_free(b)
-    end
-    return 0
-end
-
 # Suelta todo lo del módulo. Las muestras, no: esa memoria es de quien la pidió.
-func mod_cierra()
-    mod_mide_olvida()
-    mod_dura_ms = 0
+func pt_cierra()
     if _fichero != 0
         file_close(_fichero)
         _fichero = 0
     end
-    _cabecera = _suelta(_cabecera)
-    _datos_patrones = _suelta(_datos_patrones)
-    _fichas = _suelta(_fichas)
-    _nota_de = _suelta(_nota_de)
-    _tabla = _suelta(_tabla)
-    _seno = _suelta(_seno)
-    _visto = _suelta(_visto)
-end
-
-func _limpia(c: Canal)
-    c.ins = 0
-    c.muestra = 0
-    c.afina = 0
-    c.periodo = 0
-    c.destino = 0
-    c.vol = 0
-    c.d_periodo = 0
-    c.d_vol = 0
-    c.arpegio = 0
-    c.m_tono = 0
-    c.m_vib_v = 0
-    c.m_vib_p = 0
-    c.m_tre_v = 0
-    c.m_tre_p = 0
-    c.m_salto = 0
-    c.vib_pos = 0
-    c.tre_pos = 0
-    c.vib_onda = 0
-    c.tre_onda = 0
-    c.bucle_fila = 0
-    c.bucle_veces = 0
-    c.p_periodo = 0
-    c.p_vol = 0
-    c.p_nota = 0
-    c.p_sigue = 0
+    _cabecera = com_suelta(_cabecera)
+    _datos_patrones = com_suelta(_datos_patrones)
+    _fichas = com_suelta(_fichas)
+    _nota_de = com_suelta(_nota_de)
+    _tabla = com_suelta(_tabla)
+    _seno = com_suelta(_seno)
+    _visto = com_suelta(_visto)
 end
 
 # Vuelve al principio de la canción.
-func mod_empieza()
-    _limpia(mod_c1)
-    _limpia(mod_c2)
-    _limpia(mod_c3)
-    _limpia(mod_c4)
-    mod_orden = 0
-    mod_fila = 0
-    mod_acabada = false
-    mod_velocidad = 6
-    mod_tempo = 125
-    mod_pulso = 125
-    mod_filtro = false
+func pt_empieza()
     _tic = 0
     _tic_fila = 0
     _espera = 0
@@ -593,12 +437,12 @@ func mod_empieza()
     _salta_fila = -1
     _vuelve_fila = -1
     _vuelta_va = 1
-    buffer_fill(_visto, 0, MAX_ORDENES * FILAS, 0)
+    buffer_fill(_visto, 0, _MAX_ORDENES * _FILAS, 0)
 end
 
 # Da por no oída toda la canción: lo llama también, dentro de la interrupción, quien la repite. Las filas oídas llevan
 # apuntada la vuelta en la que se oyeron, así que basta con cambiar de vuelta.
-func mod_olvida_visto()
+func pt_olvida_visto()
     _vuelta_va = _vuelta_va + 1
     if _vuelta_va > 255
         _vuelta_va = 1
@@ -610,58 +454,21 @@ end
 # Recorre las filas sin tocarlas: solo mira lo que cambia el orden o el tiempo. Tiene que ir por donde iría el motor
 # (_empieza_fila y _avanza_fila): lo comprueba pruebas/duracion.dash. No escribe en nada que use la interrupción.
 
-# Dos repeticiones cruzadas en dos canales pueden no acabar nunca.
-const M_FILAS_MAX = 60000
-
-func mod_mide_olvida()
-    if _m_visto != 0
-        buffer_free(_m_visto)
-        _m_visto = 0
-    end
+func pt_mide_empieza()
+    com_mide_empieza(_MAX_ORDENES * _FILAS)
 end
 
-# Empieza a medir el módulo abierto. Después, mod_mide(filas) hasta que dé true.
-func mod_mide_empieza()
-    mod_mide_olvida()
-    mod_dura_ms = 0
-    # Detrás de las filas vistas, la fila a la que vuelve cada canal y las veces que le quedan.
-    _m_visto = buffer_alloc(MAX_ORDENES * FILAS + 8)
-    if _m_visto == 0
+# La siguiente fila. Cuando ya está, llama a comcom_mide_acaba().
+func pt_mide_fila()
+    k = mid_orden * _FILAS + mid_fila
+    if buffer_get_byte(mid_visto, k) != 0
+        com_mide_acaba()
         return
     end
-    buffer_fill(_m_visto, 0, MAX_ORDENES * FILAS + 8, 0)
-    _m_orden = 0
-    _m_fila = 0
-    _m_velocidad = 6
-    _m_us = 20000
-    _m_suma = 0
-    _m_segundos = 0
-    _m_filas = 0
-end
-
-func _mide_acaba()
-    mod_dura_ms = _m_segundos * 1000 + _m_suma / 1000
-    mod_mide_olvida()
-end
-
-func _mide_pon(us: Int)
-    _m_suma = _m_suma + us
-    while _m_suma >= 1000000
-        _m_suma = _m_suma - 1000000
-        _m_segundos = _m_segundos + 1
-    end
-end
-
-func _mide_fila()
-    k = _m_orden * FILAS + _m_fila
-    if buffer_get_byte(_m_visto, k) != 0
-        _mide_acaba()
-        return
-    end
-    buffer_set_byte(_m_visto, k, 1)
-    bucles = MAX_ORDENES * FILAS
-    donde = (buffer_get_byte(_ordenes_en(), _m_orden) * FILAS + _m_fila) * mod_canales * 4
-    us_antes = _m_us
+    buffer_set_byte(mid_visto, k, 1)
+    bucles = _MAX_ORDENES * _FILAS
+    donde = (buffer_get_byte(_ordenes_en(), mid_orden) * _FILAS + mid_fila) * mod_canales * 4
+    us_antes = mid_us
     vuelve = -1
     salta_orden = -1
     salta_fila = -1
@@ -685,31 +492,31 @@ func _mide_fila()
                 salta_fila = 0
             end
             if salta_orden < 0
-                salta_orden = _m_orden + 1
+                salta_orden = mid_orden + 1
             end
         elif e == 15
             if x >= 32
-                _m_us = 2500000 / x
+                mid_us = 2500000 / x
             elif x > 0
-                _m_velocidad = x
+                mid_velocidad = x
             else
-                _mide_acaba()
+                com_mide_acaba()
                 return
             end
         elif e == 14 and x >> 4 == 14
             espera = x & 15
         elif e == 14 and x >> 4 == 6
             z = x & 15
-            quedan = buffer_get_byte(_m_visto, bucles + 4 + i)
+            quedan = buffer_get_byte(mid_visto, bucles + 4 + i)
             if z == 0
-                buffer_set_byte(_m_visto, bucles + i, _m_fila)
+                buffer_set_byte(mid_visto, bucles + i, mid_fila)
             elif quedan == 0
-                buffer_set_byte(_m_visto, bucles + 4 + i, z)
-                vuelve = buffer_get_byte(_m_visto, bucles + i)
+                buffer_set_byte(mid_visto, bucles + 4 + i, z)
+                vuelve = buffer_get_byte(mid_visto, bucles + i)
             else
-                buffer_set_byte(_m_visto, bucles + 4 + i, quedan - 1)
+                buffer_set_byte(mid_visto, bucles + 4 + i, quedan - 1)
                 if quedan > 1
-                    vuelve = buffer_get_byte(_m_visto, bucles + i)
+                    vuelve = buffer_get_byte(mid_visto, bucles + i)
                 end
             end
         end
@@ -717,64 +524,40 @@ func _mide_fila()
         i = i + 1
     end
     # El tempo nuevo vale desde el segundo tic.
-    _mide_pon(us_antes)
-    _mide_pon((_m_velocidad * (1 + espera) - 1) * _m_us)
+    com_mide_pon(us_antes)
+    com_mide_pon((mid_velocidad * (1 + espera) - 1) * mid_us)
     if vuelve >= 0
         i = vuelve
-        while i <= _m_fila
-            buffer_set_byte(_m_visto, _m_orden * FILAS + i, 0)
+        while i <= mid_fila
+            buffer_set_byte(mid_visto, mid_orden * _FILAS + i, 0)
             i = i + 1
         end
-        _m_fila = vuelve
+        mid_fila = vuelve
         return
     end
     if salta_orden >= 0
-        _m_orden = salta_orden
-        _m_fila = salta_fila
+        mid_orden = salta_orden
+        mid_fila = salta_fila
     else
-        _m_fila = _m_fila + 1
-        if _m_fila < FILAS
+        mid_fila = mid_fila + 1
+        if mid_fila < _FILAS
             return
         end
-        _m_fila = 0
-        _m_orden = _m_orden + 1
+        mid_fila = 0
+        mid_orden = mid_orden + 1
     end
-    if _m_orden >= mod_ordenes
-        _mide_acaba()
+    if mid_orden >= mod_ordenes
+        com_mide_acaba()
         return
     end
-    buffer_fill(_m_visto + bucles, 0, 8, 0)
-end
-
-# Sigue midiendo unas cuantas filas. true cuando ya está, con el resultado en mod_dura_ms: 0 si no se puede saber.
-func mod_mide(filas: Int) -> Bool
-    i = 0
-    while i < filas and _m_visto != 0
-        _mide_fila()
-        i = i + 1
-    end
-    _m_filas = _m_filas + filas
-    if _m_filas > M_FILAS_MAX
-        mod_mide_olvida()
-    end
-    return _m_visto == 0
+    buffer_fill(mid_visto + bucles, 0, 8, 0)
 end
 
 # --- El tic (dentro de la interrupción) ---
 
-func _entre(x: Int, a: Int, b: Int) -> Int
-    if x < a
-        return a
-    end
-    if x > b
-        return b
-    end
-    return x
-end
-
 # El periodo de una nota (de 1 a 96) con una afinación (de 0 a 15).
 func _periodo_de(nota: Int, afina: Int) -> Int
-    return buffer_get_word(_tabla, (afina * NOTAS + nota - 1) * 2)
+    return buffer_get_word(_tabla, (afina * _NOTAS + nota - 1) * 2)
 end
 
 # La nota y el instrumento de la fila.
@@ -784,15 +567,15 @@ func _toca(c: Canal)
         # Un instrumento sin nota no la corta, pero lo que viene al acabar la muestra ya es suyo.
         if c.ins <= _muestras
             c.p_sigue = 1
-            c.p_bdir = buffer_get_long(_fichas, c.ins * FICHA + 4)
-            c.p_blargo = buffer_get_word(_fichas, c.ins * FICHA + 10)
+            c.p_bdir = buffer_get_long(_fichas, c.ins * _FICHA + 4)
+            c.p_blargo = buffer_get_word(_fichas, c.ins * _FICHA + 10)
         end
     end
     if c.c_nota > 0 and c.ins > 0 and c.ins <= _muestras
         if (c.efecto == 3 or c.efecto == 5) and c.periodo > 0
             c.destino = _periodo_de(c.c_nota, c.afina)
         else
-            f = c.ins * FICHA
+            f = c.ins * _FICHA
             c.muestra = c.ins
             c.afina = buffer_get_word(_fichas, f + 14)
             if c.efecto == 14 and c.dato >> 4 == 5
@@ -822,14 +605,14 @@ func _toca(c: Canal)
             s = c.c_ins
         end
         if s > 0
-            c.vol = buffer_get_word(_fichas, s * FICHA + 12)
+            c.vol = buffer_get_word(_fichas, s * _FICHA + 12)
         end
     end
 end
 
 # Empieza la muestra del canal desde el byte `desde`. Más allá del final queda solo el bucle.
 func _dispara(c: Canal, desde: Int)
-    f = c.muestra * FICHA
+    f = c.muestra * _FICHA
     c.p_nota = 1
     c.p_sigue = 1
     c.p_dir = buffer_get_long(_fichas, f) + desde
@@ -865,22 +648,22 @@ func _al_empezar(c: Canal)
             c.m_tre_p = x & 15
         end
     elif e == 12
-        c.vol = _entre(x, 0, 64)
+        c.vol = com_entre(x, 0, 64)
     elif e == 14
         z = x & 15
         e = x >> 4
         if e == 1
-            c.periodo = _entre(c.periodo - z, 113, 856)
+            c.periodo = com_entre(c.periodo - z, 113, 856)
         elif e == 2
-            c.periodo = _entre(c.periodo + z, 113, 856)
+            c.periodo = com_entre(c.periodo + z, 113, 856)
         elif e == 4
             c.vib_onda = z & 7
         elif e == 7
             c.tre_onda = z & 7
         elif e == 10
-            c.vol = _entre(c.vol + z, 0, 64)
+            c.vol = com_entre(c.vol + z, 0, 64)
         elif e == 11
-            c.vol = _entre(c.vol - z, 0, 64)
+            c.vol = com_entre(c.vol - z, 0, 64)
         elif e == 12 and z == 0
             c.vol = 0
         end
@@ -941,9 +724,9 @@ end
 
 func _desliza_vol(c: Canal)
     if c.dato >> 4 > 0
-        c.vol = _entre(c.vol + (c.dato >> 4), 0, 64)
+        c.vol = com_entre(c.vol + (c.dato >> 4), 0, 64)
     else
-        c.vol = _entre(c.vol - (c.dato & 15), 0, 64)
+        c.vol = com_entre(c.vol - (c.dato & 15), 0, 64)
     end
 end
 
@@ -964,9 +747,9 @@ func _en_marcha(c: Canal, tic: Int)
             end
         end
     elif e == 1
-        c.periodo = _entre(c.periodo - x, 113, 856)
+        c.periodo = com_entre(c.periodo - x, 113, 856)
     elif e == 2
-        c.periodo = _entre(c.periodo + x, 113, 856)
+        c.periodo = com_entre(c.periodo + x, 113, 856)
     elif e == 3
         _hacia_la_nota(c)
     elif e == 4
@@ -1007,11 +790,11 @@ func _afina(c: Canal)
     if c.muestra == 0 or c.periodo == 0
         return
     end
-    c.p_vol = _entre(c.vol + c.d_vol, 0, 64)
+    c.p_vol = com_entre(c.vol + c.d_vol, 0, 64)
     c.p_periodo = c.periodo + c.d_periodo
     if c.arpegio > 0
         # ProTracker busca en su tabla la nota que suena ahora y sube desde ella. Pasada la última, el tono se pierde.
-        base = _tabla + (c.afina * NOTAS + NOTA_PT) * 2
+        base = _tabla + (c.afina * _NOTAS + _NOTA_PT) * 2
         k = 0
         while k < 36
             if c.periodo >= buffer_get_word(base, k * 2)
@@ -1112,13 +895,13 @@ func _de_todos(e: Int, x: Int, vuelve: Int)
 end
 
 func _empieza_fila()
-    k = mod_orden * FILAS + mod_fila
+    k = mod_orden * _FILAS + mod_fila
     if buffer_get_byte(_visto, k) == _vuelta_va
         mod_acabada = true
     end
     buffer_set_byte(_visto, k, _vuelta_va)
     ancho = mod_canales * 4
-    donde = (buffer_get_byte(_ordenes_en(), mod_orden) * FILAS + mod_fila) * ancho
+    donde = (buffer_get_byte(_ordenes_en(), mod_orden) * _FILAS + mod_fila) * ancho
     _casilla(mod_c1, donde)
     _de_todos(mod_c1.efecto, mod_c1.dato, _bucle(mod_c1, mod_fila))
     if mod_canales > 1
@@ -1154,7 +937,7 @@ func _avanza_fila()
         # Volver atrás a propósito no cuenta como acabar.
         i = _vuelve_fila
         while i <= mod_fila
-            buffer_set_byte(_visto, mod_orden * FILAS + i, 0)
+            buffer_set_byte(_visto, mod_orden * _FILAS + i, 0)
             i = i + 1
         end
         mod_fila = _vuelve_fila
@@ -1166,11 +949,11 @@ func _avanza_fila()
     nuevo = false
     if _salta_orden >= 0
         mod_orden = _salta_orden
-        mod_fila = _entre(_salta_fila, 0, 63)
+        mod_fila = com_entre(_salta_fila, 0, 63)
         nuevo = true
     else
         mod_fila = mod_fila + 1
-        if mod_fila >= FILAS
+        if mod_fila >= _FILAS
             mod_fila = 0
             mod_orden = mod_orden + 1
             nuevo = true
@@ -1192,8 +975,8 @@ end
 
 # Hace un tic y deja en los campos p_ de cada canal lo que hay que ponerle a Paula. Quien los usa pone p_nota y
 # p_sigue a 0.
-func mod_tic()
-    mod_pulso = mod_tempo
+func pt_tic()
+    mod_pulso = mod_tempo << 8
     if _tic == 0
         _empieza_fila()
     else

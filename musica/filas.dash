@@ -1,0 +1,782 @@
+# El motor de los formatos por filas que no son de ProTracker: OctaMED (med.dash). Su lector deja aquí la partitura ya
+# traducida, y este motor la toca con las costumbres que le haya pedido.
+#
+# Todo desde fil_tic() hacia dentro corre en una interrupción: valen las mismas reglas que en protracker.dash.
+#
+# Los periodos van aquí en cuartos de los de Paula: algunas afinaciones y los vibratos caen entre dos enteros. Los
+# efectos son los de ProTracker, con el dato en el byte de abajo; y además, 34 es el tempo, sin confundirse con la
+# velocidad, y 43, pasar al patrón siguiente por una fila contada de verdad y no en decimal disfrazado.
+import "tablas.dash"
+import "comun.dash"
+
+# La ficha de una muestra: dirección (0), dirección del bucle (4), palabras (8), palabras del bucle (10), volumen (12),
+# afinación (14, de 0 a 15), semitonos que se suman a la nota más 512 (16), tics que aguanta la nota y tics que tarda
+# en caer (18 y 19; sin aguante no cae), cuántas octavas tiene (20) y qué ficha es la de la segunda (21).
+const FIL_FICHA = 24
+const FIL_FICHAS = 256
+# Cada casilla: la nota (de 1 a 96), el instrumento, el efecto y su dato. Siempre hay cuatro por fila.
+const FIL_BYTES_FILA = 16
+# Cada patrón: dónde están sus filas y cuántas son. Cada posición de la canción: su patrón (0) y dónde empieza, en
+# _visto, lo suyo (4).
+const FIL_PATRON = 8
+const FIL_POSICION = 8
+
+const _NOTAS = 120
+# De las filas que pasan de aquí no se apunta si se han visto.
+const _VISTAS = 256
+
+# Lo que llena el lector.
+var fil_fichas: Int = 0
+var fil_instrumentos: Int = 0
+var fil_patrones: Int = 0
+var fil_posiciones: Int = 0
+var fil_casillas: Int = 0
+# Los pulsos por minuto de cada tempo, de 0 a 255, por 256 y en palabras largas.
+var fil_tempos: Int = 0
+var fil_velocidad: Int = 6
+var fil_tempo: Int = 125
+var fil_filtro: Bool = false
+# Los deslizamientos cuentan también en el primer tic.
+var fil_rapidos: Bool = false
+# La nota más alta: las que la pasan suenan una octava más abajo, o varias.
+var fil_techo: Int = 71
+var fil_periodo_min: Int = 452
+# Lo que deja pasar cada canal, de 0 a 64.
+var fil_volumenes: Int = 0
+
+var _tabla: Int = 0
+var _arpegios: Int = 0
+var _seno: Int = 0
+var _visto: Int = 0
+var _cuantas_vistas: Int = 0
+var _vuelta_va: Int = 1
+var _tic: Int = 0
+var _tic_fila: Int = 0
+var _espera: Int = 0
+var _salta_orden: Int = -1
+var _salta_fila: Int = -1
+var _vuelve_fila: Int = -1
+
+# 65536 dividido por la raíz doceava de 2, tantas veces como semitonos.
+var _semitonos: [Int] = [65536, 61858, 58386, 55109, 52016, 49097, 46341, 43740, 41285, 38968, 36781, 34716, 32768, 30929, 29193, 27554]
+
+# Pide lo que hace falta para `patrones` patrones y `posiciones` posiciones. Las casillas, las pide el lector.
+func fil_prepara(patrones: Int, posiciones: Int) -> Bool
+    fil_cierra()
+    fil_fichas = buffer_alloc(FIL_FICHAS * FIL_FICHA)
+    fil_patrones = buffer_alloc(patrones * FIL_PATRON)
+    fil_posiciones = buffer_alloc(posiciones * FIL_POSICION)
+    fil_tempos = buffer_alloc(256 * 4)
+    fil_volumenes = buffer_alloc(4)
+    _tabla = buffer_alloc(16 * _NOTAS * 2)
+    _arpegios = buffer_alloc(16 * 4)
+    _seno = buffer_alloc(32)
+    if fil_fichas == 0 or fil_patrones == 0 or fil_posiciones == 0 or fil_tempos == 0 or fil_volumenes == 0
+        return false
+    end
+    if _tabla == 0 or _arpegios == 0 or _seno == 0
+        return false
+    end
+    buffer_fill(fil_fichas, 0, FIL_FICHAS * FIL_FICHA, 0)
+    buffer_fill(fil_volumenes, 0, 4, 64)
+    i = 0
+    while i < 32
+        buffer_set_byte(_seno, i, medio_seno[i])
+        i = i + 1
+    end
+    i = 0
+    while i < 16
+        buffer_set_long(_arpegios, i * 4, _semitonos[i])
+        i = i + 1
+    end
+    # Las tres octavas de Paula son las notas de la 36 a la 71. Con afinación, cada octava es la mitad justa de la de
+    # abajo; sin ella, las de la tabla, que llevan sus redondeos.
+    a = 0
+    while a < 16
+        i = 0
+        while i < _NOTAS
+            x = (periodos_pt[a * 36 + i % 12] * 32) >> (i / 12)
+            if a == 0
+                if i >= 36 and i < 72
+                    x = periodos_pt[i - 36] * 4
+                elif i >= 72 and i < 84
+                    x = periodos_pt[i - 48] / 2 * 4
+                end
+            end
+            buffer_set_word(_tabla, (a * _NOTAS + i) * 2, x)
+            i = i + 1
+        end
+        a = a + 1
+    end
+    return true
+end
+
+# Con los patrones y las posiciones ya puestos: reparte el sitio donde se apunta lo oído.
+func fil_reparte() -> Bool
+    n = 0
+    i = 0
+    while i < mod_ordenes
+        p = fil_posiciones + i * FIL_POSICION
+        buffer_set_long(p, 4, n)
+        filas = _filas_de(i)
+        if filas > _VISTAS
+            filas = _VISTAS
+        end
+        n = n + filas
+        i = i + 1
+    end
+    _cuantas_vistas = n
+    _visto = buffer_alloc(n)
+    return _visto != 0
+end
+
+func fil_cierra()
+    fil_fichas = com_suelta(fil_fichas)
+    fil_patrones = com_suelta(fil_patrones)
+    fil_posiciones = com_suelta(fil_posiciones)
+    fil_casillas = com_suelta(fil_casillas)
+    fil_tempos = com_suelta(fil_tempos)
+    fil_volumenes = com_suelta(fil_volumenes)
+    _tabla = com_suelta(_tabla)
+    _arpegios = com_suelta(_arpegios)
+    _seno = com_suelta(_seno)
+    _visto = com_suelta(_visto)
+end
+
+func fil_empieza()
+    mod_c1.vol_canal = buffer_get_byte(fil_volumenes, 0)
+    mod_c2.vol_canal = buffer_get_byte(fil_volumenes, 1)
+    mod_c3.vol_canal = buffer_get_byte(fil_volumenes, 2)
+    mod_c4.vol_canal = buffer_get_byte(fil_volumenes, 3)
+    mod_velocidad = fil_velocidad
+    mod_tempo = fil_tempo
+    mod_filtro = fil_filtro
+    _tic = 0
+    _tic_fila = 0
+    _espera = 0
+    _salta_orden = -1
+    _salta_fila = -1
+    _vuelve_fila = -1
+    _vuelta_va = 1
+    buffer_fill(_visto, 0, _cuantas_vistas, 0)
+end
+
+# Da por no oída toda la canción. Lo llama también la interrupción.
+func fil_olvida_visto()
+    _vuelta_va = _vuelta_va + 1
+    if _vuelta_va > 255
+        _vuelta_va = 1
+    end
+end
+
+# La ficha del patrón de una posición.
+func _patron_de(orden: Int) -> Int
+    return fil_patrones + buffer_get_word(fil_posiciones, orden * FIL_POSICION) * FIL_PATRON
+end
+
+func _filas_de(orden: Int) -> Int
+    return buffer_get_long(_patron_de(orden), 4)
+end
+
+# --- Lo que dura ---
+
+func fil_mide_empieza()
+    if com_mide_empieza(_cuantas_vistas)
+        mid_velocidad = fil_velocidad
+        mid_us = _us_de(fil_tempo)
+    end
+end
+
+func _us_de(tempo: Int) -> Int
+    return 640000000 / buffer_get_long(fil_tempos, (tempo & 255) * 4)
+end
+
+func _mide_vista(orden: Int, fila: Int) -> Int
+    return buffer_get_long(fil_posiciones, orden * FIL_POSICION + 4) + fila
+end
+
+# La fila a la que vuelve un canal, apuntada en dos bytes que pueden caer en un sitio impar.
+func _mide_vuelve(k: Int) -> Int
+    return buffer_get_byte(mid_visto, k + 8) << 8 | buffer_get_byte(mid_visto, k)
+end
+
+# La siguiente fila. Cuando ya está, llama a com_mide_acaba(). Va por donde _empieza_fila() y _avanza_fila().
+func fil_mide_fila()
+    p = _patron_de(mid_orden)
+    filas = buffer_get_long(p, 4)
+    if mid_fila >= filas
+        mid_fila = 0
+    end
+    if mid_fila < _VISTAS
+        k = _mide_vista(mid_orden, mid_fila)
+        if buffer_get_byte(mid_visto, k) != 0
+            com_mide_acaba()
+            return
+        end
+        buffer_set_byte(mid_visto, k, 1)
+    end
+    b = buffer_get_long(p, 0) + mid_fila * FIL_BYTES_FILA
+    bucles = _cuantas_vistas
+    vuelve = -1
+    salta_orden = -1
+    salta_fila = -1
+    espera = 0
+    i = 0
+    while i < 4
+        e = buffer_get_byte(b, i * 4 + 2)
+        x = buffer_get_byte(b, i * 4 + 3)
+        if e == 11
+            salta_orden = x
+            if salta_fila < 0
+                salta_fila = 0
+            end
+        elif e == 43
+            salta_fila = x
+            if salta_orden < 0
+                salta_orden = mid_orden + 1
+            end
+        elif e == 34
+            mid_us = _us_de(x)
+        elif e == 15
+            if x == 0
+                com_mide_acaba()
+                return
+            end
+            mid_velocidad = x
+        elif e == 14 and x >> 4 == 14
+            espera = x & 15
+        elif e == 14 and x >> 4 == 6
+            z = x & 15
+            quedan = buffer_get_byte(mid_visto, bucles + 4 + i)
+            if z == 0
+                buffer_set_byte(mid_visto, bucles + i, mid_fila & 255)
+                buffer_set_byte(mid_visto, bucles + 8 + i, mid_fila >> 8)
+            elif quedan == 0
+                buffer_set_byte(mid_visto, bucles + 4 + i, z)
+                vuelve = _mide_vuelve(bucles + i)
+            else
+                buffer_set_byte(mid_visto, bucles + 4 + i, quedan - 1)
+                if quedan > 1
+                    vuelve = _mide_vuelve(bucles + i)
+                end
+            end
+        end
+        i = i + 1
+    end
+    com_mide_pon(mid_velocidad * (1 + espera) * mid_us)
+    if vuelve >= 0
+        i = vuelve
+        while i <= mid_fila and i < _VISTAS
+            buffer_set_byte(mid_visto, _mide_vista(mid_orden, i), 0)
+            i = i + 1
+        end
+        mid_fila = vuelve
+        return
+    end
+    if salta_orden >= 0
+        mid_orden = salta_orden
+        mid_fila = salta_fila
+    else
+        mid_fila = mid_fila + 1
+        if mid_fila < filas
+            return
+        end
+        mid_fila = 0
+        mid_orden = mid_orden + 1
+    end
+    if mid_orden >= mod_ordenes
+        com_mide_acaba()
+        return
+    end
+    buffer_fill(mid_visto + bucles, 0, 12, 0)
+end
+
+# --- El tic (dentro de la interrupción) ---
+
+# El periodo, en cuartos, de una nota (de 0 a 119) con una afinación (de 0 a 15).
+func _periodo_de(nota: Int, afina: Int) -> Int
+    return buffer_get_word(_tabla, (afina * _NOTAS + nota) * 2)
+end
+
+func _tope(periodo: Int) -> Int
+    return com_entre(periodo, fil_periodo_min, 31999)
+end
+
+# La nota y el instrumento de la fila.
+func _toca(c: Canal)
+    if c.c_ins > 0
+        c.ins = c.c_ins
+    end
+    if c.c_nota > 0 and c.c_nota <= 96 and c.ins > 0 and c.ins <= fil_instrumentos
+        s = c.ins
+        f = fil_fichas + s * FIL_FICHA
+        nota = c.c_nota - 1
+        o = nota / 12
+        nota = nota + buffer_get_word(f, 16) - 512
+        while nota > fil_techo
+            nota = nota - 12
+        end
+        # Los instrumentos de varias octavas tienen una muestra para cada una.
+        octavas = buffer_get_byte(f, 20)
+        if octavas > 1 and o > 0
+            if o >= octavas
+                o = octavas - 1
+            end
+            s = buffer_get_byte(f, 21) + o - 1
+            f = fil_fichas + s * FIL_FICHA
+            nota = nota - o * 12
+        end
+        if nota >= 0 and nota < 119
+            if (c.efecto == 3 or c.efecto == 5) and c.periodo > 0
+                c.destino = _periodo_de(nota, c.afina)
+            else
+                c.muestra = s
+                c.nota = nota
+                c.afina = buffer_get_word(f, 14)
+                if c.efecto == 14 and c.dato >> 4 == 5
+                    c.afina = c.dato & 15
+                end
+                c.periodo = _periodo_de(nota, c.afina)
+                c.destino = c.periodo
+                desde = 0
+                if c.efecto == 9
+                    if c.dato > 0
+                        c.m_salto = c.dato
+                    end
+                    desde = c.m_salto << 8
+                end
+                _dispara(c, desde)
+                if c.vib_onda < 4
+                    c.vib_pos = 0
+                end
+                if c.tre_onda < 4
+                    c.tre_pos = 0
+                end
+            end
+        end
+    end
+    if c.c_ins > 0
+        if c.muestra > 0
+            c.vol = buffer_get_word(fil_fichas, c.muestra * FIL_FICHA + 12)
+        end
+        c.curva = 0
+    end
+end
+
+# Empieza la muestra del canal desde el byte `desde`. Más allá del final, desde el principio.
+func _dispara(c: Canal, desde: Int)
+    f = fil_fichas + c.muestra * FIL_FICHA
+    n = buffer_get_word(f, 8)
+    if desde >> 1 >= n
+        desde = 0
+    end
+    c.p_nota = 1
+    c.p_sigue = 1
+    c.p_dir = buffer_get_long(f, 0) + desde
+    c.p_largo = n - (desde >> 1)
+    c.p_bdir = buffer_get_long(f, 4)
+    c.p_blargo = buffer_get_word(f, 10)
+end
+
+# Los efectos que se hacen al empezar la fila.
+func _al_empezar(c: Canal)
+    x = c.dato
+    e = c.efecto
+    if e == 3
+        if x > 0
+            c.m_tono = x
+        end
+    elif e == 4
+        if x >> 4 > 0
+            c.m_vib_v = x >> 4
+        end
+        if x & 15 > 0
+            c.m_vib_p = x & 15
+        end
+    elif e == 7
+        if x >> 4 > 0
+            c.m_tre_v = x >> 4
+        end
+        if x & 15 > 0
+            c.m_tre_p = x & 15
+        end
+    elif e == 5 or e == 6 or e == 10
+        if x > 0
+            c.m_vol = x
+        end
+    elif e == 12
+        c.vol = com_entre(x, 0, 64)
+    elif e == 14
+        z = x & 15
+        e = x >> 4
+        if e == 1
+            if z > 0
+                c.m_fsube = z
+            end
+            c.periodo = _tope(c.periodo - c.m_fsube * 4)
+        elif e == 2
+            if z > 0
+                c.m_fbaja = z
+            end
+            c.periodo = _tope(c.periodo + c.m_fbaja * 4)
+        elif e == 4
+            c.vib_onda = z & 7
+        elif e == 7
+            c.tre_onda = z & 7
+        elif e == 10
+            if z > 0
+                c.m_fvsube = z
+            end
+            c.vol = com_entre(c.vol + c.m_fvsube, 0, 64)
+        elif e == 11
+            if z > 0
+                c.m_fvbaja = z
+            end
+            c.vol = com_entre(c.vol - c.m_fvbaja, 0, 64)
+        elif e == 12 and z == 0
+            c.vol = 0
+        end
+    end
+end
+
+func _hacia_la_nota(c: Canal)
+    if c.destino == 0 or c.periodo == 0
+        return
+    end
+    if c.periodo < c.destino
+        c.periodo = c.periodo + c.m_tono * 4
+        if c.periodo > c.destino
+            c.periodo = c.destino
+        end
+    else
+        c.periodo = c.periodo - c.m_tono * 4
+        if c.periodo < c.destino
+            c.periodo = c.destino
+        end
+    end
+end
+
+# Lo que vale la onda de un vibrato o un trémolo en `pos` (de 0 a 31), sin su signo.
+func _onda(clase: Int, pos: Int, segunda: Bool) -> Int
+    k = clase & 3
+    if k == 0
+        return buffer_get_byte(_seno, pos)
+    end
+    if k == 1
+        if segunda
+            return 255 - pos * 8
+        end
+        return pos * 8
+    end
+    return 255
+end
+
+func _vibra(c: Canal)
+    segunda = c.vib_pos >= 32
+    x = (_onda(c.vib_onda, c.vib_pos & 31, segunda) * c.m_vib_p) >> 5
+    if segunda
+        x = -x
+    end
+    c.d_periodo = x
+    c.vib_pos = (c.vib_pos + c.m_vib_v) & 63
+end
+
+func _tiembla(c: Canal)
+    segunda = c.tre_pos >= 32
+    x = (_onda(c.tre_onda, c.tre_pos & 31, segunda) * c.m_tre_p) >> 6
+    if segunda
+        x = -x
+    end
+    c.d_vol = x
+    c.tre_pos = (c.tre_pos + c.m_tre_v) & 63
+end
+
+func _desliza_vol(c: Canal)
+    if c.m_vol >> 4 > 0
+        c.vol = com_entre(c.vol + (c.m_vol >> 4), 0, 64)
+    else
+        c.vol = com_entre(c.vol - (c.m_vol & 15), 0, 64)
+    end
+end
+
+# Los efectos de los demás tics.
+func _en_marcha(c: Canal, tic: Int)
+    c.d_periodo = 0
+    c.d_vol = 0
+    e = c.efecto
+    x = c.dato
+    if e == 0
+        if x > 0
+            k = tic % 3
+            c.arpegio = 0
+            if k == 1
+                c.arpegio = x >> 4
+            elif k == 2
+                c.arpegio = x & 15
+            end
+        end
+    elif e == 1
+        c.periodo = _tope(c.periodo - x * 4)
+    elif e == 2
+        c.periodo = _tope(c.periodo + x * 4)
+    elif e == 3
+        _hacia_la_nota(c)
+    elif e == 4
+        _vibra(c)
+    elif e == 5
+        _hacia_la_nota(c)
+        _desliza_vol(c)
+    elif e == 6
+        _vibra(c)
+        _desliza_vol(c)
+    elif e == 7
+        _tiembla(c)
+    elif e == 10
+        _desliza_vol(c)
+    elif e == 14
+        z = x & 15
+        e = x >> 4
+        if e == 9
+            if z > 0 and c.muestra > 0
+                if tic % z == 0
+                    _dispara(c, 0)
+                end
+            end
+        elif e == 12
+            if tic == z
+                c.vol = 0
+            end
+        elif e == 13
+            if tic == z
+                if c.c_nota == 0 and c.muestra > 0
+                    # Una nota que espera sin decir cuál repite la última.
+                    c.c_nota = c.nota + 513 - buffer_get_word(fil_fichas, c.muestra * FIL_FICHA + 16)
+                end
+                _toca(c)
+                c.curva = 0
+            end
+        end
+    end
+end
+
+# Con todo lo anterior, el tono y el volumen de este tic.
+func _afina(c: Canal)
+    if c.muestra == 0 or c.periodo == 0
+        return
+    end
+    vol = com_entre(c.vol + c.d_vol, 0, 64)
+    if c.ins <= fil_instrumentos
+        f = fil_fichas + c.ins * FIL_FICHA
+        aguanta = buffer_get_byte(f, 18)
+        if aguanta > 0
+            cae = buffer_get_byte(f, 19)
+            if c.curva > aguanta
+                vol = vol * (64 - 64 * (c.curva - aguanta) / cae)
+            else
+                vol = vol << 6
+            end
+            if c.curva < aguanta + cae
+                c.curva = c.curva + 1
+            end
+            vol = (vol * c.vol_canal + 2048) >> 12
+        elif c.vol_canal != 64
+            vol = (vol * c.vol_canal + 32) >> 6
+        end
+    elif c.vol_canal != 64
+        vol = (vol * c.vol_canal + 32) >> 6
+    end
+    c.p_vol = vol
+    p = c.periodo + c.d_periodo
+    if c.arpegio > 0
+        c.p_periodo = (p * buffer_get_long(_arpegios, c.arpegio * 4) + 131072) >> 18
+    else
+        c.p_periodo = (p + 2) >> 2
+    end
+end
+
+# La casilla de un canal, y su primer tic. `b` es donde está.
+func _casilla(c: Canal, b: Int)
+    c.arpegio = 0
+    c.d_periodo = 0
+    c.d_vol = 0
+    c.c_nota = buffer_get_byte(b, 0)
+    c.c_ins = buffer_get_byte(b, 1)
+    c.efecto = buffer_get_byte(b, 2)
+    c.dato = buffer_get_byte(b, 3)
+    e = c.efecto
+    if e == 0 and c.c_nota == 0 and c.c_ins == 0
+        return
+    end
+    # Con EDx la nota espera a su tic.
+    if e != 14 or c.dato >> 4 != 13 or c.dato & 15 == 0
+        _toca(c)
+        _al_empezar(c)
+        if e == 4 or e == 6
+            _vibra(c)
+        end
+        if fil_rapidos and (e == 1 or e == 2 or e == 3 or e == 5 or e == 10)
+            _en_marcha(c, 0)
+        end
+    end
+end
+
+# E6x, la repetición de un trozo del patrón: la fila a la que hay que volver, o -1.
+func _bucle(c: Canal, fila: Int) -> Int
+    if c.efecto != 14 or c.dato >> 4 != 6
+        return -1
+    end
+    z = c.dato & 15
+    if z == 0
+        c.bucle_fila = fila
+        return -1
+    end
+    if c.bucle_veces == 0
+        c.bucle_veces = z
+        return c.bucle_fila
+    end
+    c.bucle_veces = c.bucle_veces - 1
+    if c.bucle_veces > 0
+        return c.bucle_fila
+    end
+    return -1
+end
+
+# Los efectos que son de toda la canción: saltos, velocidad, tempo, filtro y espera.
+func _de_todos(e: Int, x: Int, vuelve: Int)
+    if vuelve >= 0
+        _vuelve_fila = vuelve
+    end
+    if e == 11
+        _salta_orden = x
+        if _salta_fila < 0
+            _salta_fila = 0
+        end
+    elif e == 43
+        _salta_fila = x
+        if _salta_orden < 0
+            _salta_orden = mod_orden + 1
+        end
+    elif e == 34
+        mod_tempo = x
+    elif e == 15
+        if x > 0
+            mod_velocidad = x
+        else
+            mod_acabada = true
+        end
+    elif e == 14
+        if x < 16
+            mod_filtro = x & 1 == 0
+        elif x >> 4 == 14
+            _espera = x & 15
+        end
+    end
+end
+
+func _empieza_fila()
+    p = _patron_de(mod_orden)
+    if mod_fila >= buffer_get_long(p, 4)
+        mod_fila = 0
+    end
+    if mod_fila < _VISTAS
+        k = _mide_vista(mod_orden, mod_fila)
+        if buffer_get_byte(_visto, k) == _vuelta_va
+            mod_acabada = true
+        end
+        buffer_set_byte(_visto, k, _vuelta_va)
+    end
+    b = buffer_get_long(p, 0) + mod_fila * FIL_BYTES_FILA
+    _casilla(mod_c1, b)
+    _casilla(mod_c2, b + 4)
+    _casilla(mod_c3, b + 8)
+    _casilla(mod_c4, b + 12)
+    if mod_c1.efecto > 10
+        _de_todos(mod_c1.efecto, mod_c1.dato, _bucle(mod_c1, mod_fila))
+    end
+    if mod_c2.efecto > 10
+        _de_todos(mod_c2.efecto, mod_c2.dato, _bucle(mod_c2, mod_fila))
+    end
+    if mod_c3.efecto > 10
+        _de_todos(mod_c3.efecto, mod_c3.dato, _bucle(mod_c3, mod_fila))
+    end
+    if mod_c4.efecto > 10
+        _de_todos(mod_c4.efecto, mod_c4.dato, _bucle(mod_c4, mod_fila))
+    end
+end
+
+func _sin_bucle(c: Canal)
+    c.bucle_fila = 0
+    c.bucle_veces = 0
+end
+
+# Pasa a la fila siguiente, o a donde digan los saltos.
+func _avanza_fila()
+    if _vuelve_fila >= 0
+        # Volver atrás a propósito no cuenta como acabar.
+        i = _vuelve_fila
+        while i <= mod_fila and i < _VISTAS
+            buffer_set_byte(_visto, _mide_vista(mod_orden, i), 0)
+            i = i + 1
+        end
+        mod_fila = _vuelve_fila
+        _vuelve_fila = -1
+        _salta_orden = -1
+        _salta_fila = -1
+        return
+    end
+    nuevo = false
+    if _salta_orden >= 0
+        mod_orden = _salta_orden
+        mod_fila = _salta_fila
+        nuevo = true
+    else
+        mod_fila = mod_fila + 1
+        if mod_fila >= _filas_de(mod_orden)
+            mod_fila = 0
+            mod_orden = mod_orden + 1
+            nuevo = true
+        end
+    end
+    _salta_orden = -1
+    _salta_fila = -1
+    if nuevo
+        _sin_bucle(mod_c1)
+        _sin_bucle(mod_c2)
+        _sin_bucle(mod_c3)
+        _sin_bucle(mod_c4)
+        if mod_orden >= mod_ordenes
+            mod_orden = 0
+            mod_acabada = true
+        end
+    end
+end
+
+# Hace un tic y deja en los campos p_ de cada canal lo que hay que ponerle a Paula. Quien los usa pone p_nota y
+# p_sigue a 0.
+func fil_tic()
+    if _tic == 0
+        _empieza_fila()
+    else
+        _en_marcha(mod_c1, _tic_fila)
+        _en_marcha(mod_c2, _tic_fila)
+        _en_marcha(mod_c3, _tic_fila)
+        _en_marcha(mod_c4, _tic_fila)
+    end
+    _afina(mod_c1)
+    _afina(mod_c2)
+    _afina(mod_c3)
+    _afina(mod_c4)
+    _tic = _tic + 1
+    _tic_fila = _tic_fila + 1
+    if _tic_fila >= mod_velocidad
+        _tic_fila = 0
+    end
+    if _tic >= mod_velocidad * (1 + _espera)
+        _tic = 0
+        _tic_fila = 0
+        _espera = 0
+        _avanza_fila()
+    end
+    # Aquí un tempo nuevo vale ya desde este tic.
+    mod_pulso = buffer_get_long(fil_tempos, (mod_tempo & 255) * 4)
+end

@@ -24,10 +24,17 @@ func cajon_es(ruta: String) -> Bool
     return ruta != "" and dir_read(ruta) >= 0
 end
 
-# Si un fichero que se llama así parece un módulo. En el Amiga, lo normal es "mod.nombre".
+# Lo que llevan en el nombre las canciones que se saben tocar. En el Amiga, lo normal es que vaya delante: "mod.nombre".
+var _nombres: [String] = ["MOD", "MED", "MMD0", "MMD1", "MMD2", "MMD3"]
+
+# Si un fichero que se llama así parece una canción.
 func cajon_parece(nombre: String) -> Bool
     n = str_upper(nombre)
-    return (str_starts(n, "MOD.") or str_ends(n, ".MOD")) and not str_ends(n, ".INFO")
+    trozos = str_split(n, ".")
+    if trozos.length < 2 or trozos[trozos.length - 1] == "INFO"
+        return false
+    end
+    return trozos[0] in _nombres or trozos[trozos.length - 1] in _nombres
 end
 
 func cajon_junta(cajon: String, nombre: String) -> String

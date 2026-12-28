@@ -1,0 +1,849 @@
+# Lee los módulos de MED y OctaMED (MMD0, MMD1, MMD2 y MMD3) de hasta cuatro pistas, y los deja traducidos en filas.dash.
+#
+# Los formatos salen de musica/med.pacto de Chipnotik. Lo que no se puede tocar con los cuatro canales de Paula se dice:
+# los de ocho canales y los que mezclan más de cuatro. Los sonidos hechos con el sintetizador de OctaMED callan.
+#
+# En el fichero todo son direcciones que llevan a otras. Cada una se comprueba al leer (com_lee): lo que no está dentro
+# del fichero se lee como ceros.
+import "comun.dash"
+import "filas.dash"
+
+# Dónde queda cada cosa en _b: la cabecera del fichero, la de la canción y la ampliación.
+const _CANCION = 64
+const _AMPLIA = 864
+const _TAM_B = 1024
+const _TAM_CANCION = 788
+const _MAX_PATRONES = 1024
+const _MAX_POSICIONES = 4096
+const _MAX_INSTRUMENTOS = 63
+# De cada patrón, mientras se lee: dónde está, sus pistas y sus filas.
+const _PATRON = 12
+# De cada muestra que hay que leer: dónde está en el fichero (0), cuántos bytes ocupa en memoria (4), dónde va (8),
+# cuántos se escriben otra vez del revés (12) y si es de 16 bits (16).
+const _CARGA = 20
+# Lo más que toca Paula de una vez: 65535 palabras.
+const _MAX_BYTES = 131070
+const _TROZO = 1024
+
+var _fichero: Int = 0
+var _largo: Int = 0
+var _b: Int = 0
+var _posiciones: Int = 0
+var _cuantas: Int = 0
+var _patrones: Int = 0
+var _numero: Int = 0
+var _pistas: Int = 0
+var _cargas: Int = 0
+var _van: Int = 0
+
+# Cuántas muestras tiene cada clase de instrumento de varias octavas.
+var _octavas: [Int] = [1, 5, 3, 2, 4, 6, 7, 1]
+
+func _con_signo(x: Int) -> Int
+    if x > 127
+        return x - 256
+    end
+    return x
+end
+
+func _version() -> Int
+    return buffer_get_byte(_b, 3) - 48
+end
+
+func _marcas() -> Int
+    return buffer_get_byte(_b, _CANCION + 767)
+end
+
+func _marcas2() -> Int
+    return buffer_get_byte(_b, _CANCION + 768)
+end
+
+# --- La cabecera ---
+
+func _suelta_apuntes()
+    _b = com_suelta(_b)
+    _posiciones = com_suelta(_posiciones)
+    _patrones = com_suelta(_patrones)
+end
+
+# Las posiciones de la canción. En los MMD0 y MMD1, un byte cada una; en los demás, listas repartidas en secciones.
+func _lee_posiciones(fichero: Int, largo: Int)
+    _cuantas = 0
+    n = buffer_get_word(_b, _CANCION + 506)
+    if _version() < 2
+        i = 0
+        while i < n and i < 256
+            _apunta_posicion(buffer_get_byte(_b, _CANCION + 508 + i))
+            i = i + 1
+        end
+        return
+    end
+    t = buffer_alloc(_TROZO)
+    if t == 0
+        return
+    end
+    listas = buffer_get_long(_b, _CANCION + 508)
+    secciones = buffer_get_long(_b, _CANCION + 512)
+    i = 0
+    while i < n and i < _MAX_POSICIONES and _cuantas < _MAX_POSICIONES
+        com_lee(fichero, largo, secciones + i * 2, t, 2)
+        com_lee(fichero, largo, listas + buffer_get_word(t, 0) * 4, t, 4)
+        en = buffer_get_long(t, 0)
+        com_lee(fichero, largo, en + 40, t, 2)
+        quedan = buffer_get_word(t, 0)
+        en = en + 42
+        while quedan > 0 and _cuantas < _MAX_POSICIONES
+            k = quedan
+            if k > _TROZO / 2
+                k = _TROZO / 2
+            end
+            com_lee(fichero, largo, en, t, k * 2)
+            j = 0
+            while j < k
+                _apunta_posicion(buffer_get_word(t, j * 2))
+                j = j + 1
+            end
+            en = en + k * 2
+            quedan = quedan - k
+        end
+        i = i + 1
+    end
+    buffer_free(t)
+end
+
+func _apunta_posicion(patron: Int)
+    if patron < _numero and _cuantas < _MAX_POSICIONES
+        buffer_set_word(_posiciones, _cuantas * 2, patron)
+        _cuantas = _cuantas + 1
+    end
+end
+
+# Dónde está cada patrón y cuánto mide. Deja en _pistas las del que más tiene.
+func _lee_patrones(fichero: Int, largo: Int)
+    _pistas = 1
+    t = buffer_alloc(4)
+    if t == 0
+        return
+    end
+    lista = buffer_get_long(_b, 16)
+    viejo = _version() == 0
+    i = 0
+    while i < _numero
+        com_lee(fichero, largo, lista + i * 4, t, 4)
+        en = buffer_get_long(t, 0)
+        pistas = 0
+        filas = 0
+        if en > 0
+            com_lee(fichero, largo, en, t, 4)
+            if viejo
+                pistas = buffer_get_byte(t, 0)
+                filas = buffer_get_byte(t, 1) + 1
+            else
+                pistas = buffer_get_word(t, 0)
+                filas = buffer_get_word(t, 2) + 1
+            end
+        end
+        if pistas > _pistas
+            _pistas = pistas
+        end
+        p = _patrones + i * _PATRON
+        buffer_set_long(p, 0, en)
+        buffer_set_long(p, 4, pistas)
+        buffer_set_long(p, 8, filas)
+        i = i + 1
+    end
+    buffer_free(t)
+end
+
+# Lee todo lo que hace falta para saber si se puede tocar. Da por qué no, o "". Lo que deja apuntado se suelta con
+# _suelta_apuntes(), también si no vale.
+func _prepara(fichero: Int, largo: Int) -> String
+    _suelta_apuntes()
+    _b = buffer_alloc(_TAM_B)
+    _posiciones = buffer_alloc(_MAX_POSICIONES * 2)
+    _patrones = buffer_alloc(_MAX_PATRONES * _PATRON)
+    if _b == 0 or _posiciones == 0 or _patrones == 0
+        return "no hay memoria"
+    end
+    buffer_fill(_b, 0, _TAM_B, 0)
+    com_lee(fichero, largo, 0, _b, 52)
+    if not buffer_equals(_b, 0, 3, "MMD") or _version() < 0 or _version() > 3
+        if buffer_equals(_b, 0, 4, "MMDC")
+            return "es un OctaMED comprimido (MMDC), y esos no se leen"
+        end
+        return "no es un módulo de OctaMED que se conozca"
+    end
+    cancion = buffer_get_long(_b, 8)
+    if cancion <= 0 or cancion > largo - _TAM_CANCION or buffer_get_long(_b, 16) <= 0
+        return "está estropeado"
+    end
+    com_lee(fichero, largo, cancion, _b + _CANCION, _TAM_CANCION)
+    if _marcas() & 64 != 0
+        return "usa más de cuatro canales, y Paula solo tiene cuatro"
+    end
+    _numero = buffer_get_word(_b, _CANCION + 504)
+    if _numero > _MAX_PATRONES
+        _numero = _MAX_PATRONES
+    end
+    _lee_patrones(fichero, largo)
+    # Sin la marca de los ocho canales ni la del mezclador, las pistas de más son para MIDI.
+    if _pistas > 4 and _marcas2() & 128 != 0
+        return "mezcla #{_pistas} canales, y Paula solo tiene cuatro"
+    end
+    _lee_posiciones(fichero, largo)
+    if _cuantas == 0
+        return "está vacío"
+    end
+    return ""
+end
+
+func med_mira(ruta: String) -> String
+    largo = file_size(ruta)
+    fichero = file_open(ruta, 1005)
+    if fichero == 0
+        return "no se puede abrir"
+    end
+    motivo = _prepara(fichero, largo)
+    _suelta_apuntes()
+    file_close(fichero)
+    return motivo
+end
+
+# --- La partitura ---
+
+# Los pulsos por minuto, por 256, que pide cada valor de tempo.
+func _pulsos(x: Int) -> Int
+    if _marcas2() & 32 != 0
+        # En pulsos por minuto de verdad, con tantas filas por pulso.
+        if x < 7
+            return 28544
+        end
+        return x * ((_marcas2() & 31) + 1) * 64
+    end
+    if _marcas2() & 128 != 0 and x < 8
+        return 40412
+    end
+    if x == 0
+        return 32000
+    end
+    if x <= 10 and _marcas2() & 128 == 0
+        # Hasta 10, el tempo de SoundTracker: cuántas veces más lento.
+        return (187868 + x / 2) / x
+    end
+    return (x * 32000 + 16) / 33
+end
+
+func _pon_tempos()
+    i = 0
+    while i < 256
+        p = _pulsos(i)
+        # Más despacio no va el reloj de la CIA.
+        if p < 6950
+            p = 6950
+        end
+        buffer_set_long(fil_tempos, i * 4, p)
+        i = i + 1
+    end
+end
+
+# Un efecto de OctaMED en los de filas.dash: el efecto por 256 más su dato.
+func _efecto(ef: Int, x: Int, en_hexa: Bool) -> Int
+    y = x
+    if y > 15
+        y = 15
+    end
+    if ef == 0 or ef == 3 or ef == 5 or ef == 6 or ef == 7 or ef == 11
+        return ef << 8 | x
+    end
+    if ef == 1 or ef == 2
+        if x == 0
+            return 0
+        end
+        return ef << 8 | x
+    end
+    if ef == 4
+        # Su vibrato es el doble de hondo que el de ProTracker.
+        if x & 15 > 7
+            return 1024 | x | 15
+        end
+        return 1024 | (x & 240) | (x & 15) * 2
+    end
+    if ef == 9
+        if x == 0 or x > 32
+            return 0
+        end
+        if x > 31
+            return 3840 + 31
+        end
+        return 3840 + x
+    end
+    if ef == 10 or ef == 13
+        if x == 0
+            return 0
+        end
+        return 2560 | x
+    end
+    if ef == 12
+        if x >= 128
+            return 0
+        end
+        v = x
+        if not en_hexa
+            v = (x >> 4) * 10 + (x & 15)
+        end
+        if v > 64
+            v = 64
+        end
+        return 3072 | v
+    end
+    if ef == 15
+        return _efecto_f(x)
+    end
+    if ef == 17
+        return 3584 + 16 + y
+    end
+    if ef == 18
+        return 3584 + 32 + y
+    end
+    if ef == 20
+        return 1024 | x
+    end
+    if ef == 21
+        return 3584 + 80 + (x & 15)
+    end
+    if ef == 22
+        return 3584 + 96 + y
+    end
+    if ef == 24
+        return 3584 + 192 + y
+    end
+    if ef == 25
+        return 2304 | x
+    end
+    if ef == 26
+        return 3584 + 160 + y
+    end
+    if ef == 27
+        return 3584 + 176 + y
+    end
+    if ef == 29
+        return 11008 | x
+    end
+    if ef == 30
+        return 3584 + 224 + y
+    end
+    if ef == 31
+        if x >> 4 > 0
+            return 3584 + 208 + (x >> 4)
+        end
+        return 3584 + 144 + (x & 15)
+    end
+    return 0
+end
+
+# El efecto F: un tempo o, desde 241, un montón de cosas distintas.
+func _efecto_f(x: Int) -> Int
+    if x == 0
+        return 11008
+    end
+    if x <= 240
+        return 8704 | x
+    end
+    # Repetir la nota dos o tres veces, y retrasarla uno o dos tercios de la fila.
+    if x == 241
+        return 3584 + 147
+    end
+    if x == 242
+        return 3584 + 211
+    end
+    if x == 243
+        return 3584 + 146
+    end
+    if x == 244
+        return 3584 + 210
+    end
+    if x == 245
+        return 3584 + 212
+    end
+    # El filtro, apagado y encendido.
+    if x == 248
+        return 3584 + 1
+    end
+    if x == 249
+        return 3584
+    end
+    # Cambiar de nota sin volver a tocarla, acabar la canción y cortar la nota.
+    if x == 253
+        return 768 + 255
+    end
+    if x == 254
+        return 3840
+    end
+    if x == 255
+        return 3584 + 192
+    end
+    return 0
+end
+
+# Traduce los patrones a las casillas de filas.dash.
+func _traduce() -> Bool
+    viejo = _version() == 0
+    ancho = 4
+    salta = 8
+    if viejo
+        ancho = 3
+        salta = 2
+    end
+    # Un fichero estropeado puede contar patrones que no están: lo que no cabe en él se queda en una fila vacía.
+    total = 0
+    mayor = 0
+    i = 0
+    while i < _numero
+        p = _patrones + i * _PATRON
+        en = buffer_get_long(p, 0)
+        pistas = buffer_get_long(p, 4)
+        filas = buffer_get_long(p, 8)
+        # Con los topes de cada cosa, ninguna de estas cuentas se sale de 32 bits si primero se mira por filas.
+        cabe = en > 0 and en < _largo and pistas > 0 and pistas <= 256
+        if cabe
+            cabe = filas <= (_largo - en) / (pistas * ancho)
+        end
+        if not cabe
+            filas = 1
+            pistas = 0
+            buffer_set_long(p, 4, 0)
+            buffer_set_long(p, 8, 1)
+        end
+        total = total + filas
+        if filas * pistas * ancho > mayor
+            mayor = filas * pistas * ancho
+        end
+        i = i + 1
+    end
+    fil_casillas = buffer_alloc(total * FIL_BYTES_FILA)
+    if fil_casillas == 0
+        return false
+    end
+    buffer_fill(fil_casillas, 0, total * FIL_BYTES_FILA, 0)
+    t = buffer_alloc(mayor + 4)
+    if t == 0
+        return false
+    end
+    en_hexa = _marcas() & 16 != 0
+    va = fil_casillas
+    i = 0
+    while i < _numero
+        p = _patrones + i * _PATRON
+        pistas = buffer_get_long(p, 4)
+        filas = buffer_get_long(p, 8)
+        buffer_set_long(fil_patrones, i * FIL_PATRON, va)
+        buffer_set_long(fil_patrones, i * FIL_PATRON + 4, filas)
+        if pistas > 0
+            com_lee(_fichero, _largo, buffer_get_long(p, 0) + salta, t, filas * pistas * ancho)
+            usa = pistas
+            if usa > 4
+                usa = 4
+            end
+            f = 0
+            while f < filas
+                q = t + f * pistas * ancho
+                c = 0
+                while c < usa
+                    _casilla(q + c * ancho, va + f * FIL_BYTES_FILA + c * 4, viejo, en_hexa)
+                    c = c + 1
+                end
+                f = f + 1
+            end
+        end
+        va = va + filas * FIL_BYTES_FILA
+        i = i + 1
+    end
+    buffer_free(t)
+    return true
+end
+
+func _casilla(q: Int, z: Int, viejo: Bool, en_hexa: Bool)
+    a = buffer_get_byte(q, 0)
+    b = buffer_get_byte(q, 1)
+    nota = a & 127
+    ins = b & 63
+    e = 0
+    x = 0
+    if viejo
+        nota = a & 63
+        ins = b >> 4 | (a & 128) >> 3 | (a & 64) >> 1
+        e = b & 15
+        x = buffer_get_byte(q, 2)
+    else
+        e = buffer_get_byte(q, 2)
+        x = buffer_get_byte(q, 3)
+    end
+    if nota < 97
+        buffer_set_byte(z, 0, nota)
+    end
+    buffer_set_byte(z, 1, ins)
+    buffer_set_word(z, 2, _efecto(e, x, en_hexa))
+end
+
+# --- Las muestras ---
+
+# Llena la ficha `f` con una muestra que está en `en` y mide n bytes de 8 bits, y apunta que hay que leerla. `relativa`
+# son los semitonos que se suman a la nota.
+func _pon_muestra(f: Int, en: Int, bytes: Int, bi: Int, bl: Int, vuelve: Bool, de_16: Bool, vol: Int, afina: Int, relativa: Int)
+    ficha = fil_fichas + f * FIL_FICHA
+    buffer_set_long(ficha, 0, SILENCIO)
+    buffer_set_long(ficha, 4, SILENCIO)
+    buffer_set_word(ficha, 8, 1)
+    buffer_set_word(ficha, 10, 1)
+    buffer_set_word(ficha, 12, vol)
+    buffer_set_word(ficha, 14, afina)
+    buffer_set_word(ficha, 16, relativa + 512)
+    n = bytes
+    if n > _MAX_BYTES
+        n = _MAX_BYTES
+    end
+    bucle = 0
+    if bl > 2 and bi >= 0 and bi < n
+        # Lo que hay detrás del bucle no suena nunca.
+        if bl < n - bi
+            n = bi + bl
+        end
+        bucle = (n - bi) & ~1
+    end
+    n = n & ~1
+    if n < 2
+        return
+    end
+    # Un bucle que va y vuelve se escribe entero, con la vuelta detrás.
+    del_reves = 0
+    if vuelve and bucle > 0 and n + bucle <= _MAX_BYTES
+        del_reves = bucle
+    end
+    k = _cargas + _van * _CARGA
+    buffer_set_long(k, 0, en)
+    buffer_set_long(k, 4, n)
+    buffer_set_long(k, 8, mod_bytes_muestras)
+    buffer_set_long(k, 12, del_reves)
+    buffer_set_long(k, 16, 0)
+    if de_16
+        buffer_set_long(k, 16, 1)
+    end
+    _van = _van + 1
+    buffer_set_long(ficha, 0, mod_bytes_muestras)
+    n = n + del_reves
+    bucle = bucle + del_reves
+    buffer_set_word(ficha, 8, n >> 1)
+    if bucle > 0
+        buffer_set_long(ficha, 4, mod_bytes_muestras + n - bucle)
+        buffer_set_word(ficha, 10, bucle >> 1)
+    end
+    mod_bytes_muestras = mod_bytes_muestras + n
+end
+
+func _lee_instrumentos() -> Bool
+    cuantos = buffer_get_byte(_b, _CANCION + 787)
+    if cuantos > _MAX_INSTRUMENTOS
+        cuantos = _MAX_INSTRUMENTOS
+    end
+    fil_instrumentos = cuantos
+    # Como mucho, siete muestras cada uno.
+    _cargas = buffer_alloc(FIL_FICHAS * _CARGA)
+    t = buffer_alloc(32)
+    if _cargas == 0 or t == 0
+        com_suelta(t)
+        return false
+    end
+    _van = 0
+    mod_bytes_muestras = 0
+    transporta = _con_signo(buffer_get_byte(_b, _CANCION + 766)) + 36
+    if _version() == 3
+        # OctaMED Soundstudio, el de los MMD3, cuenta las notas dos octavas más abajo.
+        transporta = transporta - 24
+    end
+    muestras = buffer_get_long(_b, 24)
+    fichas = buffer_get_long(_b, _AMPLIA + 4)
+    cuantas = buffer_get_word(_b, _AMPLIA + 8)
+    tam = buffer_get_word(_b, _AMPLIA + 10)
+    if fichas <= 0
+        cuantas = 0
+        tam = 0
+    end
+    libre = cuantos + 1
+    sinteticos = false
+    i = 0
+    while i < cuantos
+        q = _CANCION + i * 8
+        bi = buffer_get_word(_b, q) * 2
+        bl = buffer_get_word(_b, q + 2) * 2
+        vol = buffer_get_byte(_b, q + 6)
+        if vol > 64
+            vol = 64
+        end
+        relativa = transporta + _con_signo(buffer_get_byte(_b, q + 7))
+        aguanta = 0
+        cae = 0
+        afina = 0
+        vuelve = false
+        if i < cuantas and tam >= 2
+            # Lo que no trae su ficha, que las hay de varios largos, vale cero.
+            com_lee(_fichero, _largo, fichas + i * tam, t, 18)
+            if tam < 18
+                buffer_fill(t, tam, 18 - tam, 0)
+            end
+            aguanta = buffer_get_byte(t, 0)
+            cae = buffer_get_byte(t, 1)
+            afina = com_entre(_con_signo(buffer_get_byte(t, 3)), -8, 7) & 15
+            vuelve = buffer_get_byte(t, 5) & 8 != 0
+            if tam >= 18
+                if buffer_get_byte(t, 5) & 1 != 0
+                    bi = buffer_get_long(t, 10) & ~1
+                    bl = buffer_get_long(t, 14) & ~1
+                else
+                    bl = 0
+                end
+            end
+        end
+        com_lee(_fichero, _largo, muestras + i * 4, t, 4)
+        en = buffer_get_long(t, 0)
+        n = 0
+        clase = 0
+        if en > 0
+            com_lee(_fichero, _largo, en, t, 6)
+            n = buffer_get_long(t, 0)
+            clase = buffer_get_word(t, 4)
+        end
+        de_16 = clase & 16 != 0
+        if clase >= 32768
+            # Sintetizado, del todo o en parte.
+            sinteticos = true
+            n = 0
+            clase = 0
+        end
+        if clase & 192 != 0 or en <= 0 or n < 0 or en + 6 >= _largo
+            n = 0
+        else
+            en = en + 6
+            if n > _largo - en
+                n = _largo - en
+            end
+        end
+        if de_16
+            # De los de 16 bits basta el byte alto: Paula toca de 8.
+            n = n / 2
+        end
+        octavas = _octavas[clase & 7]
+        if octavas == 1
+            _pon_muestra(i + 1, en, n, bi, bl, vuelve, de_16, vol, afina, relativa)
+        else
+            # La misma muestra a varios tamaños, de la más aguda a la más grave: cada uno, el doble que el anterior. La
+            # ficha del instrumento es la de la más grave.
+            uno = n / ((1 << octavas) - 1)
+            o = 0
+            while o < octavas
+                f = i + 1
+                if o > 0
+                    f = libre + o - 1
+                end
+                j = octavas - 1 - o
+                desde = uno * ((1 << j) - 1)
+                if de_16
+                    desde = desde * 2
+                end
+                _pon_muestra(f, en + desde, uno << j, bi >> o, bl >> o, vuelve and o == 0, de_16, vol, afina, relativa + 12 - o * 12)
+                o = o + 1
+            end
+            ficha = fil_fichas + (i + 1) * FIL_FICHA
+            buffer_set_byte(ficha, 20, octavas)
+            buffer_set_byte(ficha, 21, libre)
+            libre = libre + octavas - 1
+        end
+        if aguanta > 0
+            ficha = fil_fichas + (i + 1) * FIL_FICHA
+            buffer_set_byte(ficha, 18, aguanta)
+            tarda = 1
+            if cae > 0
+                tarda = (63 + cae) / cae
+            end
+            buffer_set_byte(ficha, 19, tarda)
+        end
+        i = i + 1
+    end
+    buffer_free(t)
+    if sinteticos
+        mod_aviso = "faltan los sonidos hechos con el sintetizador de OctaMED"
+    end
+    return true
+end
+
+func _falla(motivo: String) -> Bool
+    mod_error = motivo
+    med_cierra()
+    fil_cierra()
+    return false
+end
+
+func med_abre(ruta: String) -> Bool
+    med_cierra()
+    _largo = file_size(ruta)
+    _fichero = file_open(ruta, 1005)
+    if _fichero == 0
+        return _falla("no se puede abrir")
+    end
+    motivo = _prepara(_fichero, _largo)
+    if motivo != ""
+        return _falla(motivo)
+    end
+    if not fil_prepara(_numero, _cuantas)
+        return _falla("no hay memoria")
+    end
+    amplia = buffer_get_long(_b, 32)
+    mod_titulo = ""
+    if amplia > 0
+        com_lee(_fichero, _largo, amplia, _b + _AMPLIA, 52)
+        en = buffer_get_long(_b, _AMPLIA + 44)
+        if en > 0
+            n = com_entre(buffer_get_long(_b, _AMPLIA + 48), 0, 60)
+            com_lee(_fichero, _largo, en, _b + _AMPLIA + 64, n)
+            mod_titulo = com_texto(_b, _AMPLIA + 64, n)
+        end
+    end
+    mod_firma = "OctaMED MMD#{_version()}"
+    mod_canales = com_entre(_pistas, 1, 4)
+    mod_patrones = _numero
+    mod_ordenes = _cuantas
+    if not _traduce()
+        return _falla("no hay memoria")
+    end
+    i = 0
+    while i < _cuantas
+        buffer_set_word(fil_posiciones, i * FIL_POSICION, buffer_get_word(_posiciones, i * 2))
+        i = i + 1
+    end
+    if not fil_reparte()
+        return _falla("no hay memoria")
+    end
+
+    _pon_tempos()
+    fil_tempo = buffer_get_word(_b, _CANCION + 764) & 255
+    fil_velocidad = buffer_get_byte(_b, _CANCION + 769)
+    if fil_velocidad == 0
+        fil_velocidad = 6
+    end
+    fil_filtro = _marcas() & 1 != 0
+    # Sin la marca de SoundTracker, los deslizamientos cuentan también en el primer tic.
+    fil_rapidos = _marcas() & 32 == 0
+    fil_techo = 71
+    fil_periodo_min = 452
+    _lee_volumenes()
+    if not _lee_instrumentos()
+        return _falla("no hay memoria")
+    end
+    if _marcas2() & 128 != 0
+        mod_aviso = "está hecho para el mezclador de OctaMED: puede sonar distinto"
+        # El mezclador llega una octava más arriba.
+        fil_techo = 83
+        fil_periodo_min = 1
+    end
+    _suelta_apuntes()
+    return true
+end
+
+# Lo que deja pasar cada pista, con el volumen de toda la canción.
+func _lee_volumenes()
+    maestro = buffer_get_byte(_b, _CANCION + 786)
+    if maestro == 0 or maestro > 64
+        maestro = 64
+    end
+    hay = 16
+    buffer_set_long(fil_volumenes, 0, buffer_get_long(_b, _CANCION + 770))
+    if _version() >= 2
+        hay = buffer_get_word(_b, _CANCION + 520)
+        en = buffer_get_long(_b, _CANCION + 516)
+        if en > 0
+            com_lee(_fichero, _largo, en, fil_volumenes, 4)
+        else
+            hay = 0
+        end
+    end
+    i = 0
+    while i < 4
+        v = buffer_get_byte(fil_volumenes, i)
+        if v > 64 or i >= hay
+            v = 64
+        end
+        buffer_set_byte(fil_volumenes, i, v * maestro / 64)
+        i = i + 1
+    end
+end
+
+func med_lee_muestras(memoria: Int) -> Bool
+    t = buffer_alloc(_TROZO)
+    if t == 0
+        return _falla("no hay memoria")
+    end
+    i = 0
+    while i < _van
+        k = _cargas + i * _CARGA
+        if not _carga(k, memoria + buffer_get_long(k, 8), t)
+            buffer_free(t)
+            return _falla("no se puede leer")
+        end
+        i = i + 1
+    end
+    buffer_free(t)
+    file_close(_fichero)
+    _fichero = 0
+    _cargas = com_suelta(_cargas)
+    i = 0
+    while i < FIL_FICHAS
+        f = fil_fichas + i * FIL_FICHA
+        buffer_set_long(f, 0, com_en_memoria(memoria, buffer_get_long(f, 0)))
+        buffer_set_long(f, 4, com_en_memoria(memoria, buffer_get_long(f, 4)))
+        i = i + 1
+    end
+    return true
+end
+
+# Lee una muestra en `donde`. `t` es un búfer de _TROZO bytes.
+func _carga(k: Int, donde: Int, t: Int) -> Bool
+    n = buffer_get_long(k, 4)
+    file_seek(_fichero, buffer_get_long(k, 0), -1)
+    if buffer_get_long(k, 16) == 0
+        if file_read(_fichero, donde, n) != n
+            return false
+        end
+    else
+        va = 0
+        while va < n
+            m = n - va
+            if m > _TROZO / 2
+                m = _TROZO / 2
+            end
+            if file_read(_fichero, t, m * 2) != m * 2
+                return false
+            end
+            j = 0
+            while j < m
+                buffer_set_byte(donde, va + j, buffer_get_byte(t, j * 2))
+                j = j + 1
+            end
+            va = va + m
+        end
+    end
+    m = buffer_get_long(k, 12)
+    j = 0
+    while j < m
+        buffer_set_byte(donde, n + j, buffer_get_byte(donde, n - 1 - j))
+        j = j + 1
+    end
+    return true
+end
+
+func med_cierra()
+    if _fichero != 0
+        file_close(_fichero)
+        _fichero = 0
+    end
+    _suelta_apuntes()
+    _cargas = com_suelta(_cargas)
+end

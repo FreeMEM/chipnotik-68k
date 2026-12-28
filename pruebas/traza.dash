@@ -6,17 +6,31 @@
 # Con "suma" solo escribe cuántos tics hizo y una suma de control de todo, que tiene que salir igual en el PC y en el
 # Amiga: escribirlo entero en un Amiga tarda mucho.
 #
-# Una línea por tic: pulsos por minuto, posición, fila, si ya acabó y si el filtro está encendido; y por cada canal,
-# periodo, volumen y, si empieza una nota, "n" con dónde y cuántas palabras; si cambia lo que viene detrás, "b" con lo
-# mismo. Las direcciones son desde la primera muestra; el silencio cae justo detrás de la última.
-import "../musica/protracker.dash"
+# Una línea por tic: pulsos por minuto por 256, si ya acabó y si el filtro está encendido; y por cada canal,
+# periodo, volumen y, si empieza una nota, "n" con dónde, cuántas palabras y una suma de los 64 primeros bytes; si cambia
+# lo que viene detrás, "b" con dónde y cuántas palabras. Las direcciones son desde la primera muestra; el silencio cae justo detrás de la última.
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 
 var memoria: Int = 0
+
+func suma_bytes(donde: Int, n: Int) -> Int
+    if n > 64
+        n = 64
+    end
+    x = 0
+    i = 0
+    while i < n
+        x = (x * 31 + buffer_get_byte(donde, i)) & 0xFFFFFF
+        i = i + 1
+    end
+    return x
+end
 
 func canal(c: Canal) -> String
     s = "|#{c.p_periodo} #{c.p_vol}"
     if c.p_nota != 0
-        s = s + " n#{c.p_dir - memoria},#{c.p_largo}"
+        s = s + " n#{c.p_dir - memoria},#{c.p_largo},#{suma_bytes(c.p_dir, c.p_largo * 2)}"
     end
     if c.p_sigue != 0
         s = s + " b#{c.p_bdir - memoria},#{c.p_blargo}"

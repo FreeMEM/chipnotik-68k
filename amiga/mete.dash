@@ -2,7 +2,8 @@
 import "aviso.dash"
 import "../musica/lista.dash"
 import "../musica/cajones.dash"
-import "../musica/protracker.dash"
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 
 var mete_error: String = ""
 
@@ -39,7 +40,7 @@ func mete(ruta: String, nueva: Bool) -> Bool
             cajon_sigue()
         end
         if cajon_halladas.length == 0
-            return _no(ruta + ": no hay módulos de ProTracker")
+            return _no(ruta + ": no hay ninguna canción que se sepa tocar")
         end
         if nueva
             lista_vacia()

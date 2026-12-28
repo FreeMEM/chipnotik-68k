@@ -1,17 +1,32 @@
 module pruebas.traza_mod level 1
 
 use musica.fichero
+use musica.med
 use musica.mod
+use musica.modulo.{Modulo}
 use musica.motor_xm
 
 // Escribe lo que hace el motor de Chipnotik en cada tic de un módulo, para compararlo con el de Dash
 // (pruebas/compara.py). No se construye aquí: compara.py lo pone junto a las fuentes de Chipnotik.
 //
 // Lee nombres de fichero (dentro de --root) hasta una línea vacía. De cada uno, una línea "M" y luego una por tic:
-// pulsos por minuto, si ya acabó y si el filtro está encendido; y por cada canal, periodo, volumen, si la voz sigue
-// sonando y, si empieza una nota, "n" con la muestra y el byte desde el que suena.
+// pulsos por minuto por 256, si ya acabó y si el filtro está encendido; y por cada canal, periodo, volumen, si la voz
+// sigue sonando y, si empieza una nota, "n" con la muestra, el byte desde el que suena, cuántos quedan, cuántos se
+// repiten después y una suma de los 64 primeros.
 
 fn si(b: Bool) -> Text { if b { "1" } else { "0" } }
+
+fn abre(d: ref List[U8]) -> Option[Modulo] effects { alloc } {
+    if med.es(ref d) { return med.leer(ref d); }
+    mod.leer(ref d)
+}
+
+/// Los pulsos por minuto de un tempo, por 256.
+fn pulso_de(m: ref Modulo, tempo: I32) -> Text effects { alloc } {
+    let p = if m.tempos.len() > 0 { m.tempos[tempo & 255] } else { tempo.to_f64() };
+    let n: I64 = (p * 256.0 + 0.5).to_i64();
+    n.to_text()
+}
 
 fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { console.print, console.read, fs.read, alloc } {
     let mut sigue = true;
@@ -21,8 +36,8 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
             match fichero.lee(ref disco, ref nombre) {
                 Err(e) => { c.print("ERROR no se lee"); let _e = e; },
                 Ok(d) => {
-                    match mod.leer(ref d) {
-                        None => { c.print("ERROR no es un MOD"); },
+                    match abre(ref d) {
+                        None => { c.print("ERROR no se conoce"); },
                         Some(m) => {
                             c.print("M " + m.canales.to_text() + " " + m.ordenes.len().to_text() + " " + m.patrones.len().to_text());
                             let mut e = motor_xm.nuevo(ref m, 44100);
@@ -30,9 +45,11 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
                             while n < 30000 and not e.acabada {
                                 // `empieza` pone a cero el volumen de la voz: así se ve qué notas empiezan en este tic.
                                 for i in 0..m.canales { e.voces[i].izq = 7.0; }
-                                let pulso = e.tempo;
+                                // En un MOD, el tempo nuevo vale desde el tic siguiente.
+                                let antes = e.tempo;
                                 let _uno = motor_xm.avanza(ref m, mut e, 1);
-                                let mut s = "T " + pulso.to_text() + " " + si(e.acabada) + " " + si(e.led);
+                                let pulso = if m.es_mod { antes } else { e.tempo };
+                                let mut s = "T " + pulso_de(ref m, pulso) + " " + si(e.acabada) + " " + si(e.led);
                                 for i in 0..m.canales {
                                     let v = ref e.voces[i];
                                     // Del paso de la voz al periodo del Amiga: 3546895 / hercios, redondeado.
@@ -42,7 +59,15 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
                                     s = s + "|" + periodo.to_text() + " " + vol.to_text() + " " + si(v.activa);
                                     if v.izq.to_f64() < 1.0 {
                                         let va: U64 = if v.pos > v.paso { (v.pos - v.paso + 2147483648) >> 32 } else { 0 };
-                                        s = s + " n" + e.canales[i].muestra.to_text() + "," + va.to_text();
+                                        let fin = v.fin >> 32;
+                                        let quedan: U64 = if v.activa and fin > va { fin - va } else { 0 };
+                                        let mut suma: I64 = 0;
+                                        for k in 0..(if quedan > 64 { 64 } else { quedan }) {
+                                            let x: I64 = m.monton[v.inicio + va + k];
+                                            suma = (suma * 31 + ((x >> 8) & 255)) & 16777215;
+                                        }
+                                        let bucle = v.bucle >> 32;
+                                        s = s + " n" + e.canales[i].muestra.to_text() + "," + va.to_text() + "," + quedan.to_text() + "," + bucle.to_text() + "," + suma.to_text();
                                     }
                                 }
                                 c.print(s);

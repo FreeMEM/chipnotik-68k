@@ -16,7 +16,7 @@ Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik]
 ## Qué hay
 
 - `chipnotik.dash`: el programa: argumentos y el bucle, que duerme hasta que llega algo.
-- `musica/protracker.dash`: lector y motor. `musica/lista.dash`: qué se toca y por cuál va. `musica/cajones.dash`: busca módulos en un cajón. `musica/ordenes.dash`: lee las órdenes que llegan. Ninguno toca la máquina.
+- `musica/motor.dash`: mira el formato y reparte. `musica/comun.dash`: los cuatro canales y lo que se sabe de la canción abierta; es lo único que miran los de `amiga/`. `musica/protracker.dash`: lector y motor. `musica/med.dash`: lector de OctaMED, que lo deja traducido en `musica/filas.dash`, su motor. `musica/lista.dash`: qué se toca y por cuál va. `musica/cajones.dash`: busca módulos en un cajón. `musica/ordenes.dash`: lee las órdenes que llegan. Ninguno toca la máquina.
 - `amiga/paula.dash`: los canales, el reloj de la CIA-B y la interrupción. `amiga/tocador.dash`: carga cada canción y pasa a la siguiente. `amiga/mando.dash`: el puerto ARexx (`docs/AREXX.md`) y la segunda copia. `amiga/mete.dash`: ficheros y cajones, a la lista. `amiga/ventana.dash`: la ventana MUI; no guarda estado, pinta lo que haya cambiado en la lista y el tocador. `amiga/aviso.dash`: lo que hay que decir, que va al Shell o a la ventana: fuera del principal, nada de `Print`. `amiga/exec.dash`: las llamadas a exec que faltan en Dash.
 
 ## Pruebas

@@ -1,0 +1,226 @@
+# Lo que comparten los lectores de todos los formatos: los cuatro canales, lo que se sabe de la canción abierta y por dónde
+# va. Quien toca (amiga/paula.dash) y quien enseña (amiga/ventana.dash) solo miran aquí y llaman a motor.dash.
+
+# Mientras no hay memoria chip, la dirección de lo que es silencio: ningún módulo llega a tanto.
+const SILENCIO = 0x7FFFFFFF
+
+struct Canal
+    # La casilla de esta fila. La nota va de 1 a 96; 0 es ninguna.
+    c_ins: Int = 0
+    c_nota: Int = 0
+    efecto: Int = 0
+    dato: Int = 0
+    # Lo que suena.
+    ins: Int = 0
+    muestra: Int = 0
+    afina: Int = 0
+    periodo: Int = 0
+    destino: Int = 0
+    vol: Int = 0
+    # Lo que ese canal deja pasar, de 0 a 64, y por dónde va la caída de la nota.
+    vol_canal: Int = 64
+    curva: Int = 0
+    nota: Int = 0
+    # Lo que un efecto cambia solo durante un tic.
+    d_periodo: Int = 0
+    d_vol: Int = 0
+    arpegio: Int = 0
+    # Los últimos valores de cada efecto, para los que siguen con un cero.
+    m_tono: Int = 0
+    m_vib_v: Int = 0
+    m_vib_p: Int = 0
+    m_tre_v: Int = 0
+    m_tre_p: Int = 0
+    m_salto: Int = 0
+    m_vol: Int = 0
+    m_fsube: Int = 0
+    m_fbaja: Int = 0
+    m_fvsube: Int = 0
+    m_fvbaja: Int = 0
+    vib_pos: Int = 0
+    tre_pos: Int = 0
+    vib_onda: Int = 0
+    tre_onda: Int = 0
+    bucle_fila: Int = 0
+    bucle_veces: Int = 0
+    # Lo que hay que ponerle a Paula: el tono y el volumen; si p_nota no es 0, una nota nueva desde p_dir (p_largo
+    # palabras); y si p_sigue no es 0, lo que viene detrás.
+    p_periodo: Int = 0
+    p_vol: Int = 0
+    p_nota: Int = 0
+    p_dir: Int = 0
+    p_largo: Int = 0
+    p_sigue: Int = 0
+    p_bdir: Int = 0
+    p_blargo: Int = 0
+end
+
+var mod_c1: Canal = Canal()
+var mod_c2: Canal = Canal()
+var mod_c3: Canal = Canal()
+var mod_c4: Canal = Canal()
+
+# Por qué no se pudo abrir.
+var mod_error: String = ""
+# Se abre, pero no sonará entero.
+var mod_aviso: String = ""
+var mod_titulo: String = ""
+var mod_firma: String = ""
+var mod_canales: Int = 0
+var mod_ordenes: Int = 0
+var mod_patrones: Int = 0
+# La memoria chip que hace falta, sin los dos bytes de silencio del final.
+var mod_bytes_muestras: Int = 0
+# Por dónde va, y si ya ha vuelto a una fila por la que había pasado.
+var mod_orden: Int = 0
+var mod_fila: Int = 0
+var mod_acabada: Bool = false
+var mod_velocidad: Int = 6
+var mod_tempo: Int = 125
+# Los pulsos por minuto que dura el tic que acaba de hacerse, por 256.
+var mod_pulso: Int = 32000
+# El filtro de agudos del Amiga, encendido.
+var mod_filtro: Bool = false
+
+# Para medir lo que dura, aparte de lo que esté sonando (mod_mide, en motor.dash). mid_visto es un búfer con las filas
+# vistas y, detrás, 12 bytes para lo que lleve cada canal; con 0, no se está midiendo.
+var mod_dura_ms: Int = 0
+var mid_visto: Int = 0
+var mid_orden: Int = 0
+var mid_fila: Int = 0
+var mid_velocidad: Int = 6
+# Lo que dura un tic, en millonésimas.
+var mid_us: Int = 0
+var _suma: Int = 0
+var _segundos: Int = 0
+
+func com_entre(x: Int, a: Int, b: Int) -> Int
+    if x < a
+        return a
+    end
+    if x > b
+        return b
+    end
+    return x
+end
+
+# Los textos de los módulos llevan de todo: solo queda lo que se puede escribir.
+func com_texto(cab: Int, desde: Int, n: Int) -> String
+    r = ""
+    i = 0
+    while i < n
+        c = buffer_get_byte(cab, desde + i)
+        if c == 0
+            break
+        end
+        if c < 32 or (c > 126 and c < 160)
+            r = r + "."
+        else
+            r = r + str_from_buffer(cab, desde + i, 1)
+        end
+        i = i + 1
+    end
+    return r
+end
+
+func com_suelta(b: Int) -> Int
+    if b != 0
+        buffer_free(b)
+    end
+    return 0
+end
+
+# Dónde ha quedado algo que estaba apuntado desde el principio de las muestras.
+func com_en_memoria(memoria: Int, donde: Int) -> Int
+    if donde == SILENCIO
+        return memoria + mod_bytes_muestras
+    end
+    return memoria + donde
+end
+
+# Lee n bytes de ese sitio de un fichero que mide `largo`. Lo que no esté queda a cero.
+func com_lee(fichero: Int, largo: Int, donde: Int, b: Int, n: Int)
+    buffer_fill(b, 0, n, 0)
+    if donde < 0 or donde >= largo or n <= 0
+        return
+    end
+    if n > largo - donde
+        n = largo - donde
+    end
+    file_seek(fichero, donde, -1)
+    file_read(fichero, b, n)
+end
+
+func com_limpia(c: Canal)
+    c.ins = 0
+    c.muestra = 0
+    c.afina = 0
+    c.periodo = 0
+    c.destino = 0
+    c.vol = 0
+    c.vol_canal = 64
+    c.curva = 0
+    c.nota = 0
+    c.d_periodo = 0
+    c.d_vol = 0
+    c.arpegio = 0
+    c.m_tono = 0
+    c.m_vib_v = 0
+    c.m_vib_p = 0
+    c.m_tre_v = 0
+    c.m_tre_p = 0
+    c.m_salto = 0
+    c.m_vol = 0
+    c.m_fsube = 0
+    c.m_fbaja = 0
+    c.m_fvsube = 0
+    c.m_fvbaja = 0
+    c.vib_pos = 0
+    c.tre_pos = 0
+    c.vib_onda = 0
+    c.tre_onda = 0
+    c.bucle_fila = 0
+    c.bucle_veces = 0
+    c.p_periodo = 0
+    c.p_vol = 0
+    c.p_nota = 0
+    c.p_sigue = 0
+end
+
+# --- Lo que dura ---
+
+# Prepara la cuenta con sitio para `filas` filas. false si no hay memoria.
+func com_mide_empieza(filas: Int) -> Bool
+    com_mide_olvida()
+    mod_dura_ms = 0
+    mid_visto = buffer_alloc(filas + 12)
+    if mid_visto == 0
+        return false
+    end
+    buffer_fill(mid_visto, 0, filas + 12, 0)
+    mid_orden = 0
+    mid_fila = 0
+    mid_velocidad = 6
+    mid_us = 20000
+    _suma = 0
+    _segundos = 0
+    return true
+end
+
+func com_mide_olvida()
+    mid_visto = com_suelta(mid_visto)
+end
+
+# Suma tiempo.
+func com_mide_pon(us: Int)
+    _suma = _suma + us
+    while _suma >= 1000000
+        _suma = _suma - 1000000
+        _segundos = _segundos + 1
+    end
+end
+
+func com_mide_acaba()
+    mod_dura_ms = _segundos * 1000 + _suma / 1000
+    com_mide_olvida()
+end

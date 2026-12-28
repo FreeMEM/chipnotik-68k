@@ -9,7 +9,8 @@ import "paula.dash"
 import "tocador.dash"
 import "../musica/lista.dash"
 import "../musica/cajones.dash"
-import "../musica/protracker.dash"
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 
 const ID_ANTERIOR = 1
 const ID_TOCA = 2
@@ -218,7 +219,7 @@ end
 func _pinta_cancion()
     if toca_estado() == PARADO
         mui_set_text(_o_titulo, "\33bChipnotik")
-        dice = "Suelta aquí tus módulos de ProTracker"
+        dice = "Suelta aquí tus canciones"
         if lista_total() > 0
             dice = "Parado"
         end
@@ -418,7 +419,7 @@ func _trabaja()
             avisa("Solo caben #{LISTA_MAX} canciones")
         elif not cajon_faltan()
             if lista_total() == 0
-                avisa("No hay módulos de ProTracker en ese cajón")
+                avisa("No hay ninguna canción que se sepa tocar en ese cajón")
             else
                 avisa("#{lista_total()} canciones en la lista")
             end

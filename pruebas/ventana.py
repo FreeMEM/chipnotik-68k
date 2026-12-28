@@ -63,7 +63,7 @@ MENUS = [
     (["ADD musica", "GETPOS"], ["[5]", "^\\[2 5 "]),
     (["OPEN musica", "GETFILE", "NEXT", "GETFILE", "NEXT", "GETFILE", "NEXT"],
      ["[azar 21]", "[musica/mod.uno]", "[azar 22]", "[musica/dentro/dos.mod]", "[azar 23]", "[musica/dentro/mas/MOD.tres]", "[]"]),
-    (["OPEN musica/nada", "GETERROR", "GETTITLE"], ["[]", "[musica/nada: no hay módulos de ProTracker]", "[azar 23]"]),
+    (["OPEN musica/nada", "GETERROR", "GETTITLE"], ["[]", "[musica/nada: no hay ninguna canción que se sepa tocar]", "[azar 23]"]),
     (["VERSION", "ADD nada.mod"], ["^\\[Chipnotik ", "[]"]),
 ]
 

@@ -42,6 +42,11 @@ static void *_vig_apunta(void *p, long n) {
     _vig_mal("sin apuntar", 0, n);
     return p;
 }
+static void _vig_quita(void *p) {
+    int i;
+    for (i = 0; i < 64; i++) if (p && _vig[i].p == (char *)p) { _vig[i].p = 0; return; }
+}
+#define _vig_lee(f, b, n) ({ long _vig_n = (n); if (_vig_n > 0) _vig_mira((void *)(unsigned long)(b), 0, _vig_n); Read(f, b, _vig_n); })
 """
 
 
@@ -60,6 +65,14 @@ def construye(sale: Path) -> None:
         c, veces = re.subn(r"\(LONG\)\(_DashP\)_dash_alloc_buffer\((.+)\);", r"(LONG)(_DashP)_vig_apunta(_dash_alloc_buffer(\1), \1);", c)
         if veces < 5:
             sys.exit("no encuentro dónde se piden los búferes: Dash ha cambiado")
+        # Lo que se llena de una vez, lo que se lee del fichero y lo que se suelta.
+        for busca, pone in ((r"(static void _dash_buffer_fill\(APTR buffer, LONG offset, LONG length, UBYTE value\) \{\n)",
+                             r"\1    if (length > 0) _vig_mira(buffer, offset, length);\n"),
+                            (r"(static void _dash_free_buffer\(APTR buffer\) \{\n)", r"\1    _vig_quita(buffer);\n"),
+                            (r"\bRead\((?=\w*fichero)", "_vig_lee(")):
+            c, veces = re.subn(busca, pone, c)
+            if not veces:
+                sys.exit(f"no sé vigilar {busca}: Dash ha cambiado")
         return c
 
     if len(sys.argv) > 1 and sys.argv[1] == "--clang":
@@ -80,7 +93,7 @@ def construye(sale: Path) -> None:
 def prueba(programa: Path, ruta: Path, semilla: int):
     """Da el motivo si va mal, y si llegó a abrirse."""
     with tempfile.TemporaryDirectory() as d:
-        f = Path(d) / "roto.mod"
+        f = Path(d) / "roto"
         f.write_bytes(rompe(semilla, ruta.read_bytes()))
         try:
             r = subprocess.run([programa, f, str(TICS)], capture_output=True, timeout=60)

@@ -3,7 +3,8 @@
 #     duracion cancion.mod...
 #
 # Una línea por módulo: "bien" o "MAL", los dos tiempos en milésimas y el fichero. Se corre en el PC.
-import "../musica/protracker.dash"
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 
 const TICS_MAX = 400000
 
@@ -23,7 +24,7 @@ Main
                 if mod_acabada
                     break
                 end
-                suma = suma + 2500000 / mod_pulso
+                suma = suma + 640000000 / mod_pulso
                 ms = ms + suma / 1000
                 suma = suma % 1000
                 n = n + 1

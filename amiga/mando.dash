@@ -6,7 +6,8 @@ import "mete.dash"
 import "tocador.dash"
 import "../musica/lista.dash"
 import "../musica/ordenes.dash"
-import "../musica/protracker.dash"
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 
 const PUERTO = "CHIPNOTIK"
 

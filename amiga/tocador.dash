@@ -3,7 +3,8 @@
 import "aviso.dash"
 import "exec.dash"
 import "paula.dash"
-import "../musica/protracker.dash"
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 import "../musica/lista.dash"
 
 const PARADO = 0

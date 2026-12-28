@@ -1,0 +1,164 @@
+# Reparte: mira de qué formato es un fichero y le pasa cada cosa a su lector y a su motor.
+#
+# mod_mira(ruta) dice si un fichero se podrá abrir, sin tocar el que suena. El orden de uso: mod_abre(ruta), pedir
+# mod_bytes_muestras de memoria chip y 2 más, a cero, para el silencio; mod_lee_muestras(memoria), mod_empieza() y un
+# mod_tic() tras otro. Al acabar, mod_cierra(). Lo que se sabe de la canción está en comun.dash.
+import "comun.dash"
+import "protracker.dash"
+import "filas.dash"
+import "med.dash"
+
+const _NADA = 0
+const _PROTRACKER = 1
+# Los que se convierten a las filas de filas.dash.
+const _MED = 2
+
+var _formato: Int = _NADA
+
+# De qué formato parece, por sus primeros bytes. Lo que no se conoce puede ser un módulo antiguo de ProTracker.
+func _clase(ruta: String) -> Int
+    # Primero el tamaño: una consola o un puerto también se abren, y leer de ellos es esperar para siempre.
+    if file_size(ruta) < 64
+        return _PROTRACKER
+    end
+    fichero = file_open(ruta, 1005)
+    if fichero == 0
+        return _PROTRACKER
+    end
+    clase = _PROTRACKER
+    b = buffer_alloc(4)
+    if b != 0
+        if file_read(fichero, b, 4) == 4
+            if buffer_equals(b, 0, 3, "MMD")
+                clase = _MED
+            end
+        end
+        buffer_free(b)
+    end
+    file_close(fichero)
+    return clase
+end
+
+# Si ese fichero se podrá abrir, sin tocar el que está sonando. Da por qué no, o "".
+func mod_mira(ruta: String) -> String
+    clase = _clase(ruta)
+    if clase == _MED
+        return med_mira(ruta)
+    end
+    return pt_mira(ruta)
+end
+
+# Abre una canción y lee todo menos las muestras. Si no puede, da false y deja el motivo en mod_error.
+func mod_abre(ruta: String) -> Bool
+    mod_cierra()
+    mod_error = ""
+    mod_aviso = ""
+    clase = _clase(ruta)
+    bien = false
+    if clase == _MED
+        bien = med_abre(ruta)
+    else
+        bien = pt_abre(ruta)
+    end
+    if bien
+        _formato = clase
+    end
+    return bien
+end
+
+# Lee las muestras en `memoria`, que tiene mod_bytes_muestras bytes y 2 más, a cero, para el silencio.
+func mod_lee_muestras(memoria: Int) -> Bool
+    if _formato == _MED
+        return med_lee_muestras(memoria)
+    end
+    return pt_lee_muestras(memoria)
+end
+
+# Vuelve al principio de la canción.
+func mod_empieza()
+    com_limpia(mod_c1)
+    com_limpia(mod_c2)
+    com_limpia(mod_c3)
+    com_limpia(mod_c4)
+    mod_orden = 0
+    mod_fila = 0
+    mod_acabada = false
+    mod_velocidad = 6
+    mod_tempo = 125
+    mod_pulso = 125 << 8
+    mod_filtro = false
+    if _formato == _PROTRACKER
+        pt_empieza()
+    elif _formato == _MED
+        fil_empieza()
+    end
+end
+
+# Hace un tic. Corre en la interrupción, igual que mod_olvida_visto().
+func mod_tic()
+    if _formato == _PROTRACKER
+        pt_tic()
+    elif _formato == _MED
+        fil_tic()
+    end
+end
+
+# Da por no oída toda la canción: para repetirla sin que se note.
+func mod_olvida_visto()
+    if _formato == _PROTRACKER
+        pt_olvida_visto()
+    elif _formato == _MED
+        fil_olvida_visto()
+    end
+end
+
+# Suelta todo lo de la canción. Las muestras, no: esa memoria es de quien la pidió.
+func mod_cierra()
+    com_mide_olvida()
+    mod_dura_ms = 0
+    if _formato == _PROTRACKER
+        pt_cierra()
+    elif _formato == _MED
+        med_cierra()
+        fil_cierra()
+    end
+    _formato = _NADA
+end
+
+# --- Lo que dura ---
+#
+# Recorre las filas sin tocarlas: solo mira lo que cambia el orden o el tiempo. Tiene que ir por donde iría el motor: lo
+# comprueba pruebas/duracion.dash. No escribe en nada que use la interrupción.
+
+# Dos repeticiones cruzadas en dos canales pueden no acabar nunca.
+const _MIDE_MAX = 60000
+
+var _van: Int = 0
+
+# Empieza a medir la canción abierta. Después, mod_mide(filas) hasta que dé true.
+func mod_mide_empieza()
+    _van = 0
+    if _formato == _PROTRACKER
+        pt_mide_empieza()
+    elif _formato == _MED
+        fil_mide_empieza()
+    end
+end
+
+# Sigue midiendo unas cuantas filas. true cuando ya está, con el resultado en mod_dura_ms: 0 si no se puede saber.
+func mod_mide(filas: Int) -> Bool
+    i = 0
+    while i < filas and mid_visto != 0
+        if _formato == _PROTRACKER
+            pt_mide_fila()
+        else
+            fil_mide_fila()
+        end
+        i = i + 1
+    end
+    _van = _van + filas
+    if _van > _MIDE_MAX
+        com_mide_olvida()
+    end
+    return mid_visto == 0
+end

@@ -48,13 +48,37 @@ def azar(semilla: int, posiciones: int = 6) -> bytes:
             + datos)
 
 
+def rompe_med(r, b: bytearray) -> None:
+    """Un OctaMED son direcciones que llevan a otras: se estropean unas cuantas de esas, y las cuentas de cada cosa."""
+    def largo(donde):
+        return int.from_bytes(b[donde:donde + 4], "big")
+
+    cancion, patrones, muestras, amplia = (largo(x) for x in (8, 16, 24, 32))
+    sitios = [8, 16, 24, 32, cancion + 508, cancion + 512, cancion + 516, amplia + 4, amplia + 44, amplia + 48]
+    sitios += [patrones + 4 * r.randrange(8) for _ in range(6)] + [muestras + 4 * r.randrange(16) for _ in range(6)]
+    # Lo que mide un patrón o una muestra, y sus bucles largos.
+    sitios += [largo(x) for x in sitios[10:] if x + 4 <= len(b)] + [largo(amplia + 4) + 18 * r.randrange(8) + x for x in (0, 4, 10, 14)]
+    cuentas = [cancion + x for x in (504, 506, 520, 764, 766, 768, 786)] + [amplia + 8, amplia + 10]
+    for _ in range(r.choice([0, 1, 2, 4])):
+        donde = r.choice(sitios)
+        if 4 <= donde < len(b) - 4:
+            x = r.choice([0, 1, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, len(b) - r.randrange(64), r.randrange(len(b)), r.getrandbits(32)])
+            b[donde:donde + 4] = (x & 0xFFFFFFFF).to_bytes(4, "big")
+    for _ in range(r.choice([0, 0, 1, 2])):
+        donde = r.choice(cuentas)
+        if 4 <= donde < len(b) - 2:
+            b[donde:donde + 2] = r.choice([0, 1, 255, 0x7FFF, 0xFFFF, r.getrandbits(16)]).to_bytes(2, "big")
+
+
 def rompe(semilla: int, d: bytes) -> bytes:
     r = random.Random(semilla)
     b = bytearray(d)
+    if d[:3] == b"MMD":
+        rompe_med(r, b)
     for _ in range(r.choice([1, 5, 40, 300])):
         donde = r.randrange(20, 1084) if r.random() < 0.6 else r.randrange(20, len(b))
         # La firma se deja casi siempre: sin ella no se abre, y no se prueba nada.
-        if 1080 <= donde < 1084 and r.random() < 0.95:
+        if (1080 <= donde < 1084 or donde < 4) and r.random() < 0.95:
             continue
         b[donde] = r.choice([0, 1, 127, 128, 255, r.randrange(256)])
     if r.random() < 0.4:

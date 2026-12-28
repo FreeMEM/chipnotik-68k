@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Compara nota a nota el motor de ProTracker de Dash con el de Chipnotik.
+"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker y OctaMED.
 
-    pruebas/compara.py cancion.mod [carpeta ...] [--detalle] [--amiga]
+    pruebas/compara.py cancion.mod [carpeta ...] [--detalle N] [--amiga]
 
 De cada módulo saca lo que los dos motores hacen en cada tic (pruebas/traza.dash y pruebas/traza_mod.pacto) y dice en
 qué se separan: tempo, fin, filtro, periodo, volumen, qué nota empieza y desde qué byte. Con --amiga, compara el motor de
@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent.parent
@@ -37,10 +38,13 @@ def mas_nuevo(sale: Path, *entran: Path) -> bool:
 CORRIGE = [
     # Deslizar hacia una nota (3xx, 5xx) no la vuelve a empezar, aunque la muestra de antes ya se hubiera acabado.
     ("musica/motor_xm.pacto", "if desliza and v.activa and c.periodo > 0 {",
-     "if desliza and (v.activa or m.es_mod) and c.periodo > 0 {"),
+     "if desliza and (v.activa or m.es_mod or m.es_med) and c.periodo > 0 {"),
     # Un arpegio desde más arriba de la última nota de la tabla no hace nada.
     ("musica/motor_xm.pacto", "if arp != 0 { hz =", "if arp != 0 and not m.es_mod { hz ="),
 ]
+
+
+FORMATOS = ("mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
 
 
 def construye(tal_cual: bool) -> None:
@@ -52,7 +56,7 @@ def construye(tal_cual: bool) -> None:
                            stdout=subprocess.DEVNULL)
     ref = OBRA / ("ref_tal_cual" if tal_cual else "ref")
     fuente = AQUI / "pruebas/traza_mod.pacto"
-    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("mo*.pacto"), CHIPNOTIK / "musica/voces.pacto"):
+    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/voces.pacto"):
         shutil.rmtree(ref, ignore_errors=True)
         for d in ("musica", "maquinas", "comun", "bibliotecas"):
             shutil.copytree(CHIPNOTIK / d, ref / d)
@@ -96,13 +100,15 @@ def lee(linea: str, de_dash: bool):
         p = t.split()
         nota = next((tuple(int(x) for x in q[1:].split(",")) for q in p if q[0] == "n"), None)
         suena = None if de_dash else p[2] == "1"
-        voces.append((int(p[0]), int(p[1]), suena, nota))
+        detras = next((tuple(int(x) for x in q[1:].split(",")) for q in p if q[0] == "b"), None) if de_dash else None
+        voces.append((int(p[0]), int(p[1]), suena, nota, detras[1] * 2 if detras and detras[1] > 1 else 0))
     return cab, voces
 
 
 def compara(ruta: Path, mia: list, suya: list, detalle: int):
     """Las diferencias por clase, y cuántos tics y notas se han mirado."""
-    donde = muestras(ruta)
+    es_mod = ruta.read_bytes()[:3] != b"MMD"
+    donde = muestras(ruta) if es_mod else {}
     fallos = collections.Counter()
     notas = 0
     if len(mia) != len(suya):
@@ -113,15 +119,30 @@ def compara(ruta: Path, mia: list, suya: list, detalle: int):
         (ca, va), (cb, vb) = lee(a, True), lee(b, False)
         clases = []
         for i, clase in enumerate(("tempo", "fin", "filtro")):
-            if ca[i] != cb[i]:
+            # Los pulsos van por 256: el redondeo puede bailar en uno.
+            if abs(ca[i] - cb[i]) > (clase == "tempo"):
                 clases.append(clase)
         for c, (x, y) in enumerate(zip(va, vb)):
-            periodo, vol, suena, nota = y
-            if x[0] != periodo and (suena or nota):
+            periodo, vol, suena, nota, _ = y
+            if abs(x[0] - periodo) > (not es_mod) and (suena or nota):
                 clases.append(f"periodo c{c + 1}")
             if x[1] != vol and (suena or nota):
                 clases.append(f"volumen c{c + 1}")
-            if nota or x[3]:
+            if not es_mod:
+                # Una muestra vacía empieza en Chipnotik y calla; aquí suena el silencio.
+                de_ref = nota[2:] if nota and nota[2] > 1 else None
+                mia_n = (x[3][1] * 2, x[4], x[3][2]) if x[3] and x[3][1] > 1 else None
+                if de_ref or mia_n:
+                    notas += 1
+                    if not de_ref or not mia_n:
+                        clases.append(f"{'sobra' if mia_n else 'falta'} nota c{c + 1}")
+                    elif mia_n[0] == 131070 and de_ref[0] > 131070:
+                        pass  # Paula no toca más de una vez, ni el OctaMED del Amiga.
+                    elif abs(de_ref[0] - mia_n[0]) > 1 or abs(de_ref[1] - mia_n[1]) > 1:
+                        clases.append(f"largo c{c + 1}")
+                    elif de_ref[0] >= 64 and de_ref[2] != mia_n[2]:
+                        clases.append(f"principio c{c + 1}")
+            elif nota or x[3]:
                 notas += 1
                 if not nota or not x[3]:
                     clases.append(f"{'sobra' if x[3] else 'falta'} nota c{c + 1}")
@@ -135,6 +156,14 @@ def compara(ruta: Path, mia: list, suya: list, detalle: int):
             detalle -= 1
             print(f"    tic {t}: {', '.join(clases)}\n      Dash      {a}\n      Chipnotik {b}")
     return fallos, min(len(mia), len(suya)), notas
+
+
+def dos_trazas(ruta: Path, tal_cual: bool):
+    """Lo que escribe cada uno de ese módulo, por líneas."""
+    ref = OBRA / ("ref_tal_cual" if tal_cual else "ref") / "traza_mod"
+    mia, suya = (subprocess.run(orden, input=entra, capture_output=True, text=True, errors="replace").stdout.splitlines()
+                 for orden, entra in (([OBRA / "traza", ruta], None), ([ref, "--root", ruta.parent], ruta.name + "\n\n")))
+    return mia, suya
 
 
 def en_el_amiga(rutas, maquina) -> int:
@@ -167,17 +196,16 @@ def main():
     construye(ar.tal_cual)
     rutas = []
     for r in ar.rutas:
-        rutas += sorted(x for x in r.rglob("*") if x.is_file() and (x.suffix.lower() == ".mod" or x.name.lower().startswith("mod."))) \
+        rutas += sorted(x for x in r.rglob("*") if x.is_file() and (x.suffix.lower()[1:] in FORMATOS or x.name.lower().split(".")[0] in FORMATOS)) \
             if r.is_dir() else [r]
     iguales = distintos = fuera = notas = tics = 0
     total = collections.Counter()
     if ar.amiga:
         return en_el_amiga(rutas, ar.amiga)
-    for r in rutas:
+    with ThreadPoolExecutor(os.cpu_count()) as hilos:
+        trazas = hilos.map(lambda r: dos_trazas(r.resolve(), ar.tal_cual), rutas)
+    for r, (mia, suya) in zip(rutas, trazas):
         r = r.resolve()
-        mia = subprocess.run([OBRA / "traza", r], capture_output=True, text=True, errors="replace").stdout.splitlines()
-        suya = subprocess.run([OBRA / ("ref_tal_cual" if ar.tal_cual else "ref") / "traza_mod", "--root", r.parent], input=r.name + "\n\n", capture_output=True,
-                              text=True, errors="replace").stdout.splitlines()
         motivos = [next((x for x in s if x.startswith("ERROR")), "sin salida") for s in (mia, suya)]
         mia, suya = ([x for x in s if x.startswith("T ")] for s in (mia, suya))
         if not mia or not suya:

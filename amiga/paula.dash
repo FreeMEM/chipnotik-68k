@@ -1,4 +1,4 @@
-# Toca en Paula, con el sistema en marcha, lo que decide musica/protracker.dash.
+# Toca en Paula, con el sistema en marcha, lo que decide musica/motor.dash.
 #
 # Los cuatro canales se piden a audio.device, y mientras son nuestros se escribe en sus registros. El compás lo lleva un
 # reloj de la CIA-B, pedido a ciab.resource: así vale cualquier tempo, y no solo los múltiplos de la imagen.
@@ -13,7 +13,8 @@
 # El reloj no se para nunca: cada interrupción deja puesto lo que durará el intervalo de después, así que el compás no se
 # va aunque alguna llegue tarde.
 import "exec.dash"
-import "../musica/protracker.dash"
+import "../musica/comun.dash"
+import "../musica/motor.dash"
 
 const DMACON = 0xDFF096
 const ADKCON = 0xDFF09E
@@ -351,9 +352,10 @@ func paula_abre() -> Bool
     _bajo = 0xBFD400 + _reloj * 0x200
     _alto = _bajo + 0x100
     _mando = 0xBFDE00 + _reloj * 0x100
-    # Lo que dura un tic, en pulsos, es esto dividido por el tempo: dos tics y medio por pulso y segundo.
+    # Lo que dura un tic, en pulsos, es esto dividido por el tempo, que viene por 256: dos tics y medio por pulso y
+    # segundo.
     _segundo = peek_long(peek_long(4) + 568)
-    _pulsos = _segundo * 5 / 2
+    _pulsos = _segundo * 640
     _filtro_antes = peek_byte(0xBFE001) & 2 == 0
     _filtro = _filtro_antes
     _adkcon_antes = peek_word(ADKCONR) & 255
