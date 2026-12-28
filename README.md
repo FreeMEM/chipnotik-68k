@@ -9,7 +9,7 @@ computers and consoles on Linux.
 
 ## Status
 
-Just started: there is nothing to download yet. It plays four-channel ProTracker and OctaMED modules and AHX tunes through Paula, with a MUI window (in Spanish
+Just started: there is nothing to download yet. It plays four-channel ProTracker, OctaMED and SoundFX modules and AHX tunes through Paula, with a MUI window (in Spanish
 for now; it needs a 68020), from the Shell (`Chipnotik song.mod`) or through its ARexx port ([docs/AREXX.md](docs/AREXX.md), in Spanish).
 So far it has only been tested on emulated Amigas. The steps are in [docs/PLAN.md](docs/PLAN.md) (in Spanish).
 

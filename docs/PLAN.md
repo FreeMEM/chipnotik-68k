@@ -5,7 +5,7 @@ Meta: que un Amiga toque la música para la que se hizo, y que Tachyon le pase l
 1. **Un módulo suena.** *Hecho, en el emulador; falta oírlo en un Amiga de verdad.* `Chipnotik cancion.mod [REPITE] [MIDE]`, y Ctrl-C para parar. Lo que se sabe, más abajo.
 2. **Que se deje mandar.** *Hecho, en el emulador.* El puerto ARexx `CHIPNOTIK`, con sus órdenes en [AREXX.md](AREXX.md), y una sola copia en marcha: la segunda le pasa los ficheros a la primera. Es lo que usará Tachyon.
 3. **Ventana.** *Hecho, en el emulador.* Con MUI: la canción, el tiempo, los mandos y la lista, a la que se le sueltan ficheros o cajones. Donde no hay MUI o un 68020, sigue sirviendo desde el Shell.
-4. **Más formatos de Amiga** que cuestan poca CPU, por cuántas canciones hay en el catálogo: OctaMED de cuatro canales y AHX (*hechos, en el emulador*), SoundFX y Future Composer.
+4. **Más formatos de Amiga** que cuestan poca CPU, por cuántas canciones hay en el catálogo: OctaMED de cuatro canales, AHX y SoundFX (*hechos, en el emulador*) y Future Composer.
 5. **Chips de otras máquinas** cuando la CPU llegue: AY (Spectrum, CPC, Atari ST, MSX) y SID. Medir en 68030, 68060 y PiStorm antes de prometer nada.
 
 ## Cómo quedó el paso 1
@@ -59,6 +59,12 @@ Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten es
 - Cuesta más que un módulo: entre un 35 y un 50 % de un A500 y un 16 % de un A1200. Mientras prepara ondas usa lo que quede libre, a medias con los demás programas: en un A500, entre 30 y 45 segundos en una de las más cargadas. Las hay a 100, 150 y 200 veces por segundo: si calcular se come el ordenador, la canción se para sola y lo dice.
 - 1992 copias rotas sin tocar nada fuera de su sitio, también preparando las ondas mientras suena.
 - De las que llevan varias canciones dentro toca solo la primera.
+
+**SoundFX** (1.3 y 2.0):
+
+- Su lector lo deja como un módulo de ProTracker, y lo toca el mismo motor con dos cosas distintas: el reloj, que no va por pulsos enteros, y que las notas pueden deslizarse más lejos.
+- Igual que Chipnotik en 21 módulos, tic a tic, y en 4 de ellos el compilado para 68000. Los 21 son de 15 muestras: de 31 no hay ninguno con el que probar.
+- Suena como en openmpt123 (de 0,73 a 0,94) y cuesta lo que un módulo de ProTracker. 1260 copias rotas sin tocar nada fuera de su sitio.
 
 ## La web, igual que en el Chipnotik de escritorio
 

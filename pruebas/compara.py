@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker, OctaMED y AHX.
+"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker, OctaMED, AHX y SoundFX.
 
     pruebas/compara.py cancion.mod [carpeta ...] [--detalle N] [--amiga]
 
@@ -53,7 +53,7 @@ CORRIGE = [
 ]
 
 
-FORMATOS = ("ahx", "thx", "mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
+FORMATOS = ("ahx", "thx", "sfx", "mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
 
 
 def construye(tal_cual: bool) -> None:
@@ -65,7 +65,7 @@ def construye(tal_cual: bool) -> None:
                            stdout=subprocess.DEVNULL)
     ref = OBRA / ("ref_tal_cual" if tal_cual else "ref")
     fuente = AQUI / "pruebas/traza_mod.pacto"
-    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/ahx.pacto", CHIPNOTIK / "musica/voces.pacto"):
+    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/ahx.pacto", CHIPNOTIK / "musica/primos.pacto", CHIPNOTIK / "musica/voces.pacto"):
         shutil.rmtree(ref, ignore_errors=True)
         for d in ("musica", "maquinas", "comun", "bibliotecas"):
             shutil.copytree(CHIPNOTIK / d, ref / d)
@@ -145,7 +145,9 @@ def compara(ruta: Path, mia: list, suya: list, detalle: int):
     """Las diferencias por clase, y cuántos tics y notas se han mirado."""
     if ruta.read_bytes()[:3] == b"THX":
         return compara_ahx(mia, suya, detalle)
-    es_mod = ruta.read_bytes()[:3] != b"MMD"
+    d = ruta.read_bytes()
+    es_med, es_sfx = d[:3] == b"MMD", d[60:64] == b"SONG" or d[124:128] == b"SO31"
+    es_mod = not es_med and not es_sfx
     donde = muestras(ruta) if es_mod else {}
     fallos = collections.Counter()
     notas = 0
@@ -162,7 +164,7 @@ def compara(ruta: Path, mia: list, suya: list, detalle: int):
                 clases.append(clase)
         for c, (x, y) in enumerate(zip(va, vb)):
             periodo, vol, suena, nota, _ = y
-            if abs(x[0] - periodo) > (not es_mod) and (suena or nota):
+            if abs(x[0] - periodo) > es_med and (suena or nota):
                 clases.append(f"periodo c{c + 1}")
             if x[1] != vol and (suena or nota):
                 clases.append(f"volumen c{c + 1}")

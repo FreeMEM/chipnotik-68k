@@ -8,12 +8,15 @@ import "protracker.dash"
 import "filas.dash"
 import "med.dash"
 import "ahx.dash"
+import "soundfx.dash"
 
 const _NADA = 0
 const _PROTRACKER = 1
 # Los que se convierten a las filas de filas.dash.
 const _MED = 2
 const _AHX = 3
+# Lo lee soundfx.dash, y desde ahí es como uno de ProTracker.
+const _SFX = 4
 
 var _formato: Int = _NADA
 
@@ -28,13 +31,16 @@ func _clase(ruta: String) -> Int
         return _PROTRACKER
     end
     clase = _PROTRACKER
-    b = buffer_alloc(4)
+    b = buffer_alloc(1204)
     if b != 0
-        if file_read(fichero, b, 4) == 4
+        leidos = file_read(fichero, b, 1204)
+        if leidos >= 4
             if buffer_equals(b, 0, 3, "MMD")
                 clase = _MED
             elif buffer_equals(b, 0, 3, "THX")
                 clase = _AHX
+            elif sfx_muestras(b, leidos) > 0
+                clase = _SFX
             end
         end
         buffer_free(b)
@@ -50,6 +56,8 @@ func mod_mira(ruta: String) -> String
         return med_mira(ruta)
     elif clase == _AHX
         return ahx_mira(ruta)
+    elif clase == _SFX
+        return sfx_mira(ruta)
     end
     return pt_mira(ruta)
 end
@@ -65,6 +73,9 @@ func mod_abre(ruta: String) -> Bool
         bien = med_abre(ruta)
     elif clase == _AHX
         bien = ahx_abre(ruta)
+    elif clase == _SFX
+        bien = sfx_abre(ruta)
+        clase = _PROTRACKER
     else
         bien = pt_abre(ruta)
     end

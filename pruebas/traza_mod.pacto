@@ -6,6 +6,7 @@ use musica.med
 use musica.mod
 use musica.modulo.{Modulo}
 use musica.motor_xm
+use musica.primos
 
 // Escribe lo que hace el motor de Chipnotik en cada tic de un módulo, para compararlo con el de Dash
 // (pruebas/compara.py). No se construye aquí: compara.py lo pone junto a las fuentes de Chipnotik.
@@ -19,6 +20,7 @@ fn si(b: Bool) -> Text { if b { "1" } else { "0" } }
 
 fn abre(d: ref List[U8]) -> Option[Modulo] effects { alloc } {
     if med.es(ref d) { return med.leer(ref d); }
+    if primos.es_sfx(ref d) { return primos.leer_sfx(ref d); }
     mod.leer(ref d)
 }
 

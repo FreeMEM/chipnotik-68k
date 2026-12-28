@@ -44,6 +44,12 @@ var _tic: Int = 0
 var _tic_fila: Int = 0
 var _espera: Int = 0
 
+# Hasta dónde puede deslizarse una nota, y los pulsos por minuto por 256 si no son los del tempo. En los que lee otro
+# (soundfx.dash) cambian.
+var _agudo: Int = 113
+var _grave: Int = 856
+var _pulso_fijo: Int = 0
+
 var _salta_orden: Int = -1
 var _salta_fila: Int = -1
 var _vuelve_fila: Int = -1
@@ -363,16 +369,26 @@ func _lee_ficha(i: Int, desde: Int, quedan: Int) -> Int
     if n > quedan
         n = quedan & ~1
     end
+    pt_pon_ficha(i, desde, n, bi, bl, vol, buffer_get_byte(_cabecera, q + 24) & 15)
+    if n < 2
+        return 0
+    end
+    return n
+end
+
+# Apunta la muestra `i`: `n` bytes desde `desde` (par), con su bucle desde el byte `bi` (par) y de `bl` bytes.
+func pt_pon_ficha(i: Int, desde: Int, n: Int, bi: Int, bl: Int, vol: Int, afina: Int)
+    f = i * _FICHA
     buffer_set_long(_fichas, f, desde)
     buffer_set_word(_fichas, f + 12, vol)
-    buffer_set_word(_fichas, f + 14, buffer_get_byte(_cabecera, q + 24) & 15)
+    buffer_set_word(_fichas, f + 14, afina)
     if n < 2
         # Sin datos: suena el silencio del final.
         buffer_set_long(_fichas, f, SILENCIO)
         buffer_set_long(_fichas, f + 4, SILENCIO)
         buffer_set_word(_fichas, f + 8, 1)
         buffer_set_word(_fichas, f + 10, 1)
-        return 0
+        return
     end
     if bl > 2 and bi < n
         if bi + bl > n
@@ -391,7 +407,32 @@ func _lee_ficha(i: Int, desde: Int, quedan: Int) -> Int
         buffer_set_word(_fichas, f + 8, n >> 1)
         buffer_set_word(_fichas, f + 10, 1)
     end
-    return n
+end
+
+# Prepara el motor para una canción que ha leído otro y ha dejado como un módulo de 31 muestras: la cabecera, los
+# patrones y el fichero, puesto donde empiezan las muestras. Desde aquí, todo es de este motor, que lo suelta en
+# pt_cierra(). Faltan las fichas (pt_pon_ficha) y los datos de comun.dash. false si no hay memoria.
+func pt_recibe(fichero: Int, cabecera: Int, patrones: Int, bytes_patrones: Int, vuelta: Int, pulso: Int) -> Bool
+    pt_cierra()
+    _fichero = fichero
+    _cabecera = cabecera
+    _datos_patrones = patrones
+    _bytes_patrones = bytes_patrones
+    _vuelta = vuelta
+    _pulso_fijo = pulso
+    _agudo = 50
+    _grave = 3424
+    _muestras = 31
+    if not _prepara_tablas()
+        return false
+    end
+    # La octava de más abajo es justo el doble de la primera de ProTracker.
+    i = 0
+    while i < 12
+        buffer_set_word(_tabla, (_NOTA_PT - 12 + i) * 2, periodos_pt[i] * 2)
+        i = i + 1
+    end
+    return true
 end
 
 # Lee las muestras en `memoria`, que tiene mod_bytes_muestras bytes y 2 más, a cero, para el silencio.
@@ -426,6 +467,9 @@ func pt_cierra()
     _tabla = com_suelta(_tabla)
     _seno = com_suelta(_seno)
     _visto = com_suelta(_visto)
+    _agudo = 113
+    _grave = 856
+    _pulso_fijo = 0
 end
 
 # Vuelve al principio de la canción.
@@ -437,6 +481,9 @@ func pt_empieza()
     _salta_fila = -1
     _vuelve_fila = -1
     _vuelta_va = 1
+    if _pulso_fijo != 0
+        mod_tempo = _pulso_fijo >> 8
+    end
     buffer_fill(_visto, 0, _MAX_ORDENES * _FILAS, 0)
 end
 
@@ -455,10 +502,12 @@ end
 # (_empieza_fila y _avanza_fila): lo comprueba pruebas/duracion.dash. No escribe en nada que use la interrupción.
 
 func pt_mide_empieza()
-    com_mide_empieza(_MAX_ORDENES * _FILAS)
+    if com_mide_empieza(_MAX_ORDENES * _FILAS) and _pulso_fijo != 0
+        mid_us = 640000000 / _pulso_fijo
+    end
 end
 
-# La siguiente fila. Cuando ya está, llama a comcom_mide_acaba().
+# La siguiente fila. Cuando ya está, llama a com_mide_acaba().
 func pt_mide_fila()
     k = mid_orden * _FILAS + mid_fila
     if buffer_get_byte(mid_visto, k) != 0
@@ -653,9 +702,9 @@ func _al_empezar(c: Canal)
         z = x & 15
         e = x >> 4
         if e == 1
-            c.periodo = com_entre(c.periodo - z, 113, 856)
+            c.periodo = com_entre(c.periodo - z, _agudo, _grave)
         elif e == 2
-            c.periodo = com_entre(c.periodo + z, 113, 856)
+            c.periodo = com_entre(c.periodo + z, _agudo, _grave)
         elif e == 4
             c.vib_onda = z & 7
         elif e == 7
@@ -747,9 +796,9 @@ func _en_marcha(c: Canal, tic: Int)
             end
         end
     elif e == 1
-        c.periodo = com_entre(c.periodo - x, 113, 856)
+        c.periodo = com_entre(c.periodo - x, _agudo, _grave)
     elif e == 2
-        c.periodo = com_entre(c.periodo + x, 113, 856)
+        c.periodo = com_entre(c.periodo + x, _agudo, _grave)
     elif e == 3
         _hacia_la_nota(c)
     elif e == 4
@@ -977,6 +1026,9 @@ end
 # p_sigue a 0.
 func pt_tic()
     mod_pulso = mod_tempo << 8
+    if _pulso_fijo != 0
+        mod_pulso = _pulso_fijo
+    end
     if _tic == 0
         _empieza_fila()
     else
