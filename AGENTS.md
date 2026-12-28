@@ -19,10 +19,10 @@ Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik]
 
 ## Pruebas
 
-Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de Pacto) y las variables del emulador de Dash (`DASH_KICKSTART`, `DASH_KICKSTART_A500`, `DASH_EMU_SYS`). Los módulos los pone cada uno; `pruebas/hace_mod.py` los hace al azar. La primera vez, una sola `compara.py`, que compila; después se pueden repartir.
+Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de Pacto) y las variables del emulador de Dash (`DASH_KICKSTART`, `DASH_KICKSTART_A500`, `DASH_EMU_SYS`; para CoffinOS, `DASH_KICKSTART_32` y `DASH_EMU_DISK_COFFIN`). Los módulos los pone cada uno; `pruebas/hace_mod.py` los hace al azar. La primera vez, una sola `compara.py`, que compila; después se pueden repartir.
 
 - `pruebas/compara.py CARPETA`: el motor, tic a tic contra el de Chipnotik. Con `--amiga`, el compilado para 68000 contra el del PC.
 - `pruebas/aguanta.py cancion.mod`: copias rotas, vigilando cada acceso a memoria.
 - `pruebas/interrupcion.py`: que nada de la interrupción pida memoria.
 - `pruebas/convive.py build/Chipnotik larga.mod corta.mod`: canales cogidos, Ctrl-C y memoria devuelta.
-- `pruebas/amiga.py [--maquina a500] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.
+- `pruebas/amiga.py [--maquina a500|coffin|coffin-fsuae] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.

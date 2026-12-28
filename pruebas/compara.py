@@ -137,7 +137,7 @@ def compara(ruta: Path, mia: list, suya: list, detalle: int):
     return fallos, min(len(mia), len(suya)), notas
 
 
-def en_el_amiga(rutas) -> int:
+def en_el_amiga(rutas, maquina) -> int:
     """Todas en un solo arranque del Amiga emulado."""
     sys.path.insert(0, str(AQUI / "pruebas"))
     from amiga import corre
@@ -145,7 +145,7 @@ def en_el_amiga(rutas) -> int:
         copias = [Path(d) / f"m{i}.mod" for i in range(len(rutas))]
         for r, c in zip(rutas, copias):
             shutil.copy(r, c)
-        suyas = corre([f"{OBRA / 'traza68k'} {c.name} 30000 suma" for c in copias], copias, "a1200rapido", tope=100)
+        suyas = corre([f"{OBRA / 'traza68k'} {c.name} 30000 suma" for c in copias], copias, maquina, tope=150)
         mal = 0
         for r, c, s in zip(rutas, copias, suyas):
             pc = subprocess.run([OBRA / "traza", c, "30000", "suma"], capture_output=True, text=True).stdout.splitlines()
@@ -161,7 +161,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("rutas", nargs="+", type=Path)
     ap.add_argument("--detalle", type=int, default=0, metavar="N", help="enseña las N primeras diferencias de cada uno")
-    ap.add_argument("--amiga", action="store_true")
+    ap.add_argument("--amiga", nargs="?", const="a1200rapido", metavar="MÁQUINA")
     ap.add_argument("--tal-cual", action="store_true", help="con Chipnotik como está, sin las correcciones de CORRIGE")
     ar = ap.parse_args()
     construye(ar.tal_cual)
@@ -172,7 +172,7 @@ def main():
     iguales = distintos = fuera = notas = tics = 0
     total = collections.Counter()
     if ar.amiga:
-        return en_el_amiga(rutas)
+        return en_el_amiga(rutas, ar.amiga)
     for r in rutas:
         r = r.resolve()
         mia = subprocess.run([OBRA / "traza", r], capture_output=True, text=True, errors="replace").stdout.splitlines()
