@@ -1,0 +1,26 @@
+# Chipnotik for 68k Amigas
+
+**A chip music player for classic Amigas, written in [Dash](https://github.com/FreeMEM/dash).**
+
+*[Léelo en español](LEEME.md)*
+
+It is the classic Amiga sibling of [Chipnotik](https://github.com/FreeMEM/chipnotik), which plays the music of 8 and 16-bit
+computers and consoles on Linux.
+
+## Status
+
+Just started: there is nothing to download yet. The first goal is to play a Protracker module through Paula. The steps are in
+[docs/PLAN.md](docs/PLAN.md) (in Spanish).
+
+## What it will do
+
+- Run on AmigaOS 3.x, from a 68020 up.
+- Play the Amiga's own formats first, and the chips of other machines when the CPU can take it.
+- Share the machine: it plays through `audio.device`, with the system running.
+- Take orders through ARexx, so that a browser such as [Tachyon](https://github.com/FreeMEM/tachyon) can hand it a song.
+
+It comes without songs: there are thousands on [Modland](https://modland.com) and [Aminet](https://aminet.net).
+
+## License
+
+[MIT](LICENSE-MIT) or [Apache 2.0](LICENSE-APACHE), at your option.

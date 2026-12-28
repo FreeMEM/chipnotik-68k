@@ -1,0 +1,13 @@
+# Chipnotik para Amiga 68k — guía para agentes
+
+Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik](https://github.com/FreeMEM/chipnotik) (Pacto) y de [chipnotik-ppc](https://github.com/FreeMEM/chipnotik-ppc).
+
+## Reglas
+
+- En español: código, comentarios, documentos y commits. Cada fichero cuenta en su cabecera lo que hace.
+- Antes de escribir Dash: `docs/SINTAXIS.md` y `AGENTS.md` del repositorio de [Dash](https://github.com/FreeMEM/dash).
+- Lo que le falte a Dash se añade a Dash. Nada de rodeos con `@native` si debería estar en el lenguaje.
+- De otros reproductores se toman datos y documentación, nunca código, y se cita la fuente. Los formatos ya están resueltos en `musica/` de Chipnotik y los chips en `maquinas/`: son la referencia para comparar.
+- Los ficheros que se abren no son de fiar: se comprueba todo índice y toda longitud, y se prueba con copias estropeadas. Aquí un fallo cuelga el ordenador entero.
+- La música suena con el sistema en marcha: los canales se piden a `audio.device` y al salir se devuelve todo.
+- Se prueba sin ventana y sin sonido en FS-UAE con `tools/emu_run.py` de Dash. Un compilado que no se ha ejecutado no está probado, y lo que solo se ha visto en el emulador se dice así.
