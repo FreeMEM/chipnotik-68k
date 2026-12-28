@@ -1,6 +1,7 @@
 module pruebas.traza_mod level 1
 
 use musica.ahx
+use musica.fc
 use musica.fichero
 use musica.med
 use musica.mod
@@ -51,6 +52,42 @@ fn traza_ahx(c: ref Key[Console], d: ref List[U8]) effects { console.print, allo
     }
 }
 
+/// Un Future Composer, que también tiene el suyo: de cada voz, periodo, volumen, si suena, y como en los demás, "n" si
+/// empieza una onda en este tic; y "b", lo que viene detrás.
+fn traza_fc(c: ref Key[Console], d: ref List[U8]) effects { console.print, alloc } {
+    match fc.monta(ref d, 44100) {
+        None => { c.print("ERROR no se conoce"); },
+        Some(m) => {
+            let mut f = m;
+            c.print("M 4 " + f.filas.to_text() + " 0");
+            let mut n: U64 = 0;
+            while n < 30000 and not f.acabada {
+                for i in 0..4 { f.voces[i].chip.pos = 1.0; }
+                // Un tic y nada más.
+                let _uno = fc.dura(mut f, 1);
+                let mut s = "T 32000 " + si(f.acabada) + " 0";
+                for i in 0..4 {
+                    let v = ref f.voces[i].chip;
+                    s = s + "|" + v.periodo.to_text() + " " + v.volumen.to_text() + " " + si(v.suena);
+                    if v.suena and v.pos < 1.0 { s = s + " n" + v.largo.to_text() + "," + suma_de(ref f.d, v.desde, v.largo).to_text(); }
+                    s = s + " b" + v.luego_largo.to_text() + "," + suma_de(ref f.d, v.luego, v.luego_largo).to_text();
+                }
+                c.print(s);
+                n += 1;
+            }
+        },
+    }
+}
+
+fn suma_de(d: ref List[U8], desde: U64, largo: U64) -> I64 {
+    let mut suma: I64 = 0;
+    for k in 0..(if largo > 64 { 64 } else { largo }) {
+        let x: I64 = if desde + k < d.len() { d[desde + k] } else { 0 };
+        suma = (suma * 31 + x) & 16777215;
+    }
+    suma
+}
+
 /// Los pulsos por minuto de un tempo, por 256.
 fn pulso_de(m: ref Modulo, tempo: I32) -> Text effects { alloc } {
     let p = if m.tempos.len() > 0 { m.tempos[tempo & 255] } else { tempo.to_f64() };
@@ -66,7 +103,7 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
             match fichero.lee(ref disco, ref nombre) {
                 Err(e) => { c.print("ERROR no se lee"); let _e = e; },
                 Ok(d) => {
-                    if ahx.es(ref d) { traza_ahx(ref c, ref d); } else { match abre(ref d) {
+                    if ahx.es(ref d) { traza_ahx(ref c, ref d); } else { if fc.es(ref d) { traza_fc(ref c, ref d); } else { match abre(ref d) {
                         None => { c.print("ERROR no se conoce"); },
                         Some(m) => {
                             c.print("M " + m.canales.to_text() + " " + m.ordenes.len().to_text() + " " + m.patrones.len().to_text());
@@ -106,7 +143,7 @@ fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { conso
                                 let _resto = motor_xm.avanza(ref m, mut e, falta);
                             }
                         },
-                    } }
+                    } } }
                 },
             }
         }

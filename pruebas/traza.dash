@@ -8,7 +8,7 @@
 #
 # Una línea por tic: pulsos por minuto por 256, si ya acabó y si el filtro está encendido; y por cada canal,
 # periodo, volumen y, si empieza una nota, "n" con dónde, cuántas palabras y una suma de los 64 primeros bytes; si cambia
-# lo que viene detrás, "b" con dónde y cuántas palabras. En los AHX, "w" y ocho bytes de la onda que se oye. Las
+# lo que viene detrás, "b" con lo mismo. En los AHX, "w" y ocho bytes de la onda que se oye. Las
 # direcciones son desde la primera muestra; el silencio cae justo detrás de la última.
 import "../musica/comun.dash"
 import "../musica/motor.dash"
@@ -34,7 +34,7 @@ func canal(c: Canal) -> String
         s = s + " n#{c.p_dir - memoria},#{c.p_largo},#{suma_bytes(c.p_dir, c.p_largo * 2)}"
     end
     if c.p_sigue != 0
-        s = s + " b#{c.p_bdir - memoria},#{c.p_blargo}"
+        s = s + " b#{c.p_bdir - memoria},#{c.p_blargo},#{suma_bytes(c.p_bdir, c.p_blargo * 2)}"
     end
     c.p_nota = 0
     c.p_sigue = 0

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker, OctaMED, AHX y SoundFX.
+"""Compara nota a nota los motores de Dash con los de Chipnotik: ProTracker, OctaMED, AHX, SoundFX y Future Composer.
 
     pruebas/compara.py cancion.mod [carpeta ...] [--detalle N] [--amiga]
 
@@ -53,7 +53,7 @@ CORRIGE = [
 ]
 
 
-FORMATOS = ("ahx", "thx", "sfx", "mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
+FORMATOS = ("ahx", "thx", "sfx", "fc", "fc13", "fc14", "smod", "mod", "med", "mmd0", "mmd1", "mmd2", "mmd3")
 
 
 def construye(tal_cual: bool) -> None:
@@ -65,7 +65,7 @@ def construye(tal_cual: bool) -> None:
                            stdout=subprocess.DEVNULL)
     ref = OBRA / ("ref_tal_cual" if tal_cual else "ref")
     fuente = AQUI / "pruebas/traza_mod.pacto"
-    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/ahx.pacto", CHIPNOTIK / "musica/primos.pacto", CHIPNOTIK / "musica/voces.pacto"):
+    if not mas_nuevo(ref / "traza_mod", fuente, Path(__file__), *(CHIPNOTIK / "musica").glob("m[eo]*.pacto"), CHIPNOTIK / "musica/ahx.pacto", CHIPNOTIK / "musica/fc.pacto", CHIPNOTIK / "musica/primos.pacto", CHIPNOTIK / "musica/voces.pacto"):
         shutil.rmtree(ref, ignore_errors=True)
         for d in ("musica", "maquinas", "comun", "bibliotecas"):
             shutil.copytree(CHIPNOTIK / d, ref / d)
@@ -141,10 +141,54 @@ def compara_ahx(mia: list, suya: list, detalle: int):
     return fallos, min(len(mia), len(suya)), 0
 
 
+def compara_fc(mia: list, suya: list, detalle: int):
+    """Como compara(), para los Future Composer: el periodo, el volumen, si suena, lo que empieza y lo que va detrás."""
+    fallos = collections.Counter()
+    notas = 0
+    if len(mia) != len(suya):
+        fallos["dura"] += 1
+    # De cada voz, si suena y lo que va detrás: aquí solo se escribe cuando cambia.
+    suena, detras = [False] * 4, [(0, 0)] * 4
+    for t, (a, b) in enumerate(zip(mia, suya)):
+        clases = []
+        va, vb = a.split("|"), b.split("|")
+        if va[0].split()[1:] != vb[0].split()[1:]:
+            clases.append("tempo o fin")
+        for c, (x, y) in enumerate(zip(va[1:], vb[1:])):
+            p, q = x.split(), y.split()
+            empieza = None
+            for w in p[2:]:
+                donde, palabras, suma = (int(n) for n in w[1:].split(","))
+                if w[0] == "n":
+                    suena[c] = palabras > 1
+                    empieza = f"n{palabras * 2},{suma}" if suena[c] else None
+                else:
+                    detras[c] = (palabras * 2, suma) if palabras > 1 else (0, 0)
+            suyo = next((w for w in q if w[0] == "n"), None)
+            notas += suyo is not None
+            if suena[c] != (q[2] == "1"):
+                clases.append(f"suena c{c + 1}")
+            elif suena[c]:
+                if p[:2] != q[:2]:
+                    clases.append(f"periodo o volumen c{c + 1}")
+                if f"b{detras[c][0]},{detras[c][1]}" != q[-1]:
+                    clases.append(f"bucle c{c + 1}")
+            if empieza != suyo:
+                clases.append(f"principio c{c + 1}")
+        for clase in clases:
+            fallos[clase.split(" c")[0]] += 1
+        if clases and detalle > 0:
+            detalle -= 1
+            print(f"    tic {t}: {', '.join(clases)}\n      Dash      {a}\n      Chipnotik {b}")
+    return fallos, min(len(mia), len(suya)), notas
+
+
 def compara(ruta: Path, mia: list, suya: list, detalle: int):
     """Las diferencias por clase, y cuántos tics y notas se han mirado."""
     if ruta.read_bytes()[:3] == b"THX":
         return compara_ahx(mia, suya, detalle)
+    if ruta.read_bytes()[:4] in (b"FC14", b"SMOD"):
+        return compara_fc(mia, suya, detalle)
     d = ruta.read_bytes()
     es_med, es_sfx = d[:3] == b"MMD", d[60:64] == b"SONG" or d[124:128] == b"SO31"
     es_mod = not es_med and not es_sfx

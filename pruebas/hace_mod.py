@@ -86,6 +86,17 @@ def rompe_ahx(r, b: bytearray) -> None:
 def rompe(semilla: int, d: bytes) -> bytes:
     r = random.Random(semilla)
     b = bytearray(d)
+    if d[:4] in (b"FC14", b"SMOD"):
+        # Las direcciones y los largos de la cabecera, los de las muestras, y las listas de órdenes.
+        for _ in range(r.choice([0, 0, 1, 2, 4])):
+            donde = 4 + 4 * r.randrange(9)
+            x = r.choice([0, 1, 64, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, len(b) - r.randrange(64), r.randrange(len(b))])
+            b[donde:donde + 4] = x.to_bytes(4, "big")
+        for _ in range(r.choice([0, 1, 5, 40])):
+            b[r.randrange(40, 180)] = r.choice([0, 1, 127, 128, 255, r.randrange(256)])
+        for _ in range(r.choice([0, 10, 300, 3000])):
+            b[r.randrange(180, len(b))] = r.choice([0, 255, r.randrange(224, 235), r.randrange(256)])
+        return bytes(b[:r.randrange(170, len(b))] if r.random() < 0.3 else b)
     if d[60:64] == b"SONG":
         # Los largos de las muestras, el reloj, las fichas y la lista. La marca se deja.
         for _ in range(r.choice([0, 1, 4, 20])):

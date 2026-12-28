@@ -9,6 +9,7 @@ import "filas.dash"
 import "med.dash"
 import "ahx.dash"
 import "soundfx.dash"
+import "fc.dash"
 
 const _NADA = 0
 const _PROTRACKER = 1
@@ -17,6 +18,7 @@ const _MED = 2
 const _AHX = 3
 # Lo lee soundfx.dash, y desde ahí es como uno de ProTracker.
 const _SFX = 4
+const _FC = 5
 
 var _formato: Int = _NADA
 
@@ -39,6 +41,8 @@ func _clase(ruta: String) -> Int
                 clase = _MED
             elif buffer_equals(b, 0, 3, "THX")
                 clase = _AHX
+            elif buffer_equals(b, 0, 4, "FC14") or buffer_equals(b, 0, 4, "SMOD")
+                clase = _FC
             elif sfx_muestras(b, leidos) > 0
                 clase = _SFX
             end
@@ -58,6 +62,8 @@ func mod_mira(ruta: String) -> String
         return ahx_mira(ruta)
     elif clase == _SFX
         return sfx_mira(ruta)
+    elif clase == _FC
+        return fc_mira(ruta)
     end
     return pt_mira(ruta)
 end
@@ -76,6 +82,8 @@ func mod_abre(ruta: String) -> Bool
     elif clase == _SFX
         bien = sfx_abre(ruta)
         clase = _PROTRACKER
+    elif clase == _FC
+        bien = fc_abre(ruta)
     else
         bien = pt_abre(ruta)
     end
@@ -95,6 +103,8 @@ func mod_lee_muestras(memoria: Int) -> Bool
         return med_lee_muestras(memoria)
     elif _formato == _AHX
         return ahx_lee_muestras(memoria)
+    elif _formato == _FC
+        return fc_lee_muestras(memoria)
     end
     return pt_lee_muestras(memoria)
 end
@@ -118,6 +128,8 @@ func mod_empieza()
         fil_empieza()
     elif _formato == _AHX
         ahx_empieza()
+    elif _formato == _FC
+        fc_empieza()
     end
 end
 
@@ -129,6 +141,8 @@ func mod_tic()
         fil_tic()
     elif _formato == _AHX
         ahx_tic()
+    elif _formato == _FC
+        fc_tic()
     end
 end
 
@@ -159,6 +173,8 @@ func mod_cierra()
         fil_cierra()
     elif _formato == _AHX
         ahx_cierra()
+    elif _formato == _FC
+        fc_cierra()
     end
     _formato = _NADA
 end
@@ -199,6 +215,8 @@ func mod_mide_empieza()
         fil_mide_empieza()
     elif _formato == _AHX
         ahx_mide_empieza()
+    elif _formato == _FC
+        fc_mide_empieza()
     end
 end
 
@@ -210,6 +228,8 @@ func mod_mide(filas: Int) -> Bool
             pt_mide_fila()
         elif _formato == _MED
             fil_mide_fila()
+        elif _formato == _FC
+            fc_mide_fila()
         else
             ahx_mide_fila()
         end

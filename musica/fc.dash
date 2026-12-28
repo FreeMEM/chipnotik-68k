@@ -1,0 +1,926 @@
+# Lee y toca las canciones de Future Composer, del Amiga: la 1.3 (SMOD) y la 1.4 (FC14). Cada nota arranca dos listas de
+# órdenes, una para el volumen y otra para el tono y la onda, que avanzan cincuenta veces por segundo.
+#
+# El formato y sus costumbres salen de musica/fc.pacto de Chipnotik.
+#
+# Desde fc_tic() hacia dentro corre en una interrupción: valen las reglas de protracker.dash.
+import "comun.dash"
+
+# Lo que mide una fila de la partitura: patrón, transporte y sonido de cada voz, y la velocidad.
+const _FILA = 13
+const _TABLA = 180
+# Una onda: dirección (0), dirección del bucle (4), palabras (8), palabras del bucle (10) y si es un juego (12). Las 10 muestras, hasta 80
+# ondas y, de las muestras que llevan otras diez dentro, cada una de esas.
+const _ONDA = 16
+const _MUESTRAS = 10
+const _SUELTAS = 90
+const _ONDAS = 190
+const _ONDAS_13 = 47
+const _BYTES_13 = 1424
+
+struct _VozFc
+    # Por dónde va: la fila de la partitura que viene, el patrón y la fila del patrón.
+    va: Int = 0
+    patron: Int = 0
+    fila: Int = 0
+    # Ha cambiado de fila de la partitura; y además, porque se había acabado.
+    cambia: Bool = false
+    acaba: Bool = false
+    transporta: Int = 0
+    otro_sonido: Int = 0
+    nota: Int = 0
+    # No suena nada hasta que la lista del tono ponga una onda.
+    apagada: Bool = true
+    vol_lista: Int = 0
+    vol_va: Int = 0
+    vol_cada: Int = 1
+    vol_queda: Int = 1
+    vol_espera: Int = 0
+    volumen: Int = 0
+    sube_cuanto: Int = 0
+    sube_queda: Int = 0
+    sube_ya: Bool = false
+    tono_lista: Int = 0
+    tono_va: Int = 0
+    tono_espera: Int = 0
+    tono: Int = 0
+    vib_prisa: Int = 0
+    vib_hondo: Int = 0
+    vib_va: Int = 0
+    vib_sube: Bool = false
+    vib_espera: Int = 0
+    dobla: Int = 0
+    dobla_queda: Int = 0
+    dobla_ya: Bool = false
+    desliza: Int = 0
+    desliza_ya: Bool = false
+    # Lo que han movido el periodo los deslizamientos.
+    corrido: Int = 0
+end
+
+var _v1: _VozFc = _VozFc()
+var _v2: _VozFc = _VozFc()
+var _v3: _VozFc = _VozFc()
+var _v4: _VozFc = _VozFc()
+
+var _fichero: Int = 0
+var _largo: Int = 0
+# El fichero hasta las muestras, y cuánto es.
+var _d: Int = 0
+var _tope: Int = 0
+var _nueva: Bool = false
+var _partitura: Int = 0
+var _patrones: Int = 0
+var _tonos: Int = 0
+var _tonos_n: Int = 0
+var _vols: Int = 0
+var _vols_n: Int = 0
+var _ondas: Int = 0
+var _periodos: Int = 0
+# Dónde están las muestras y las ondas en el fichero, y cuánto miden.
+var _muestras_en: Int = 0
+var _muestras_n: Int = 0
+var _ondas_en: Int = 0
+var _ondas_n: Int = 0
+# El silencio, en la memoria chip.
+var _silencio: Int = 0
+var _cada: Int = 3
+var _queda: Int = 1
+
+# --- El fichero ---
+
+# Una dirección o un largo de la cabecera. Lo que no quepa en el fichero es su final.
+func _sitio(b: Int, donde: Int, largo: Int) -> Int
+    x = buffer_get_long(b, donde)
+    if x < 0 or x > largo
+        return largo
+    end
+    return x
+end
+
+func _mira(b: Int, leidos: Int, largo: Int) -> String
+    if leidos < _TABLA or not (buffer_equals(b, 0, 4, "FC14") or buffer_equals(b, 0, 4, "SMOD"))
+        return "no es de Future Composer"
+    end
+    if _sitio(b, 4, largo) < _FILA or _sitio(b, 20, largo) < 64 or _sitio(b, 28, largo) < 64
+        return "está vacío o estropeado"
+    end
+    return ""
+end
+
+func fc_mira(ruta: String) -> String
+    fichero = file_open(ruta, 1005)
+    if fichero == 0
+        return "no se puede abrir"
+    end
+    motivo = "no hay memoria"
+    b = buffer_alloc(_TABLA)
+    if b != 0
+        motivo = _mira(b, file_read(fichero, b, _TABLA), file_size(ruta))
+        buffer_free(b)
+    end
+    file_close(fichero)
+    return motivo
+end
+
+func _falla(motivo: String) -> Bool
+    fc_cierra()
+    mod_error = motivo
+    return false
+end
+
+func fc_abre(ruta: String) -> Bool
+    fc_cierra()
+    _largo = file_size(ruta)
+    _fichero = file_open(ruta, 1005)
+    if _fichero == 0
+        return _falla("no se puede abrir")
+    end
+    b = buffer_alloc(_TABLA)
+    if b == 0
+        return _falla("no hay memoria")
+    end
+    motivo = _mira(b, file_read(_fichero, b, _TABLA), _largo)
+    if motivo == ""
+        _lee_cabecera(b)
+    end
+    buffer_free(b)
+    if motivo != ""
+        return _falla(motivo)
+    end
+    _d = buffer_alloc(_tope)
+    _ondas = buffer_alloc(_ONDAS * _ONDA)
+    _periodos = buffer_alloc(256)
+    if _d == 0 or _ondas == 0 or _periodos == 0
+        return _falla("no hay memoria")
+    end
+    file_seek(_fichero, 0, -1)
+    if file_read(_fichero, _d, _tope) != _tope
+        return _falla("no se puede leer")
+    end
+    _pon_periodos()
+    if not _apunta_ondas()
+        return _falla("no hay memoria")
+    end
+    mod_bytes_muestras = _muestras_n + _ondas_n
+    mod_canales = 4
+    mod_firma = "Future Composer"
+    mod_titulo = ""
+    return true
+end
+
+func _lee_cabecera(b: Int)
+    _nueva = buffer_get_byte(b, 0) == 70
+    _partitura = 100
+    if _nueva
+        _partitura = _TABLA
+    end
+    n = _sitio(b, 4, _largo)
+    if n > _largo - _partitura
+        n = _largo - _partitura
+    end
+    mod_ordenes = n / _FILA
+    if mod_ordenes < 1
+        mod_ordenes = 1
+    end
+    _patrones = _sitio(b, 8, _largo)
+    mod_patrones = _sitio(b, 12, _largo) / 64
+    _tonos = _sitio(b, 16, _largo)
+    _tonos_n = _sitio(b, 20, _largo) / 64
+    _vols = _sitio(b, 24, _largo)
+    _vols_n = _sitio(b, 28, _largo) / 64
+    _muestras_en = _sitio(b, 32, _largo)
+    _ondas_en = _sitio(b, 36, _largo)
+    # Las muestras van detrás de todo lo demás. Si no, se guarda el fichero entero.
+    _tope = _muestras_en
+    if _patrones >= _tope or _tonos >= _tope or _vols >= _tope or _partitura + mod_ordenes * _FILA > _tope
+        _tope = _largo
+    end
+end
+
+func _pon_periodos()
+    i = 0
+    while i < 128
+        p = 113
+        if i < 48
+            p = _periodos_fc[i]
+        elif i >= 60 and i < 72
+            p = _graves_fc[i - 60]
+        elif i >= 72 and i < 120
+            p = _periodos_fc[i - 72]
+        end
+        buffer_set_word(_periodos, i * 2, p)
+        i = i + 1
+    end
+end
+
+# Apunta la onda `i`, que empieza en el byte `desde` de la memoria chip. Se recorta a lo que hay: `hay` bytes.
+func _apunta(i: Int, desde: Int, largo: Int, bucle: Int, vuelve: Int, hay: Int)
+    f = _ondas + i * _ONDA
+    desde = desde & ~1
+    if desde < 0 or desde >= hay
+        desde = 0
+        largo = 0
+        vuelve = 0
+    end
+    if largo > hay - desde
+        largo = hay - desde
+    end
+    buffer_set_long(f, 0, desde)
+    buffer_set_word(f, 8, largo >> 1)
+    b = desde + (bucle & ~1)
+    if vuelve > hay - b
+        vuelve = hay - b
+    end
+    if vuelve > 2
+        buffer_set_long(f, 4, b)
+        buffer_set_word(f, 10, vuelve >> 1)
+    else
+        buffer_set_long(f, 4, SILENCIO)
+        buffer_set_word(f, 10, 1)
+    end
+end
+
+func _apunta_ondas() -> Bool
+    buffer_fill(_ondas, 0, _ONDAS * _ONDA, 0)
+    i = 0
+    n = 0
+    while i < _MUESTRAS
+        x = _palabra(40 + i * 6)
+        if x > 0
+            n = n + x * 2 + 2
+        end
+        i = i + 1
+    end
+    if n > _largo - _muestras_en
+        n = (_largo - _muestras_en) & ~1
+    end
+    _muestras_n = n
+    n = _BYTES_13
+    if _nueva
+        n = 0
+        i = 0
+        while i < 80
+            n = n + _byte(100 + i) * 2
+            i = i + 1
+        end
+    end
+    _ondas_n = n
+    hay = _muestras_n + n
+
+    juego = buffer_alloc(164)
+    if juego == 0
+        return false
+    end
+    en = 0
+    i = 0
+    while i < _MUESTRAS
+        n = _palabra(40 + i * 6) * 2
+        _apunta(i, en, n, _palabra(42 + i * 6), _palabra(44 + i * 6) * 2, hay)
+        if n > 0
+            _apunta_juego(i, en, juego, hay)
+            en = en + n + 2
+        end
+        i = i + 1
+    end
+    buffer_free(juego)
+    en = _muestras_n
+    i = 0
+    if _nueva
+        while i < 80
+            n = _byte(100 + i) * 2
+            _apunta(_MUESTRAS + i, en, n, 0, n, hay)
+            en = en + n
+            i = i + 1
+        end
+    else
+        while i < _ONDAS_13
+            n = 32
+            if (i >= 32 and i < 40) or i == 41 or i == 44 or i == 45
+                n = 16
+            elif i == 46
+                n = 128
+            end
+            _apunta(_MUESTRAS + i, en, n, 0, n, hay)
+            en = en + n
+            i = i + 1
+        end
+    end
+    return true
+end
+
+# Una muestra puede ser un juego de diez, con su índice delante.
+func _apunta_juego(i: Int, en: Int, juego: Int, hay: Int)
+    file_seek(_fichero, _muestras_en + en, -1)
+    if file_read(_fichero, juego, 164) != 164 or not buffer_equals(juego, 0, 4, "SSMP")
+        return
+    end
+    buffer_set_word(_ondas, i * _ONDA + 12, 1)
+    j = 0
+    while j < 10
+        q = 4 + j * 16
+        mas = buffer_get_long(juego, q)
+        if mas >= 0 and mas < hay
+            _apunta(_SUELTAS + i * 10 + j, en + 164 + mas, buffer_get_word(juego, q + 4) * 2,
+                buffer_get_word(juego, q + 6), buffer_get_word(juego, q + 8) * 2, hay)
+        end
+        j = j + 1
+    end
+end
+
+func fc_lee_muestras(memoria: Int) -> Bool
+    if not _lee_trozo(memoria, _muestras_en, _muestras_n)
+        return _falla("no se puede leer")
+    end
+    if _nueva
+        if not _lee_trozo(memoria + _muestras_n, _ondas_en, _ondas_n)
+            return _falla("no se puede leer")
+        end
+    else
+        _dibuja(memoria + _muestras_n)
+    end
+    file_close(_fichero)
+    _fichero = 0
+    i = 0
+    while i < _ONDAS
+        f = _ondas + i * _ONDA
+        buffer_set_long(f, 0, com_en_memoria(memoria, buffer_get_long(f, 0)))
+        buffer_set_long(f, 4, com_en_memoria(memoria, buffer_get_long(f, 4)))
+        i = i + 1
+    end
+    _silencio = com_en_memoria(memoria, SILENCIO)
+    return true
+end
+
+# Lee `n` bytes del fichero. Lo que falte, a cero.
+func _lee_trozo(memoria: Int, desde: Int, n: Int) -> Bool
+    hay = _largo - desde
+    if hay > n
+        hay = n
+    end
+    if hay < 0
+        hay = 0
+    end
+    if hay < n
+        buffer_fill(memoria, hay, n - hay, 0)
+    end
+    if hay == 0
+        return true
+    end
+    file_seek(_fichero, desde, -1)
+    return file_read(_fichero, memoria, hay) == hay
+end
+
+func fc_cierra()
+    if _fichero != 0
+        file_close(_fichero)
+        _fichero = 0
+    end
+    _d = com_suelta(_d)
+    _ondas = com_suelta(_ondas)
+    _periodos = com_suelta(_periodos)
+end
+
+# --- Las ondas de la 1.3 ---
+
+var _periodos_fc: [Int] = [
+    1712, 1616, 1524, 1440, 1356, 1280, 1208, 1140, 1076, 1016, 960, 906, 856, 808, 762, 720, 678, 640, 604, 570, 538,
+    508, 480, 453, 428, 404, 381, 360, 339, 320, 302, 285, 269, 254, 240, 226, 214, 202, 190, 180, 170, 160, 151, 143,
+    135, 127, 120, 113
+]
+var _graves_fc: [Int] = [3424, 3232, 3048, 2880, 2712, 2560, 2416, 2280, 2152, 2032, 1920, 1812]
+var _media_fc: [Int] = [192, 192, 208, 216, 224, 232, 240, 248, 0, 248, 240, 232, 224, 216, 208, 200]
+var _sueltas_fc: [Int] = [
+    69, 69, 121, 125, 122, 119, 112, 102, 97, 88, 83, 77, 44, 32, 24, 18, 4, 219, 211, 205, 198, 188, 181, 174, 168, 163,
+    157, 153, 147, 142, 139, 138,
+    69, 69, 121, 125, 122, 119, 112, 102, 91, 75, 67, 55, 44, 32, 24, 18, 4, 248, 232, 219, 207, 198, 190, 176, 168, 164,
+    158, 154, 149, 148, 141, 131,
+    0, 0, 64, 96, 127, 96, 64, 32, 0, 224, 192, 160, 128, 160, 192, 224,
+    0, 0, 64, 96, 127, 96, 64, 32, 0, 224, 192, 160, 128, 160, 192, 224
+]
+
+# Las 47 ondas que el programa llevaba dentro.
+func _dibuja(b: Int)
+    # Dieciséis triángulos a los que se les va dando la vuelta a la segunda mitad.
+    va = 0
+    k = 0
+    while k < 16
+        j = 0
+        while j < 16
+            buffer_set_byte(b, va + j, _media_fc[j])
+            x = 255
+            if j < 8
+                x = 63 - j * 8
+            elif j > 8
+                x = (j - 9) * 8 + 7
+            end
+            if j < k
+                x = 192 - j * 8
+                if j > 8
+                    x = 136 + (j - 9) * 8
+                end
+            end
+            buffer_set_byte(b, va + 16 + j, x)
+            j = j + 1
+        end
+        va = va + 32
+        k = k + 1
+    end
+    # Pulsos cada vez más estrechos.
+    while k < 32
+        x = 129
+        if k >= 30
+            x = 128
+        end
+        buffer_fill(b, va, k, x)
+        buffer_fill(b, va + k, 32 - k, 127)
+        va = va + 32
+        k = k + 1
+    end
+    k = 0
+    while k < 8
+        x = 8 - k
+        if x < 2
+            x = 2
+        end
+        buffer_fill(b, va, x, 128)
+        buffer_fill(b, va + x, 16 - x, 127)
+        va = va + 16
+        k = k + 1
+    end
+    # Una sierra lenta y una rápida.
+    sierra = va
+    buffer_set_byte(b, va, 128)
+    j = 1
+    while j < 31
+        buffer_set_byte(b, va + j, ((j - 1) * 8 + 128) & 255)
+        j = j + 1
+    end
+    buffer_set_byte(b, va + 31, 127)
+    va = va + 32
+    buffer_set_byte(b, va, 128)
+    j = 1
+    while j < 16
+        buffer_set_byte(b, va + j, ((j - 1) * 16 + 128) & 255)
+        j = j + 1
+    end
+    va = va + 16
+    j = 0
+    while j < 96
+        buffer_set_byte(b, va + j, _sueltas_fc[j])
+        j = j + 1
+    end
+    va = va + 96
+    # La última encadena la lenta y la rápida, que están seguidas.
+    j = 0
+    while j < 128
+        buffer_set_byte(b, va + j, buffer_get_byte(b, sierra + j % 48))
+        j = j + 1
+    end
+end
+
+# --- Empezar ---
+
+func _limpia(v: _VozFc, k: Int)
+    v.va = 0
+    v.nota = 0
+    v.apagada = true
+    v.vol_lista = 0
+    v.vol_va = 0
+    v.vol_cada = 1
+    v.vol_queda = 1
+    v.vol_espera = 0
+    v.volumen = 0
+    v.sube_cuanto = 0
+    v.sube_queda = 0
+    v.sube_ya = false
+    v.tono_lista = 0
+    v.tono_va = 0
+    v.tono_espera = 0
+    v.tono = 0
+    v.vib_prisa = 0
+    v.vib_hondo = 0
+    v.vib_va = 0
+    v.vib_sube = false
+    v.vib_espera = 0
+    v.dobla = 0
+    v.dobla_queda = 0
+    v.dobla_ya = false
+    v.desliza = 0
+    v.desliza_ya = false
+    v.corrido = 0
+    _pon_fila(v, k)
+end
+
+func fc_empieza()
+    _limpia(_v1, 0)
+    _limpia(_v2, 1)
+    _limpia(_v3, 2)
+    _limpia(_v4, 3)
+    _cada = 3
+    _queda = 1
+    mod_pulso = 32000
+    _mira_fila()
+end
+
+# --- Lo que dura ---
+
+func fc_mide_empieza()
+    if com_mide_empieza(1)
+        mid_us = 20000
+        mid_velocidad = 3
+        _mide_velocidad()
+    end
+end
+
+func _mide_velocidad()
+    x = _byte(_partitura + mid_orden * _FILA + 12)
+    if x > 0
+        mid_velocidad = x
+    end
+end
+
+# La siguiente fila, por donde va la primera voz, que es la que acaba la canción. Va por donde _lee().
+func fc_mide_fila()
+    p = _patrones + _byte(_partitura + mid_orden * _FILA) * 64 + mid_fila * 2
+    if mid_fila >= 32 or (_nueva and _byte(p) == 73)
+        mid_orden = mid_orden + 1
+        mid_fila = 0
+        if mid_orden >= mod_ordenes
+            com_mide_acaba()
+            return
+        end
+        _mide_velocidad()
+    end
+    com_mide_pon(mid_velocidad * mid_us)
+    mid_fila = mid_fila + 1
+end
+
+# --- El tic (dentro de la interrupción) ---
+
+# Un byte del fichero. Más allá de lo leído, 0.
+func _byte(donde: Int) -> Int
+    if donde < 0 or donde >= _tope
+        return 0
+    end
+    return buffer_get_byte(_d, donde)
+end
+
+func _con_signo(donde: Int) -> Int
+    x = _byte(donde)
+    if x > 127
+        return x - 256
+    end
+    return x
+end
+
+func _palabra(donde: Int) -> Int
+    return _byte(donde) << 8 | _byte(donde + 1)
+end
+
+# La voz `k` coge su sitio en la fila de la partitura que le toca.
+func _pon_fila(v: _VozFc, k: Int)
+    if v.va >= mod_ordenes
+        v.va = 0
+        v.acaba = true
+    end
+    p = _partitura + v.va * _FILA + k * 3
+    v.patron = _patrones + _byte(p) * 64
+    v.transporta = _con_signo(p + 1)
+    v.otro_sonido = _con_signo(p + 2)
+    v.fila = 0
+    v.va = v.va + 1
+    v.cambia = true
+end
+
+# La primera voz lleva la velocidad y el final de la canción.
+func _mira_fila()
+    if _v1.cambia
+        x = _byte(_partitura + (_v1.va - 1) * _FILA + 12)
+        if x > 0
+            _cada = x
+        end
+        if _v1.acaba
+            mod_acabada = true
+        end
+    end
+    _v1.cambia = false
+    _v1.acaba = false
+    mod_orden = _v1.va - 1
+    mod_velocidad = _cada
+end
+
+# Se calla hasta que haya otra onda.
+func _apaga(v: _VozFc, c: Canal)
+    v.apagada = true
+    c.p_nota = 1
+    c.p_dir = _silencio
+    c.p_largo = 1
+    c.p_sigue = 1
+    c.p_bdir = _silencio
+    c.p_blargo = 1
+end
+
+# Pone una onda. Con `corta`, desde su principio y ya; si no, cuando acabe la vuelta que suena.
+func _pon_onda(v: _VozFc, c: Canal, cual: Int, corta: Bool)
+    f = _ondas + cual * _ONDA
+    if corta
+        n = buffer_get_word(f, 8)
+        if n == 0
+            _apaga(v, c)
+            return
+        end
+        v.apagada = false
+        c.p_nota = 1
+        c.p_dir = buffer_get_long(f, 0)
+        c.p_largo = n
+    elif v.apagada
+        return
+    end
+    c.p_sigue = 1
+    c.p_bdir = buffer_get_long(f, 4)
+    c.p_blargo = buffer_get_word(f, 10)
+end
+
+# Lee la nota que toca en la voz `k`.
+func _lee(v: _VozFc, c: Canal, k: Int)
+    if v.fila >= 32 or (_nueva and _byte(v.patron + v.fila * 2) == 73)
+        _pon_fila(v, k)
+    end
+    p = v.patron + v.fila * 2
+    nota = _byte(p)
+    dato = _byte(p + 1)
+    v.fila = v.fila + 1
+    if nota > 0
+        v.corrido = 0
+        v.desliza = 0
+    end
+    if dato & 192 != 0
+        v.desliza = 0
+        v.desliza_ya = false
+        if dato & 128 != 0
+            v.desliza = _byte(p + 3)
+        end
+    end
+    if nota & 127 == 0
+        return
+    end
+    v.nota = nota & 127
+    _apaga(v, c)
+    # Un sonido que no está en la lista no suena.
+    cual = (dato & 63) + v.otro_sonido
+    if cual < 0 or cual >= _vols_n
+        v.vol_lista = 0
+        return
+    end
+    l = _vols + cual * 64
+    x = _byte(l)
+    if x == 0
+        x = 256
+    end
+    v.vol_cada = x
+    v.vol_queda = x
+    v.vol_espera = 0
+    v.vol_lista = l + 5
+    v.vol_va = 0
+    x = _byte(l + 1)
+    if x >= _tonos_n
+        x = 0
+    end
+    v.tono_lista = _tonos + x * 64
+    v.tono_va = 0
+    v.tono_espera = 0
+    v.tono = 0
+    v.vib_prisa = _byte(l + 2)
+    v.vib_hondo = _byte(l + 3)
+    v.vib_va = v.vib_hondo
+    v.vib_sube = false
+    v.vib_espera = _byte(l + 4)
+end
+
+func _ordenes_de_tono(v: _VozFc, c: Canal)
+    vueltas = 0
+    while vueltas < 64
+        vueltas = vueltas + 1
+        if v.tono_espera > 0
+            v.tono_espera = v.tono_espera - 1
+            return
+        end
+        p = v.tono_lista + v.tono_va
+        que = _byte(p)
+        if que == 225
+            return
+        end
+        if que == 224
+            v.tono_va = _byte(p + 1) & 63
+            p = v.tono_lista + v.tono_va
+            que = _byte(p)
+        end
+        otra = false
+        if que > 225
+            x = _byte(p + 1)
+            y = _byte(p + 2)
+            if que == 226 or que == 228
+                if x < _SUELTAS and (_nueva or x < _MUESTRAS + _ONDAS_13)
+                    _pon_onda(v, c, x, que == 226)
+                end
+                if que == 226
+                    v.vol_va = 0
+                    v.vol_queda = 1
+                end
+                v.tono_va = v.tono_va + 2
+            elif que == 233
+                # Las que no se apuntaron tienen largo 0 y callan; las de una muestra que no es un juego, nada.
+                if x < 10 and y < 10 and _es_juego(x)
+                    _pon_onda(v, c, _SUELTAS + x * 10 + y, true)
+                end
+                v.vol_va = 0
+                v.vol_queda = 1
+                v.tono_va = v.tono_va + 3
+            elif que == 231
+                if x >= _tonos_n
+                    x = 0
+                end
+                v.tono_lista = _tonos + x * 64
+                v.tono_va = 0
+                otra = true
+            elif que == 232
+                v.tono_espera = x
+                v.tono_va = v.tono_va + 2
+                otra = true
+            elif que == 227
+                v.vib_prisa = x
+                v.vib_hondo = y
+                v.tono_va = v.tono_va + 3
+            elif que == 234 and _nueva
+                v.dobla = _con_signo(p + 1)
+                v.dobla_queda = y
+                v.tono_va = v.tono_va + 3
+            end
+        end
+        if not otra
+            v.tono = _con_signo(v.tono_lista + v.tono_va)
+            v.tono_va = v.tono_va + 1
+            return
+        end
+    end
+end
+
+func _es_juego(i: Int) -> Bool
+    return buffer_get_word(_ondas, i * _ONDA + 12) != 0
+end
+
+# Un paso de la subida o bajada seguida del volumen, que avanza un tic sí y otro no.
+func _sube_volumen(v: _VozFc)
+    v.sube_ya = not v.sube_ya
+    if v.sube_ya
+        v.sube_queda = v.sube_queda - 1
+        v.volumen = v.volumen + v.sube_cuanto
+        if v.volumen < 0
+            v.volumen = 0
+            v.sube_queda = 0
+        elif v.volumen > 64
+            v.volumen = 64
+            v.sube_queda = 0
+        end
+    end
+end
+
+func _ordenes_de_volumen(v: _VozFc)
+    if v.vol_espera > 0
+        v.vol_espera = v.vol_espera - 1
+        return
+    end
+    if v.sube_queda > 0
+        _sube_volumen(v)
+        return
+    end
+    if v.vol_queda > 0
+        v.vol_queda = v.vol_queda - 1
+    end
+    if v.vol_queda > 0
+        return
+    end
+    v.vol_queda = v.vol_cada
+    vueltas = 0
+    while vueltas < 64
+        vueltas = vueltas + 1
+        p = v.vol_lista + v.vol_va
+        que = _byte(p)
+        if que == 225
+            return
+        elif que == 232
+            v.vol_espera = _byte(p + 1)
+            v.vol_va = v.vol_va + 2
+            if v.vol_espera > 0
+                v.vol_espera = v.vol_espera - 1
+                return
+            end
+        elif que == 234 and _nueva
+            v.sube_cuanto = _con_signo(p + 1)
+            v.sube_queda = _byte(p + 2)
+            v.vol_va = v.vol_va + 3
+            if v.sube_queda > 0
+                _sube_volumen(v)
+            end
+            return
+        elif que == 224
+            x = (_byte(p + 1) & 63) - 5
+            if x < 0
+                x = 0
+            end
+            v.vol_va = x
+        else
+            v.volumen = que
+            v.vol_va = v.vol_va + 1
+            return
+        end
+    end
+end
+
+# Con lo que han dicho las dos listas, el periodo y el volumen.
+func _termina(v: _VozFc, c: Canal)
+    n = v.tono
+    if n >= 0
+        n = n + v.nota + v.transporta
+    end
+    n = n & 127
+    p = buffer_get_word(_periodos, n * 2)
+    if v.vib_espera > 0
+        v.vib_espera = v.vib_espera - 1
+    else
+        if v.vib_sube
+            v.vib_va = v.vib_va + v.vib_prisa
+            if v.vib_va > v.vib_hondo * 2
+                v.vib_va = v.vib_hondo * 2
+                v.vib_sube = false
+            end
+        else
+            v.vib_va = v.vib_va - v.vib_prisa
+            if v.vib_va < 0
+                v.vib_va = 0
+                v.vib_sube = true
+            end
+        end
+        x = v.vib_va - v.vib_hondo
+        # Cuanto más grave la nota, más se mueve.
+        if x != 0
+            k = n * 2 + 160
+            while k < 256
+                x = x * 2
+                k = k + 24
+            end
+            p = p + x
+        end
+    end
+    if v.dobla_queda > 0
+        v.dobla_ya = not v.dobla_ya
+        if v.dobla_ya
+            v.dobla_queda = v.dobla_queda - 1
+            v.corrido = v.corrido - v.dobla
+        end
+    end
+    if v.desliza > 0
+        v.desliza_ya = not v.desliza_ya
+        if v.desliza_ya
+            # La 1.3 desliza el doble.
+            x = v.desliza & 31
+            if not _nueva
+                x = x * 2
+            end
+            if v.desliza > 31
+                v.corrido = v.corrido + x
+            else
+                v.corrido = v.corrido - x
+            end
+        end
+    end
+    c.p_periodo = com_entre(p + v.corrido, 113, 3424)
+    c.p_vol = com_entre(v.volumen, 0, 64)
+end
+
+func _anda(v: _VozFc, c: Canal)
+    # Hasta su primera nota, una voz no tiene listas que seguir.
+    if v.vol_lista > 0
+        _ordenes_de_tono(v, c)
+        _ordenes_de_volumen(v)
+        _termina(v, c)
+    end
+end
+
+func fc_tic()
+    _queda = _queda - 1
+    if _queda <= 0
+        _lee(_v1, mod_c1, 0)
+        _mira_fila()
+        mod_fila = _v1.fila - 1
+        _lee(_v2, mod_c2, 1)
+        _lee(_v3, mod_c3, 2)
+        _lee(_v4, mod_c4, 3)
+        _queda = _cada
+    end
+    _anda(_v1, mod_c1)
+    _anda(_v2, mod_c2)
+    _anda(_v3, mod_c3)
+    _anda(_v4, mod_c4)
+end
