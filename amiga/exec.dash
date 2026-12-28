@@ -1,0 +1,54 @@
+# Las llamadas a exec que hacen falta y que Dash no trae: memoria chip, dispositivos, recursos y puertos.
+# Los números son los desplazamientos de exec.library (NDK 3.x).
+
+const MEMF_CHIP = 0x2
+const MEMF_CLEAR = 0x10000
+
+asm func exec_pide_memoria(n: Int, clase: Int) -> Int in d0 = n, d1 = clase uses a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -198(a6)            ; AllocMem
+end
+
+asm func exec_suelta_memoria(donde: Int, n: Int) in a1 = donde, d0 = n uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -210(a6)            ; FreeMem
+end
+
+asm func exec_crea_puerto() -> Int uses d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -666(a6)            ; CreateMsgPort
+end
+
+asm func exec_borra_puerto(puerto: Int) in a0 = puerto uses d0/d1/a1/a6
+    move.l  SysBase,a6
+    jsr     -672(a6)            ; DeleteMsgPort
+end
+
+asm func exec_crea_peticion(puerto: Int, n: Int) -> Int in a0 = puerto, d0 = n uses d1/a1/a6
+    move.l  SysBase,a6
+    jsr     -654(a6)            ; CreateIORequest
+end
+
+asm func exec_borra_peticion(peticion: Int) in a0 = peticion uses d0/d1/a1/a6
+    move.l  SysBase,a6
+    jsr     -660(a6)            ; DeleteIORequest
+end
+
+# 0 si se abrió.
+asm func exec_abre_dispositivo(nombre: String, unidad: Int, peticion: Int) -> Int in a0 = nombre, d0 = unidad, a1 = peticion uses d1/a6
+    moveq   #0,d1
+    move.l  SysBase,a6
+    jsr     -444(a6)            ; OpenDevice
+    ext.w   d0
+    ext.l   d0
+end
+
+asm func exec_cierra_dispositivo(peticion: Int) in a1 = peticion uses d0/d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -450(a6)            ; CloseDevice
+end
+
+asm func exec_abre_recurso(nombre: String) -> Int in a1 = nombre uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -498(a6)            ; OpenResource
+end

@@ -1,0 +1,43 @@
+# Le manda un Ctrl-C al programa que corre de fondo (el de Run) pasados unos tics: para probar que Chipnotik lo suelta
+# todo. Lo usa pruebas/convive.py.
+#
+#     corta [tics] [no]
+#
+# Con "no" solo espera y dice la memoria libre.
+asm func corta_fondo() -> Int uses d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -132(a6)            ; Forbid
+    lea     .nombre(pc),a1
+    jsr     -294(a6)            ; FindTask
+    move.l  d0,-(sp)
+    beq.s   .nadie
+    move.l  d0,a1
+    move.l  #$1000,d0           ; SIGBREAKF_CTRL_C
+    jsr     -324(a6)            ; Signal
+.nadie:
+    jsr     -138(a6)            ; Permit
+    move.l  (sp)+,d0
+    bra.s   .fin
+.nombre:
+    dc.b    "Background CLI",0
+    even
+.fin:
+end
+
+Main
+    espera = 100
+    if arg_count() > 0
+        espera = Int(arg(0))
+    end
+    time_delay(espera)
+    if arg_count() > 1
+        Print "sin cortar"
+    elif corta_fondo() != 0
+        Print "cortado"
+    else
+        Print "no hay nadie de fondo"
+    end
+    # Que le dé tiempo a cerrar.
+    time_delay(50)
+    Print "chip #{mem_chip_free()} total #{mem_total()}"
+end

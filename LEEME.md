@@ -9,8 +9,10 @@ ordenadores y consolas de 8 y 16 bits.
 
 ## Cómo va
 
-Acaba de empezar: todavía no hay nada que descargar. Lo primero es que suene un módulo Protracker por Paula. Los pasos están en
-[docs/PLAN.md](docs/PLAN.md).
+Acaba de empezar: todavía no hay nada que descargar. Toca por Paula módulos de ProTracker de cuatro canales, desde el Shell
+(`Chipnotik cancion.mod`), y de momento solo se ha probado en Amigas emulados. Los pasos están en [docs/PLAN.md](docs/PLAN.md).
+
+Para compilarlo, con [Dash](https://github.com/FreeMEM/dash): `dash chipnotik.dash -o build/Chipnotik`.
 
 ## Qué hará
 

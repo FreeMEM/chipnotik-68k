@@ -11,3 +11,18 @@ Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik]
 - Los ficheros que se abren no son de fiar: se comprueba todo índice y toda longitud, y se prueba con copias estropeadas. Aquí un fallo cuelga el ordenador entero.
 - La música suena con el sistema en marcha: los canales se piden a `audio.device` y al salir se devuelve todo.
 - Se prueba sin ventana y sin sonido en FS-UAE con `tools/emu_run.py` de Dash. Un compilado que no se ha ejecutado no está probado, y lo que solo se ha visto en el emulador se dice así.
+- Lo que se llama desde `paula_fase` corre en una interrupción: nada de textos, listas, memoria ni llamadas al sistema. Una función que recibe un `Canal` no cambia variables globales. Lo vigila `pruebas/interrupcion.py`.
+
+## Qué hay
+
+- `chipnotik.dash`: el programa. `musica/protracker.dash`: lector y motor, sin tocar la máquina. `amiga/paula.dash`: los canales, el reloj de la CIA-B y la interrupción. `amiga/exec.dash`: las llamadas a exec que faltan en Dash.
+
+## Pruebas
+
+Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de Pacto) y las variables del emulador de Dash (`DASH_KICKSTART`, `DASH_KICKSTART_A500`, `DASH_EMU_SYS`). Los módulos los pone cada uno; `pruebas/hace_mod.py` los hace al azar. La primera vez, una sola `compara.py`, que compila; después se pueden repartir.
+
+- `pruebas/compara.py CARPETA`: el motor, tic a tic contra el de Chipnotik. Con `--amiga`, el compilado para 68000 contra el del PC.
+- `pruebas/aguanta.py cancion.mod`: copias rotas, vigilando cada acceso a memoria.
+- `pruebas/interrupcion.py`: que nada de la interrupción pida memoria.
+- `pruebas/convive.py build/Chipnotik larga.mod corta.mod`: canales cogidos, Ctrl-C y memoria devuelta.
+- `pruebas/amiga.py [--maquina a500] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123.

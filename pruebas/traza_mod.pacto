@@ -1,0 +1,60 @@
+module pruebas.traza_mod level 1
+
+use musica.fichero
+use musica.mod
+use musica.motor_xm
+
+// Escribe lo que hace el motor de Chipnotik en cada tic de un módulo, para compararlo con el de Dash
+// (pruebas/compara.py). No se construye aquí: compara.py lo pone junto a las fuentes de Chipnotik.
+//
+// Lee nombres de fichero (dentro de --root) hasta una línea vacía. De cada uno, una línea "M" y luego una por tic:
+// pulsos por minuto, si ya acabó y si el filtro está encendido; y por cada canal, periodo, volumen, si la voz sigue
+// sonando y, si empieza una nota, "n" con la muestra y el byte desde el que suena.
+
+fn si(b: Bool) -> Text { if b { "1" } else { "0" } }
+
+fn main(c: Key[Console], disco: Key[FsRead]) -> Result[(), Text] effects { console.print, console.read, fs.read, alloc } {
+    let mut sigue = true;
+    while sigue {
+        let nombre = c.read_line().unwrap_or("");
+        if nombre.is_empty() { sigue = false; } else {
+            match fichero.lee(ref disco, ref nombre) {
+                Err(e) => { c.print("ERROR no se lee"); let _e = e; },
+                Ok(d) => {
+                    match mod.leer(ref d) {
+                        None => { c.print("ERROR no es un MOD"); },
+                        Some(m) => {
+                            c.print("M " + m.canales.to_text() + " " + m.ordenes.len().to_text() + " " + m.patrones.len().to_text());
+                            let mut e = motor_xm.nuevo(ref m, 44100);
+                            let mut n: U64 = 0;
+                            while n < 30000 and not e.acabada {
+                                // `empieza` pone a cero el volumen de la voz: así se ve qué notas empiezan en este tic.
+                                for i in 0..m.canales { e.voces[i].izq = 7.0; }
+                                let pulso = e.tempo;
+                                let _uno = motor_xm.avanza(ref m, mut e, 1);
+                                let mut s = "T " + pulso.to_text() + " " + si(e.acabada) + " " + si(e.led);
+                                for i in 0..m.canales {
+                                    let v = ref e.voces[i];
+                                    // Del paso de la voz al periodo del Amiga: 3546895 / hercios, redondeado.
+                                    let hz = v.paso.to_f64() * 44100.0 / 4294967296.0;
+                                    let periodo: I64 = if hz > 0.01 { (3546895.0 / hz + 0.5).to_i64() } else { 0 };
+                                    let vol: I64 = ((v.a_izq + v.a_der).to_f64() * 64.0 + 0.5).to_i64();
+                                    s = s + "|" + periodo.to_text() + " " + vol.to_text() + " " + si(v.activa);
+                                    if v.izq.to_f64() < 1.0 {
+                                        let va: U64 = if v.pos > v.paso { (v.pos - v.paso + 2147483648) >> 32 } else { 0 };
+                                        s = s + " n" + e.canales[i].muestra.to_text() + "," + va.to_text();
+                                    }
+                                }
+                                c.print(s);
+                                n += 1;
+                                let falta = e.quedan;
+                                let _resto = motor_xm.avanza(ref m, mut e, falta);
+                            }
+                        },
+                    }
+                },
+            }
+        }
+    }
+    Ok(())
+}

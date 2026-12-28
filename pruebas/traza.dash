@@ -1,0 +1,100 @@
+# Escribe lo que el motor le pondría a Paula en cada tic de un módulo, sin tocar el chip: para compararlo con Chipnotik
+# (pruebas/compara.py). Corre igual en el PC (./dash --linux) y en el Amiga.
+#
+#     traza cancion.mod [tics] [suma]
+#
+# Con "suma" solo escribe cuántos tics hizo y una suma de control de todo, que tiene que salir igual en el PC y en el
+# Amiga: escribirlo entero en un Amiga tarda mucho.
+#
+# Una línea por tic: pulsos por minuto, posición, fila, si ya acabó y si el filtro está encendido; y por cada canal,
+# periodo, volumen y, si empieza una nota, "n" con dónde y cuántas palabras; si cambia lo que viene detrás, "b" con lo
+# mismo. Las direcciones son desde la primera muestra; el silencio cae justo detrás de la última.
+import "../musica/protracker.dash"
+
+var memoria: Int = 0
+
+func canal(c: Canal) -> String
+    s = "|#{c.p_periodo} #{c.p_vol}"
+    if c.p_nota != 0
+        s = s + " n#{c.p_dir - memoria},#{c.p_largo}"
+    end
+    if c.p_sigue != 0
+        s = s + " b#{c.p_bdir - memoria},#{c.p_blargo}"
+    end
+    c.p_nota = 0
+    c.p_sigue = 0
+    return s
+end
+
+var suma: Int = 1
+
+func apunta(x: Int)
+    suma = (suma * 31 + x + 1) & 0xFFFFFF
+end
+
+func suma_canal(c: Canal)
+    apunta(c.p_periodo)
+    apunta(c.p_vol)
+    if c.p_nota != 0
+        apunta(c.p_dir - memoria)
+        apunta(c.p_largo)
+    end
+    if c.p_sigue != 0
+        apunta(c.p_bdir - memoria)
+        apunta(c.p_blargo)
+    end
+    c.p_nota = 0
+    c.p_sigue = 0
+end
+
+func si(b: Bool) -> Int
+    if b
+        return 1
+    end
+    return 0
+end
+
+Main
+    if arg_count() < 1
+        Print "uso: traza cancion.mod [tics]"
+        program_exit(10)
+    end
+    tope = 30000
+    if arg_count() > 1
+        tope = Int(arg(1))
+    end
+    if not mod_abre(arg(0))
+        Print "ERROR " + mod_error
+        program_exit(5)
+    end
+    memoria = buffer_alloc(mod_bytes_muestras + 2)
+    if memoria == 0 or not mod_lee_muestras(memoria)
+        Print "ERROR al leer las muestras"
+        program_exit(5)
+    end
+    Print "M #{mod_canales} #{mod_ordenes} #{mod_patrones} #{mod_bytes_muestras}"
+    mod_empieza()
+    entera = arg_count() < 3
+    n = 0
+    while n < tope and not mod_acabada
+        mod_tic()
+        n = n + 1
+        if entera
+            s = "T #{mod_pulso} #{si(mod_acabada)} #{si(mod_filtro)}"
+            s = s + canal(mod_c1) + canal(mod_c2) + canal(mod_c3) + canal(mod_c4)
+            Print s
+        else
+            apunta(mod_pulso)
+            apunta(si(mod_filtro))
+            suma_canal(mod_c1)
+            suma_canal(mod_c2)
+            suma_canal(mod_c3)
+            suma_canal(mod_c4)
+        end
+    end
+    if not entera
+        Print "S #{n} #{suma}"
+    end
+    mod_cierra()
+    buffer_free(memoria)
+end

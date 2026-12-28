@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Hace módulos de prueba: al azar, con todos los efectos, o estropeando uno que ya existe.
+
+    pruebas/hace_mod.py azar   semilla sale.mod [posiciones]
+    pruebas/hace_mod.py rompe  semilla entra.mod sale.mod
+
+Los del azar llevan notas de las tres octavas, las dieciséis afinaciones, bucles de todas las clases (también en el
+principio), muestras vacías y cualquier efecto con cualquier valor. Los rotos cambian bytes sueltos, sobre todo de la
+cabecera, y a veces cortan el fichero.
+"""
+
+import random
+import struct
+import sys
+
+PERIODOS = [856, 808, 762, 720, 678, 640, 604, 570, 538, 508, 480, 453, 428, 404, 381, 360, 339, 320, 302, 285, 269,
+            254, 240, 226, 214, 202, 190, 180, 170, 160, 151, 143, 135, 127, 120, 113]
+
+
+def azar(semilla: int, posiciones: int = 6) -> bytes:
+    r = random.Random(semilla)
+    fichas, datos = b"", b""
+    for i in range(31):
+        n = 0 if i % 8 == 7 else r.choice([64, 200, 1000, 3000])   # en palabras
+        bucle = r.choice(["no", "entero", "principio", "final"]) if n else "no"
+        ini, largo = {"no": (0, 1), "entero": (0, n), "principio": (0, max(2, n // 3)),
+                      "final": (n // 2, n - n // 2)}[bucle]
+        onda = r.choice([16, 32, 64])
+        datos += bytes(((k % onda) * 200 // onda - 100) & 255 for k in range(n * 2))
+        fichas += f"muestra {i + 1}".encode().ljust(22, b"\0") + struct.pack(">HBBHH", n, i % 16, r.randrange(20, 65), ini, largo)
+    patrones = b""
+    for p in range(posiciones):
+        for fila in range(64):
+            for c in range(4):
+                nota = r.choice(PERIODOS) if r.random() < 0.4 else 0
+                ins = r.randrange(1, 32) if r.random() < 0.4 else 0
+                e, x = (r.randrange(16), r.randrange(256)) if r.random() < 0.6 else (0, 0)
+                # Los saltos y los tempos, de vez en cuando y sin dejar la canción en nada.
+                if e == 11 or (e == 15 and x == 0) or (e == 13 and r.random() < 0.9):
+                    e = 0
+                if e == 15 and x < 32:
+                    x = r.randrange(1, 12)
+                if e == 14 and x >> 4 == 6 and r.random() < 0.7:
+                    x = 0x60 | r.randrange(3)
+                patrones += bytes([(ins & 240) | (nota >> 8), nota & 255, ((ins & 15) << 4) | e, x])
+    orden = bytes(range(posiciones)).ljust(128, b"\0")
+    return (f"azar {semilla}".encode().ljust(20, b"\0") + fichas + bytes([posiciones, 127]) + orden + b"M.K." + patrones
+            + datos)
+
+
+def rompe(semilla: int, d: bytes) -> bytes:
+    r = random.Random(semilla)
+    b = bytearray(d)
+    for _ in range(r.choice([1, 5, 40, 300])):
+        donde = r.randrange(20, 1084) if r.random() < 0.6 else r.randrange(20, len(b))
+        # La firma se deja casi siempre: sin ella no se abre, y no se prueba nada.
+        if 1080 <= donde < 1084 and r.random() < 0.95:
+            continue
+        b[donde] = r.choice([0, 1, 127, 128, 255, r.randrange(256)])
+    if r.random() < 0.4:
+        b = b[:r.randrange(1000, len(b))]
+    return bytes(b)
+
+
+if __name__ == "__main__":
+    que, semilla = sys.argv[1], int(sys.argv[2])
+    if que == "azar":
+        open(sys.argv[3], "wb").write(azar(semilla, *(int(x) for x in sys.argv[4:5])))
+    else:
+        open(sys.argv[4], "wb").write(rompe(semilla, open(sys.argv[3], "rb").read()))

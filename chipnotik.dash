@@ -1,0 +1,83 @@
+# Chipnotik para AmigaOS 3.x: toca un módulo de ProTracker desde el Shell.
+#
+#     Chipnotik cancion.mod [REPITE] [MIDE]
+#
+# Suena hasta que acaba o llega un Ctrl-C. Con REPITE vuelve a empezar. Con MIDE, al salir dice cuánto trabajo ha dado.
+import "musica/protracker.dash"
+import "amiga/exec.dash"
+import "amiga/paula.dash"
+
+var chip: Int = 0
+var chip_bytes: Int = 0
+
+# Devuelve todo lo pedido y acaba con ese código.
+func acaba(codigo: Int)
+    paula_cierra()
+    if chip != 0
+        exec_suelta_memoria(chip, chip_bytes)
+        chip = 0
+    end
+    mod_cierra()
+    program_exit(codigo)
+end
+
+func fallo(que: String, motivo: String)
+    Print "Chipnotik: #{que}: #{motivo}"
+    acaba(10)
+end
+
+Main
+    ruta = ""
+    mide = false
+    i = 0
+    while i < arg_count()
+        a = str_upper(arg(i))
+        if a == "REPITE"
+            paula_repite = true
+        elif a == "MIDE"
+            mide = true
+        elif ruta == ""
+            ruta = arg(i)
+        end
+        i = i + 1
+    end
+    if ruta == ""
+        Print "uso: Chipnotik cancion.mod [REPITE] [MIDE]"
+        acaba(10)
+    end
+
+    if not mod_abre(ruta)
+        fallo(ruta, mod_error)
+    end
+    # Dos bytes más, a cero, para el silencio.
+    chip_bytes = mod_bytes_muestras + 2
+    chip = exec_pide_memoria(chip_bytes, MEMF_CHIP | MEMF_CLEAR)
+    if chip == 0
+        fallo(ruta, "no caben las muestras: hacen falta #{chip_bytes >> 10} KB de memoria chip seguidos")
+    end
+    if not mod_lee_muestras(chip)
+        fallo(ruta, mod_error)
+    end
+    if mod_aviso != ""
+        Print "Chipnotik: aviso: " + mod_aviso
+    end
+    if not paula_abre()
+        fallo("no puede sonar", paula_error)
+    end
+    Print "#{mod_titulo} (#{mod_firma}, #{mod_ordenes} posiciones)"
+
+    paula_toca()
+    empezo = time_ms()
+    while not paula_acabada and not break_check()
+        time_delay(5)
+    end
+    if mide
+        ms = time_ms() - empezo
+        if ms > 0 and paula_tics > 0
+            # 709 pulsos por milésima de segundo.
+            Print "#{paula_tics} tics en #{ms} ms; calcular se lleva el #{paula_suma / 7 / ms}.#{paula_suma * 10 / 7 / ms % 10} % del tiempo"
+            Print "un cálculo, #{paula_suma / paula_tics * 1000 / 709} us de media y #{paula_calculo * 1000 / 709} el peor; la interrupción más tardía, #{paula_tarde * 1000 / 709} us"
+        end
+    end
+    acaba(0)
+end

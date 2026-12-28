@@ -1,0 +1,386 @@
+# Toca en Paula, con el sistema en marcha, lo que decide musica/protracker.dash.
+#
+# Los cuatro canales se piden a audio.device, y mientras son nuestros se escribe en sus registros. El compás lo lleva un
+# reloj de la CIA-B, pedido a ciab.resource: así vale cualquier tempo, y no solo los múltiplos de la imagen.
+#
+# Cada tic son tres interrupciones del mismo reloj, porque Paula no se entera de las cosas a la vez:
+#
+#   0. Se apagan los canales con nota nueva y se pone todo lo de este tic.
+#   1. Ya han callado (la nota más grave tarda medio milisegundo): se encienden.
+#   2. Ya han cogido la muestra: se pone lo que viene detrás, que es su bucle o silencio. Y con todo el tiempo que queda
+#      hasta el tic siguiente, se calcula lo que hará.
+#
+# El reloj no se para nunca: cada interrupción deja puesto lo que durará el intervalo de después, así que el compás no se
+# va aunque alguna llegue tarde.
+import "exec.dash"
+import "../musica/protracker.dash"
+
+const DMACON = 0xDFF096
+const ADKCON = 0xDFF09E
+const ADKCONR = 0xDFF010
+const CANAL_1 = 0xDFF0A0
+const CANAL_2 = 0xDFF0B0
+const CANAL_3 = 0xDFF0C0
+const CANAL_4 = 0xDFF0D0
+const PON = 0x8000
+const LOS_CUATRO = 15
+
+# En pulsos del reloj de la CIA, 709379 por segundo en PAL: 0,99 y 0,28 milésimas de segundo.
+const CALLAN = 700
+const COGEN = 200
+
+# struct IOAudio (devices/audio.h).
+const TAM_IOAUDIO = 68
+const IO_PRIORIDAD = 9
+const IO_DATOS = 34
+const IO_LARGO = 38
+# La más alta: nadie nos quita los canales a media canción.
+const PRIORIDAD = 127
+
+# Si al acabar la canción vuelve a empezar.
+var paula_repite: Bool = false
+var paula_acabada: Bool = false
+var paula_error: String = ""
+# Para medir: tics hechos y, en pulsos del reloj, lo que han tardado todos los cálculos, el peor de ellos y la
+# interrupción que más ha tardado en llegar.
+var paula_tics: Int = 0
+var paula_suma: Int = 0
+var paula_calculo: Int = 0
+var paula_tarde: Int = 0
+
+var _puerto: Int = 0
+var _peticion: Int = 0
+var _abierto: Bool = false
+var _apunte: Int = 0
+var _cia: Int = 0
+var _servidor: Int = 0
+var _reloj: Int = -1
+var _bajo: Int = 0
+var _alto: Int = 0
+var _mando: Int = 0
+var _pulsos: Int = 0
+var _paso: Int = 0
+var _nuevas: Int = 0
+var _tic_dura: Int = 0
+var _pulso_visto: Int = 0
+var _callada: Bool = false
+var _filtro: Bool = false
+var _filtro_antes: Bool = false
+var _adkcon_antes: Int = 0
+
+# --- El filtro de agudos: el bit 1 de la CIA-A, al revés ---
+
+asm func _filtro_si()
+    bclr    #1,$bfe001
+end
+
+asm func _filtro_no()
+    bset    #1,$bfe001
+end
+
+func _pon_filtro(si: Bool)
+    _filtro = si
+    if si
+        _filtro_si()
+    else
+        _filtro_no()
+    end
+end
+
+# --- El reloj ---
+
+# Pone una interrupción para el reloj `cual` (0 el A, 1 el B). Da 0 si era libre.
+asm func _pide_reloj(cia: Int, cual: Int, servidor: Int) -> Int in a0 = cia, d0 = cual, a1 = servidor uses d1/a6
+    move.l  a0,a6
+    jsr     -6(a6)              ; AddICRVector
+end
+
+asm func _suelta_reloj(cia: Int, cual: Int, servidor: Int) in a0 = cia, d0 = cual, a1 = servidor uses d1/a6
+    move.l  a0,a6
+    jsr     -12(a6)             ; RemICRVector
+end
+
+# Olvida una interrupción que quedara apuntada de antes.
+asm func _olvida(cia: Int, mascara: Int) in a0 = cia, d0 = mascara uses d1/a1/a6
+    move.l  a0,a6
+    jsr     -24(a6)             ; SetICR
+end
+
+# Lo que durará el intervalo que empieza cuando acabe el de ahora.
+func _luego(pulsos: Int)
+    n = pulsos - 1
+    poke_byte(_bajo, n & 255)
+    poke_byte(_alto, n >> 8)
+end
+
+# Los pulsos que le quedan al intervalo de ahora.
+func _quedan() -> Int
+    a = peek_byte(_alto)
+    b = peek_byte(_bajo)
+    c = peek_byte(_alto)
+    if a != c
+        # Cambió mientras se leía.
+        b = peek_byte(_bajo)
+    end
+    return (c << 8) | b
+end
+
+func _pon_voz(c: Canal, r: Int)
+    if c.p_nota != 0
+        poke_long(r, c.p_dir)
+        poke_word(r + 4, c.p_largo)
+    end
+    # Paula no llega a leer más deprisa: lo que no cabe suena una octava más abajo. El 0 es lo más grave que hay.
+    p = c.p_periodo
+    while p > 0 and p < 108
+        p = p << 1
+    end
+    poke_word(r + 6, p)
+    poke_word(r + 8, c.p_vol)
+end
+
+func _pon_sigue(c: Canal, r: Int)
+    if c.p_sigue != 0
+        poke_long(r, c.p_bdir)
+        poke_word(r + 4, c.p_blargo)
+        c.p_sigue = 0
+    end
+    c.p_nota = 0
+end
+
+func _calla()
+    poke_word(DMACON, LOS_CUATRO)
+    poke_word(CANAL_1 + 8, 0)
+    poke_word(CANAL_2 + 8, 0)
+    poke_word(CANAL_3 + 8, 0)
+    poke_word(CANAL_4 + 8, 0)
+end
+
+# Calcula el tic que viene. Si la canción ha acabado, ya no suena.
+func _calcula()
+    mod_tic()
+    if mod_acabada
+        if paula_repite
+            mod_acabada = false
+            mod_olvida_visto()
+        else
+            _callada = true
+            paula_acabada = true
+        end
+    end
+    if mod_pulso != _pulso_visto
+        _pulso_visto = mod_pulso
+        _tic_dura = _pulsos / mod_pulso
+    end
+end
+
+# Una interrupción del reloj.
+func paula_fase()
+    if _paso == 0
+        _luego(COGEN)
+        _paso = 1
+        tarde = CALLAN - _quedan()
+        if tarde > paula_tarde
+            paula_tarde = tarde
+        end
+        if _callada
+            _calla()
+            return
+        end
+        _nuevas = 0
+        if mod_c1.p_nota != 0
+            _nuevas = 1
+        end
+        if mod_c2.p_nota != 0
+            _nuevas = _nuevas | 2
+        end
+        if mod_c3.p_nota != 0
+            _nuevas = _nuevas | 4
+        end
+        if mod_c4.p_nota != 0
+            _nuevas = _nuevas | 8
+        end
+        if _nuevas != 0
+            poke_word(DMACON, _nuevas)
+        end
+        _pon_voz(mod_c1, CANAL_1)
+        _pon_voz(mod_c2, CANAL_2)
+        _pon_voz(mod_c3, CANAL_3)
+        _pon_voz(mod_c4, CANAL_4)
+        if mod_filtro != _filtro
+            _pon_filtro(mod_filtro)
+        end
+        return
+    end
+    resto = _tic_dura - CALLAN - COGEN
+    if _paso == 1
+        _luego(resto)
+        _paso = 2
+        if _nuevas != 0 and not _callada
+            poke_word(DMACON, PON | _nuevas)
+        end
+        return
+    end
+    _luego(CALLAN)
+    _paso = 0
+    if _callada
+        return
+    end
+    _pon_sigue(mod_c1, CANAL_1)
+    _pon_sigue(mod_c2, CANAL_2)
+    _pon_sigue(mod_c3, CANAL_3)
+    _pon_sigue(mod_c4, CANAL_4)
+    paula_tics = paula_tics + 1
+    _calcula()
+    ha_tardado = resto - _quedan()
+    paula_suma = paula_suma + ha_tardado
+    if ha_tardado > paula_calculo
+        paula_calculo = ha_tardado
+    end
+end
+
+asm func paula_entrada()
+    jsr paula_fase
+end
+
+asm func _dir_entrada() -> Int
+    move.l  #paula_entrada,d0
+end
+
+asm func _dir_nombre() -> Int uses a0
+    lea     .nombre(pc),a0
+    move.l  a0,d0
+    bra.s   .fin
+.nombre:
+    dc.b    "Chipnotik",0
+    even
+.fin:
+end
+
+# --- Desde el programa ---
+
+func _no_puede(motivo: String) -> Bool
+    paula_error = motivo
+    paula_cierra()
+    return false
+end
+
+# Pide los canales y el reloj. Si algo lo tiene otro programa, da false y deja el motivo en paula_error.
+func paula_abre() -> Bool
+    paula_error = ""
+    _puerto = exec_crea_puerto()
+    if _puerto == 0
+        return _no_puede("no hay memoria")
+    end
+    _peticion = exec_crea_peticion(_puerto, TAM_IOAUDIO)
+    _apunte = buffer_alloc(2)
+    _servidor = buffer_alloc(22)
+    if _peticion == 0 or _apunte == 0 or _servidor == 0
+        return _no_puede("no hay memoria")
+    end
+    # Un solo reparto que sirve: los cuatro.
+    buffer_set_byte(_apunte, 0, LOS_CUATRO)
+    poke_byte(_peticion + IO_PRIORIDAD, PRIORIDAD)
+    poke_long(_peticion + IO_DATOS, _apunte)
+    poke_long(_peticion + IO_LARGO, 1)
+    if exec_abre_dispositivo("audio.device", 0, _peticion) != 0
+        return _no_puede("otro programa tiene los canales de sonido")
+    end
+    _abierto = true
+
+    _cia = exec_abre_recurso("ciab.resource")
+    if _cia == 0
+        return _no_puede("no hay ciab.resource")
+    end
+    # struct Interrupt: su clase (2, NT_INTERRUPT), el nombre y el código.
+    poke_byte(_servidor + 8, 2)
+    poke_long(_servidor + 10, _dir_nombre())
+    poke_long(_servidor + 18, _dir_entrada())
+    i = 0
+    while i < 2
+        if _pide_reloj(_cia, i, _servidor) == 0
+            _reloj = i
+            break
+        end
+        i = i + 1
+    end
+    if _reloj < 0
+        return _no_puede("otro programa tiene los relojes de la CIA")
+    end
+    _bajo = 0xBFD400 + _reloj * 0x200
+    _alto = _bajo + 0x100
+    _mando = 0xBFDE00 + _reloj * 0x100
+    # Lo que dura un tic, en pulsos, es esto dividido por el tempo: dos tics y medio por pulso y segundo.
+    _pulsos = peek_long(peek_long(4) + 568) * 5 / 2
+    return true
+end
+
+# Para el reloj sin tocar lo que no es suyo en ese registro.
+func _para_reloj()
+    if _reloj == 0
+        poke_byte(_mando, peek_byte(_mando) & 0xC0)
+    elif _reloj == 1
+        poke_byte(_mando, peek_byte(_mando) & 0x80)
+    end
+end
+
+# Empieza a tocar desde el principio el módulo abierto.
+func paula_toca()
+    _para_reloj()
+    _calla()
+    _filtro_antes = peek_byte(0xBFE001) & 2 == 0
+    _adkcon_antes = peek_word(ADKCONR) & 255
+    # Ningún canal modula a otro.
+    poke_word(ADKCON, 255)
+    _pon_filtro(false)
+    mod_empieza()
+    paula_acabada = false
+    paula_tics = 0
+    paula_suma = 0
+    paula_calculo = 0
+    paula_tarde = 0
+    _callada = false
+    _paso = 0
+    _pulso_visto = 0
+    _calcula()
+    _luego(CALLAN)
+    _olvida(_cia, 1 << _reloj)
+    # Continuo, cargando ya lo que se le acaba de poner.
+    poke_byte(_mando, peek_byte(_mando) | 0x11)
+end
+
+# Calla y lo devuelve todo.
+func paula_cierra()
+    if _reloj >= 0
+        _para_reloj()
+        _suelta_reloj(_cia, _reloj, _servidor)
+        _reloj = -1
+        if _abierto
+            _calla()
+            if _filtro_antes != _filtro
+                _pon_filtro(_filtro_antes)
+            end
+            poke_word(ADKCON, PON | _adkcon_antes)
+        end
+    end
+    if _abierto
+        exec_cierra_dispositivo(_peticion)
+        _abierto = false
+    end
+    if _peticion != 0
+        exec_borra_peticion(_peticion)
+        _peticion = 0
+    end
+    if _puerto != 0
+        exec_borra_puerto(_puerto)
+        _puerto = 0
+    end
+    if _apunte != 0
+        buffer_free(_apunte)
+        _apunte = 0
+    end
+    if _servidor != 0
+        buffer_free(_servidor)
+        _servidor = 0
+    end
+end
