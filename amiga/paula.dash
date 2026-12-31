@@ -51,6 +51,8 @@ var paula_acabada: Bool = false
 var paula_ahogada: Bool = false
 # Mientras sea true, la canción no avanza y no se oye.
 var paula_pausa: Bool = false
+# El volumen general, de 0 a 64. Se nota en el tic siguiente.
+var paula_volumen: Int = 64
 # A quién avisar cuando acaba la canción, y con qué señales: las llena quien quiera esperar dormido.
 var paula_tarea: Int = 0
 var paula_senales: Int = 0
@@ -189,8 +191,9 @@ func _pon_tono(c: Canal, v: Voz, r: Int)
         p = p << 1
     end
     poke_word(r + 6, p)
-    poke_word(r + 8, c.p_vol)
+    poke_word(r + 8, (c.p_vol * paula_volumen) >> 6)
     v.periodo = p
+    # Para el dibujo, el de la canción: con el sonido bajo también se tiene que ver.
     v.vol = c.p_vol
 end
 

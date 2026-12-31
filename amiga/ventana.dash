@@ -62,6 +62,9 @@ const ID_BAJA = 47
 const ID_TENLA = 48
 const ID_SI = 49
 const ID_NO = 50
+const ID_VOLUMEN = 51
+const ID_MAS_VOLUMEN = 52
+const ID_MENOS_VOLUMEN = 53
 # Las pestañas.
 const EN_LA_WEB = 1
 const TUS_LISTAS = 2
@@ -78,6 +81,8 @@ var _o_donde: Int = 0
 var _o_tiempo: Int = 0
 var _o_dura: Int = 0
 var _o_barra: Int = 0
+var _o_volumen: Int = 0
+var _v_volumen: Int = -1
 var _o_toca: Int = 0
 var _o_para: Int = 0
 var _o_anterior: Int = 0
@@ -93,7 +98,6 @@ var _o_nombres: [Int] = []
 var _o_fila: Int = 0
 var _o_web: Int = 0
 var _o_mas: Int = 0
-var _o_favorita: Int = 0
 
 # La de las listas: conectándose a la cuenta, y lo normal.
 var _o_sin: Int = 0
@@ -236,6 +240,9 @@ func _haz_menus()
         mui_menu_item(tr(129, "Quitar de la lista"), "D", ID_QUITA)
         mui_menu_item(tr(130, "Vaciar la lista"), "", ID_VACIA)
         mui_menu_separator()
+        mui_menu_item(tr(178, "Más volumen"), "+", ID_MAS_VOLUMEN)
+        mui_menu_item(tr(179, "Menos volumen"), "-", ID_MENOS_VOLUMEN)
+        mui_menu_separator()
         mui_menu_item(tr(166, "Dibujo, sí o no"), "V", ID_DIBUJO)
     mui_menu_end()
     mui_menu_begin(tr(187, "Listas"))
@@ -278,9 +285,7 @@ func _haz_filtros()
             _o_filtros.push(mui_combo("", ""))
             i = i + 1
         end
-        _o_favorita = mui_button(tr(170, "_Favorita"))
     mui_group_end()
-    mui_set_visible(_o_favorita, false)
     mui_set_visible(_o_fila, false)
     i = 0
     while i < FILTROS
@@ -322,7 +327,7 @@ func _haz_listas()
             _o_mias = mui_list()
             mui_hgroup_begin()
                 quita = mui_button(tr(136, "_Quitar"))
-                a_lista = mui_button(tr(175, "_Guardar en..."))
+                _haz_botones()
                 _o_de_quien = mui_text("")
                 # El más largo de los dos que puede llevar, para que quepa.
                 _o_cuenta = mui_button(tr(176, "_Desconectar"))
@@ -332,7 +337,6 @@ func _haz_listas()
     mui_set_visible(_o_sin, false)
     mui_weight(nueva, 0)
     mui_weight(quita, 0)
-    mui_weight(a_lista, 0)
     mui_weight(_o_cuenta, 0)
     mui_weight(_o_conecta, 0)
     mui_list_stripes(_o_mias, true)
@@ -340,12 +344,23 @@ func _haz_listas()
     mui_on_press(_o_cuenta, ID_CONECTA)
     mui_on_press(nueva, ID_NUEVA)
     mui_on_press(quita, ID_QUITA_MIA)
-    mui_on_press(a_lista, ID_A_LISTA)
     mui_on_ack(_o_que_lista, ID_QUE_LISTA)
     mui_on_ack(_o_que_orden, ID_QUE_ORDEN)
     mui_on_double(_o_mias, ID_ELIGE_MIA)
     mui_help(_o_mias, tr(198, "Doble clic para tocar. En cursiva, las que hay que bajar antes; con un asterisco, tus favoritas."))
     letrero_prepara()
+end
+
+# Lo que se hace con una canción en cualquiera de las pestañas, a la vista: nadie tiene que saberse las teclas.
+func _haz_botones()
+    favorita = mui_button(tr(170, "_Favorita"))
+    a_lista = mui_button(tr(175, "+ _Lista"))
+    mui_weight(favorita, 0)
+    mui_weight(a_lista, 0)
+    mui_help(favorita, tr(173, "Hace favorita la canción elegida, o la que suena. Otra vez, y deja de serlo."))
+    mui_help(a_lista, tr(174, "Mete la canción elegida, o la que suena, en una de tus listas o en una nueva."))
+    mui_on_press(favorita, ID_FAVORITA)
+    mui_on_press(a_lista, ID_A_LISTA)
 end
 
 func _haz_ventana()
@@ -370,6 +385,7 @@ func _haz_ventana()
             _o_toca = mui_button(tr(132, "_Tocar"))
             _o_para = mui_button(tr(133, "_Parar"))
             _o_siguiente = mui_button(tr(134, "_Siguiente"))
+            _o_volumen = mui_slider(0, VOLUMEN_MAX, paula_volumen)
         mui_group_end()
         _o_pestanas = mui_register_begin(tr(177, "Tu música|En la web|Tus listas|A la vista"))
             mui_vgroup_begin()
@@ -378,6 +394,8 @@ func _haz_ventana()
                     anade = mui_button(tr(135, "_Añadir..."))
                     quita = mui_button(tr(136, "_Quitar"))
                     vacia = mui_button(tr(137, "_Vaciar"))
+                    mui_space()
+                    _haz_botones()
                     mui_space()
                     mui_label(tr(138, "Repetir"))
                     _o_repite = mui_checkbox(toca_repite)
@@ -388,6 +406,7 @@ func _haz_ventana()
                     _o_busca = mui_string("", 60)
                     busca = mui_button(tr(158, "_Buscar"))
                     _o_mas = mui_button(tr(159, "_Más"))
+                    _haz_botones()
                 mui_group_end()
                 _haz_filtros()
                 _o_web = mui_list()
@@ -401,8 +420,6 @@ func _haz_ventana()
     mui_weight(chico, 30)
     mui_weight(busca, 0)
     mui_weight(_o_mas, 0)
-    mui_weight(_o_favorita, 0)
-    mui_on_press(_o_favorita, ID_FAVORITA)
     mui_list_stripes(_o_web, true)
     mui_set_enabled(_o_mas, false)
     mui_on_change(_o_pestanas, ID_PESTANA)
@@ -418,6 +435,8 @@ func _haz_ventana()
     mui_on_press(_o_toca, ID_TOCA)
     mui_on_press(_o_para, ID_PARA)
     mui_on_press(_o_siguiente, ID_SIGUIENTE)
+    mui_on_change(_o_volumen, ID_VOLUMEN)
+    mui_help(_o_volumen, tr(167, "El volumen. También con Amiga y las teclas + y -."))
     mui_on_press(anade, ID_ANADE)
     mui_on_press(quita, ID_QUITA)
     mui_on_press(vacia, ID_VACIA)
@@ -546,6 +565,15 @@ func _pinta_estado()
     end
     mui_set_text(_o_toca, texto)
     mui_set_enabled(_o_para, toca_estado() != PARADO)
+end
+
+func _pinta_volumen()
+    if paula_volumen != _v_volumen
+        _v_volumen = paula_volumen
+        if mui_get_value(_o_volumen) != paula_volumen
+            mui_set_value(_o_volumen, paula_volumen)
+        end
+    end
 end
 
 func _pinta_dura()
@@ -867,7 +895,7 @@ func _pinta_listas()
         _ordena()
         _f_mias = _pon_filas(_o_mias, _vista, _f_mias, true, otra)
         if _vista.length == 0
-            _explica(_o_mias, tr(303, "Aquí no hay nada todavía. Elige una canción en otra pestaña y guárdala con Amiga+L, o hazla favorita con Amiga+F."))
+            _explica(_o_mias, tr(303, "Aquí no hay nada todavía. Elige una canción en otra pestaña y pulsa Favorita o + Lista."))
         end
         _v_web_va = "?"
     end
@@ -1068,7 +1096,7 @@ end
 
 func _mueve_en_lista(hacia: Int)
     if mui_get_value(_o_pestanas) != TUS_LISTAS or listas_va == 0 or _orden != 0
-        avisa(tr(312, "Se cambian de sitio en una lista tuya, puesta \"como están\""))
+        avisa(tr(312, "Solo en una lista tuya, y \"como están\""))
         return
     end
     n = mui_get_value(_o_mias)
@@ -1181,6 +1209,7 @@ func ventana_al_dia()
     if _win == 0
         return
     end
+    _pinta_volumen()
     _pinta_web()
     _pinta_listas()
     _v_marcas = listas_van_marcas
@@ -1416,11 +1445,22 @@ func _hace(ev: Int)
             ruta = app_drop()
         end
     elif ev == ID_QUITA
-        _quita_elegida()
+        # Con la tecla o el menú, de la lista que se esté viendo.
+        if mui_get_value(_o_pestanas) == TUS_LISTAS
+            _saca_de_lista()
+        else
+            _quita_elegida()
+        end
     elif ev == ID_VACIA
         cajon_olvida()
         toca_para()
         lista_vacia()
+    elif ev == ID_VOLUMEN
+        toca_pon_volumen(mui_get_value(_o_volumen))
+    elif ev == ID_MAS_VOLUMEN
+        toca_pon_volumen(paula_volumen + 4)
+    elif ev == ID_MENOS_VOLUMEN
+        toca_pon_volumen(paula_volumen - 4)
     elif ev == ID_REPITE
         toca_repite = mui_get_value(_o_repite) != 0
         toca_mira_repite()
@@ -1430,6 +1470,7 @@ func _hace(ev: Int)
             cuenta_prepara_listas()
             if web_entra()
                 web_abre()
+                cuenta_abre()
             end
         elif donde == TUS_LISTAS
             _entra_en_listas()

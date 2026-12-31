@@ -32,6 +32,27 @@ func orden_verbo(orden: String) -> String
     return str_upper(o)
 end
 
+# Un número de 0 a `tope`, solo con cifras; -1 si no lo es.
+func orden_numero(texto: String, tope: Int) -> Int
+    if texto == "" or texto.length > 6
+        return -1
+    end
+    n = 0
+    i = 0
+    while i < texto.length
+        c = str_code(texto, i)
+        if c < 48 or c > 57
+            return -1
+        end
+        n = n * 10 + c - 48
+        i = i + 1
+    end
+    if n > tope
+        return -1
+    end
+    return n
+end
+
 # Lo de detrás del verbo, sin las comillas que lo envuelvan.
 func orden_resto(orden: String) -> String
     o = str_trim(orden)

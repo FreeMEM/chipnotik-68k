@@ -31,6 +31,8 @@ ORDENES = [
     ("@ESPERA 30", None, None), ("PAUSE", 0, ""), ("GETPOS", 0, "^1 1 "), ("@ESPERA 60", None, None),
     ("GETPOS", 0, "igual"), ("GETSTATE", 0, "PAUSED"), ("PAUSE", 0, ""), ("PLAY", 0, ""), ("@ESPERA 30", None, None),
     ("GETPOS", 0, "distinto"), ("GETSTATE", 0, "PLAYING"), ("PLAY", 0, ""),
+    ("GETVOLUME", 0, "64"), ("VOLUME 12", 0, ""), ("VOLUME 65", 10, ""), ("GETERROR", 0, "el volumen va de 0 a 64"), ("VOLUME -1", 10, ""),
+    ("VOLUME", 10, ""), ("VOLUME 1 2", 10, ""), ("VOLUME 99999999999", 10, ""), ("GETVOLUME", 0, "12"), ("volume 0", 0, ""), ("VOLUME 64", 0, ""),
     # Nada de esto puede parar lo que suena.
     ("OPEN {}nada.mod", 10, ""), ("GETERROR", 0, "{}nada.mod: no existe"), ("OPEN NoHay:x.mod", 10, ""), ("OPEN", 10, ""),
     ("OPEN CON:", 10, ""), ("OPEN S:", 10, ""), ("OPEN {}ocho.mod", 10, ""),

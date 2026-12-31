@@ -6,6 +6,7 @@ import "paula.dash"
 import "ondas.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
+import "../musica/ordenes.dash"
 import "../musica/lista.dash"
 import "../musica/textos.dash"
 
@@ -31,6 +32,34 @@ var _chip_bytes: Int = 0
 var _empezo: Int = 0
 # Lo que ha tardado en abrirse la de ahora.
 var _tardo: Int = 0
+
+# El volumen se recuerda de una vez para otra.
+const VOLUMEN_MAX = 64
+var _volumen_visto: Int = VOLUMEN_MAX
+
+func toca_recuerda_volumen()
+    n = orden_numero(env_get("Chipnotik.volumen"), VOLUMEN_MAX)
+    if n >= 0
+        paula_volumen = n
+        _volumen_visto = n
+    end
+end
+
+func toca_guarda_volumen()
+    if paula_volumen != _volumen_visto
+        _volumen_visto = paula_volumen
+        env_set("Chipnotik.volumen", "#{paula_volumen}", true)
+    end
+end
+
+func toca_pon_volumen(n: Int)
+    if n < 0
+        n = 0
+    elif n > VOLUMEN_MAX
+        n = VOLUMEN_MAX
+    end
+    paula_volumen = n
+end
 
 # Si esos bytes son de las muestras de la canción que suena.
 func toca_es_suyo(donde: Int, n: Int) -> Bool

@@ -16,6 +16,8 @@ No importan las mayúsculas. El fichero puede ir entre comillas, y conviene que 
 | `PAUSE` | Calla, sin perder el sitio ni soltar los canales de sonido | |
 | `STOP` | Para, y suelta los canales para que suene otro programa. La lista se queda | |
 | `NEXT`, `PREV` | La siguiente o la anterior | El título |
+| `VOLUME n` | El volumen, de 0 a 64. Se recuerda para la próxima vez | |
+| `GETVOLUME` | | El volumen, de 0 a 64 |
 | `GETSTATE` | | `PLAYING`, `PAUSED` o `STOPPED` |
 | `GETTITLE` | | El título de lo que suena, que puede estar vacío |
 | `GETFILE` | | El fichero de la canción de ahora |

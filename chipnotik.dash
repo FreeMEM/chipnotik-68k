@@ -29,6 +29,7 @@ var senal: Int = -1
 
 func acaba(codigo: Int)
     toca_para()
+    toca_guarda_volumen()
     ventana_cierra()
     if senal >= 0
         exec_suelta_senal(senal)
@@ -96,6 +97,7 @@ Main
     paula_tarea = exec_yo()
     paula_senales = 1 << senal
 
+    toca_recuerda_volumen()
     if con_ventana and ventana_puede()
         mando_ventana = ventana_abre()
     end

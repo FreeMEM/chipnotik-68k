@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """La pestaña de la web, en un Amiga emulado, contra una web y un Modland de mentira (pruebas/web_falsa.py), por https.
 
-    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia sin_llave sin_conexion buena mala rara cortada listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
+    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena sin_llave sin_conexion buena mala rara cortada listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
 
 Se maneja la ventana con el ratón y se mira qué suena, qué dice, qué se le ha pedido a la web y qué ha quedado en el disco. Lo
 que manda mal la de mentira no puede acabar ni sonando ni en el disco, y a quien no demuestra quién es no se le pide nada.
@@ -24,12 +24,12 @@ from web_falsa import LLAVE, SECRETO, Servidor
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
 PESTANA, LISTAS, BUSCA, MAS = "@CLIC 182 99", "@CLIC 295 99", "@CLIC 200 120", "@CLIC 440 120"
-CONECTA, CANCELA = "@CLIC 397 207", "@CLIC 238 207"
+CONECTA, CANCELA, QUITA = "@CLIC 397 207", "@CLIC 238 207", "@CLIC 55 207"
 # El primer desplegable, y su segunda y su primera línea.
 GANADORAS, TODAS = [["@CLIC 252 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
 def ABRE_LISTA(n):
     """Elige la lista que está en ese sitio del desplegable, en la pestaña de las listas; las favoritas son la 0."""
-    return ["@CLIC 180 120", "@ESPERA 30", f"@PANTALLA 180 {131 + 9 * n}", "@ESPERA 30"]
+    return ["@CLIC 180 120", "@ESPERA 30", f"@PANTALLA 180 {141 + 13 * n}", "@ESPERA 30"]
 
 
 FILAS = ["@DOBLE 60 166", "@DOBLE 60 179", "@DOBLE 60 192", "@DOBLE 60 205"]
@@ -51,7 +51,7 @@ def corre(programa, web, archivo, pasos, maquina="muissl", fotos=None, nombre=""
             (d / f).write_bytes(x)
         van = [d / "uno.mod"] + [d / x for x in sorted({f.split("/")[0] for f in lleva or {}})]
         r = amiga.corre(pide("@PUERTO", "@ESPERA 200", *pasos, "QUIT"), van, maquina, tope=tope, fondo=[orden], guarda=d / "disco",
-                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (9, 30, 45, 60) if x < tope - 25] if fotos else None)
+                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (30, 45, 60, 72) if x < tope - 25] if fotos else None)
         hay = {str(f.relative_to(d / "disco")): f.read_bytes() for f in (d / "disco").rglob("*") if f.is_file() and not f.name.endswith(".uaem")}
         sale = "".join(x.output or "" for x in r)
         if any(x.timed_out for x in r):
@@ -272,18 +272,38 @@ def llave_rara(programa, fotos):
 
 
 def cambia(programa, fotos):
-    """Favoritas y listas, desde la ventana: marcar, guardar en una nueva, mover, cambiar de nombre, quitar y borrar."""
+    """Desde la lista de la web: hacer una favorita, y guardarla en una lista nueva."""
     s, cuenta = _con_cuenta()
-    s.listas["otra"] = ["Para borrar", [103]]
-    pasos = [cuenta, *ENTRA, "@CLIC 60 179", "@MENU 2 0", "@MENU 2 1", "@ESPERA 50", "@ESCRIBE Nueva", "@RAW 68", "@ESPERA 50",
-             # La de las buenas: la segunda pasa a ser la primera, y cambia de nombre.
-             LISTAS, "@HASTA GETWEB Canciones:", "@ESPERA 200", *ABRE_LISTA(1), "@CLIC 60 153", "@MENU 2 7", "@MENU 2 4", "@ESPERA 50", "@ESCRIBE  y mejores", "@RAW 68", "@ESPERA 50",
-             *ABRE_LISTA(2), "@MENU 2 5", "@ESPERA 50", "@RAW 21", "@ESPERA 300"]
+    pasos = [cuenta, *ENTRA, "@CLIC 60 179", "@MENU 2 0", "@MENU 2 1", "@ESPERA 50", "@ESCRIBE Nueva", "@RAW 68", "@ESPERA 500"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="cambia", tope=90)
     mal = []
     espera(mal, c, [], sale)
     _bien_mandado(s, mal)
-    print(s.favoritas, s.listas, {k: v for k, v in hay.items() if k.startswith("Listas/")}, *s.con_llave, sep="\n")
+    if s.favoritas != [101, 105, 102] or ["Nueva", [102]] not in s.listas.values():
+        mal.append(f"en la web: {s.favoritas} {s.listas}")
+    if _lista(hay, 0) != ["101", "105", "102"]:
+        mal.append(f"aquí: {_lista(hay, 0)}")
+    return mal
+
+
+def ordena(programa, fotos):
+    """En las listas: cambiar una canción de sitio, poner otro nombre, quitar una canción y borrar una lista."""
+    s, cuenta = _con_cuenta()
+    s.listas["laotra22"] = ["Para borrar", [103]]
+    lleva = {"Listas/indice": "Chipnotik listas 1\ncuenta\tÑu Pérez\n0\t\t1\t2\t2\t\n1\tviejalista12\t1\t2\t2\tDe las buenas\n2\tlaotra22\t1\t1\t1\tPara borrar\n".encode("latin-1"),
+             "Listas/0": b"101\tPrimera\tAna\tProtracker\t\n105\tSegunda\tBea\tSoundtracker\t\n", "Listas/1": b"102\tC\tI\tProtracker\t\n101\tPrimera\tAna\tProtracker\t\n",
+             "Listas/2": b"103\tU\tA\tProtracker\t\n"}
+    pasos = [cuenta, LISTAS, "@ESPERA 50", "@CLIC 60 146", QUITA, "@ESPERA 50",
+             *ABRE_LISTA(1), "@CLIC 60 146", "@MENU 2 8", "@MENU 2 4", "@ESPERA 50", "@ESCRIBE XX", "@RAW 68", "@ESPERA 50",
+             *ABRE_LISTA(2), "@MENU 2 5", "@ESPERA 50", "@RAW 52", "@ESPERA 400"]
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="ordena", tope=90, lleva=lleva)
+    mal = []
+    espera(mal, c, [], sale)
+    _bien_mandado(s, mal)
+    if s.favoritas != [105] or list(s.listas) != ["viejalista12"] or s.listas["viejalista12"][1] != [101, 102] or "XX" not in s.listas["viejalista12"][0]:
+        mal.append(f"en la web: {s.favoritas} {s.listas}")
+    if _lista(hay, 0) != ["105"] or _lista(hay, 1) != ["101", "102"] or "Listas/2" in hay:
+        mal.append(f"aquí: {_lista(hay, 0)} {_lista(hay, 1)} {[x for x in hay if x.startswith('Listas')]}")
     return mal
 
 
@@ -304,7 +324,7 @@ def sin_conexion(programa, fotos):
     lleva = {"Listas/indice": "Chipnotik listas 1\ncuenta\tÑu Pérez\n0\t\t1\t2\t0\t\n1\tviejalista12\t1\t2\t2\tDe las buenas\n".encode("latin-1"),
              "Listas/0": b"101\tPrimera\tAna\tProtracker\t\n105\tSegunda\tBea\tSoundtracker\t\n", "Listas/1": b"102\tC\tI\tProtracker\t\n101\tPrimera\tAna\tProtracker\t\n",
              "Listas/bajadas": b"105\tDH0:Modland/segunda.mod\n", "Modland/segunda.mod": azar(105, 6), "envarc/Chipnotik.cuenta": b"localhost:1\n" + LLAVE.encode() + b"\n"}
-    pasos = [LISTAS, "@ESPERA 100", "@DOBLE 60 166", "@HASTA GETFILE segunda.mod", "@DOBLE 60 153", "@HASTA GETWEB no está en este Amiga", "GETFILE", "@CLIC 60 153", "@CLIC 55 207", "@ESPERA 50"]
+    pasos = [LISTAS, "@ESPERA 100", "@DOBLE 60 159", "@HASTA GETFILE segunda.mod", "@DOBLE 60 146", "@HASTA GETWEB no está en este Amiga", "GETFILE", "@CLIC 60 146", QUITA, "@ESPERA 50"]
     c, hay, sale = corre(programa, None, None, pasos, "mui", fotos=fotos, nombre="sin_conexion", tope=50, lleva=lleva)
     mal = []
     espera(mal, c, ["segunda.mod"], sale)
@@ -320,7 +340,7 @@ def sin_conexion(programa, fotos):
 
 
 def main() -> int:
-    pruebas = [conecta, dicen_que_no, llave_rara, cambia, sin_llave, sin_conexion, buena, mala, rara, cortada, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
+    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, sin_llave, sin_conexion, buena, mala, rara, cortada, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("programa")
     ap.add_argument("--fotos")

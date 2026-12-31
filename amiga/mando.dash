@@ -3,6 +3,7 @@
 import "aviso.dash"
 import "exec.dash"
 import "mete.dash"
+import "paula.dash"
 import "tocador.dash"
 import "../musica/lista.dash"
 import "../musica/ordenes.dash"
@@ -116,6 +117,16 @@ func _hace(orden: String)
         _pasa(1)
     elif verbo == "PREV"
         _pasa(-1)
+    elif verbo == "VOLUME"
+        n = orden_numero(orden_resto(orden), VOLUMEN_MAX)
+        if n < 0
+            _mal(10, hueco(tr(75, "el volumen va de 0 a %1"), "#{VOLUMEN_MAX}"))
+        else
+            toca_pon_volumen(n)
+            _bien("")
+        end
+    elif verbo == "GETVOLUME"
+        _bien("#{paula_volumen}")
     elif verbo == "GETSTATE"
         _bien(_estado_texto())
     elif verbo == "GETTITLE"

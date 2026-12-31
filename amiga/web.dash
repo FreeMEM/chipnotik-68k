@@ -745,8 +745,6 @@ func _mira_web()
         _pide = _FICHA
         tope = _TOPE_FICHA
         camino = "/api/escritorio/c/#{_id}?sola=1"
-    elif _pide_cuenta()
-        return
     elif _quiere_filtros
         _quiere_filtros = false
         _pide = _FILTROS
@@ -755,6 +753,8 @@ func _mira_web()
         _quiere_lista = false
         _pide = _LISTA
         camino = _camino_lista()
+    elif _pide_cuenta()
+        return
     elif _avisar != 0
         _pide = _AVISO
         camino = "/api/escritorio/oida/#{_avisar}"
