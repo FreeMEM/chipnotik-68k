@@ -2,7 +2,10 @@
 # Hace build/Chipnotik.lha, lo que se baja: el cajón con el programa, sus iconos, el catálogo en inglés, los textos en los dos
 # idiomas y las licencias; y al lado, build/Chipnotik.readme, para Aminet.
 #
-#     empaquetar/paquete.sh
+#     empaquetar/paquete.sh [prueba 0.7]
+#
+# Con "prueba" y el número que tendrá, hace build/Chipnotik-prueba.lha, para enseñarlo antes de publicarlo: va en un cajón con
+# ese nombre, al lado del bueno, y en Acerca de dice que es de prueba y de qué commit sale.
 #
 # La versión es la de @version en chipnotik.dash. DASH dice dónde está el repositorio de Dash; pide su SDK de MUI y de AmiSSL
 # (tools/get_mui_sdk.sh y tools/get_amissl.sh), rsvg-convert, Pillow y el lha de la herramienta de compilar (/opt/amiga/bin/lha).
@@ -11,10 +14,21 @@ cd "$(dirname "$0")/.."
 : "${DASH:?falta la variable DASH: el repositorio de Dash}"
 V=$(sed -n 's/^@version "Chipnotik \([0-9.]*\)"$/\1/p' chipnotik.dash)
 [ -n "$V" ] || { echo "sin @version en chipnotik.dash" >&2; exit 1; }
-B=build/paquete/Chipnotik
+N=Chipnotik
+FUENTE=chipnotik.dash
+if [ "$1" = prueba ]; then
+    [ -n "$2" ] || { echo "falta el número: empaquetar/paquete.sh prueba 0.7" >&2; exit 1; }
+    [ -z "$(git status --porcelain)" ] || { echo "hay cambios sin guardar: no se sabría de dónde sale" >&2; exit 1; }
+    V="$2"
+    N=Chipnotik-prueba
+    FUENTE=chipnotik-prueba.dash
+    trap 'rm -f "$FUENTE"' EXIT
+    sed "s/^@version .*/@version \"Chipnotik $V de prueba, $(git rev-parse --short HEAD)\"/" chipnotik.dash > "$FUENTE"
+fi
+B=build/paquete/$N
 rm -rf build/paquete
 mkdir -p "$B/Catalogs/english" "$B/Licenses"
-"$DASH/dash" chipnotik.dash -o "$B/Chipnotik"
+"$DASH/dash" "$FUENTE" -o "$B/Chipnotik"
 # Que el catálogo esté al día: ningún texto sin traducir, ni uno de más.
 python3 "$DASH/tools/catalogo.py" cd chipnotik.dash -o build/paquete/Chipnotik.cd > /dev/null
 cmp build/paquete/Chipnotik.cd catalogos/Chipnotik.cd || { echo "catalogos/ no está al día: tools/catalogo.py de Dash" >&2; exit 1; }
@@ -24,8 +38,8 @@ for t in README LEEME; do
     # MultiView no lee UTF-8.
     sed "s/@VERSION@/$V/" "empaquetar/$t.txt" | iconv -f UTF-8 -t LATIN1 > "$B/$t"
 done
-{ sed "s/@VERSION@/$V/" empaquetar/paquete.txt; sed "1,3d; s/@VERSION@/$V/" empaquetar/README.txt; } > "$B/paquete.txt"
+{ sed "s/@VERSION@/$V/" empaquetar/paquete.txt | sed "s/drawer Chipnotik$/drawer $N/; s|Chipnotik/Chipnotik|$N/Chipnotik|"; sed "1,3d; s/@VERSION@/$V/" empaquetar/README.txt; } > "$B/paquete.txt"
 cp LICENSE-MIT LICENSE-APACHE "$B/Licenses/"
 python3 empaquetar/iconos.py "$B"
 python3 "$DASH/tools/paquete_aminet.py" "$B" -o build
-/opt/amiga/bin/lha l build/Chipnotik.lha
+/opt/amiga/bin/lha l "build/$N.lha"
