@@ -79,9 +79,9 @@ https://github.com/FreeMEM/chipnotik-68k
 
 QUÉ MANDA, Y A QUIÉN
 
-Nada, hasta que abres la pestaña "En la web" o conectas tu cuenta. Desde entonces habla con
-chipnotik.freemem.space (las listas) y con modland.com (las canciones),
-siempre por https y comprobando su certificado; si no se puede comprobar, no
+Nada, hasta que abres la pestaña "En la web" o conectas tu cuenta. Desde
+entonces habla con chipnotik.freemem.space (las listas) y con modland.com (las
+canciones), siempre por https y comprobando su certificado; si no se puede comprobar, no
 se conecta. Manda lo que buscas y, cuando llevas medio minuto escuchando una
 canción de la web, su número, para que cuente como escuchada. No manda ningún
 nombre.
