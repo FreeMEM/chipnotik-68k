@@ -296,7 +296,7 @@ func _pasos() -> String
     if cuenta_estado == CUENTA_PIDE
         return tr(171, "Pidiendo un código...")
     end
-    return tr(172, "En el teléfono o en otro ordenador, entra en\nchipnotik.freemem.space/conectar\ny escribe allí este código:")
+    return tr(172, "En el móvil o en otro ordenador, abre\nchipnotik.freemem.space/conectar\ny escribe allí este código:")
 end
 
 func _haz_listas()
@@ -823,7 +823,7 @@ func _de_quien() -> String
         if listas_cuenta != ""
             return hueco(tr(301, "%1, sin conectar"), listas_cuenta)
         end
-        return tr(186, "Solo en este Amiga")
+        return tr(186, "Sin cuenta")
     elif cuenta_sin_red
         return hueco(tr(302, "%1, sin red"), listas_cuenta)
     end
@@ -1129,8 +1129,8 @@ func _pinta_web()
         va = web_dice
         if va == "" and web_piezas.length > 0 and mui_get_value(_o_pestanas) == EN_LA_WEB
             va = web_cuantas()
-        elif va == "" and _vista.length > 0 and mui_get_value(_o_pestanas) == TUS_LISTAS
-            va = hueco(tr(247, "%1 canciones"), "#{_vista.length}")
+        elif va == "" and _vista.length > 0 and mui_get_value(_o_pestanas) == TUS_LISTAS and cuenta_estado != CUENTA_ESPERA
+            va = hueco(tr(247, "Canciones: %1"), "#{_vista.length}")
         end
     end
     if va != _v_web_va

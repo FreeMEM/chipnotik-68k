@@ -51,7 +51,7 @@ def corre(programa, web, archivo, pasos, maquina="muissl", fotos=None, nombre=""
             (d / f).write_bytes(x)
         van = [d / "uno.mod"] + [d / x for x in sorted({f.split("/")[0] for f in lleva or {}})]
         r = amiga.corre(pide("@PUERTO", "@ESPERA 200", *pasos, "QUIT"), van, maquina, tope=tope, fondo=[orden], guarda=d / "disco",
-                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (9, 30, 45) if x < tope - 25] if fotos else None)
+                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (9, 30, 45, 60) if x < tope - 25] if fotos else None)
         hay = {str(f.relative_to(d / "disco")): f.read_bytes() for f in (d / "disco").rglob("*") if f.is_file() and not f.name.endswith(".uaem")}
         sale = "".join(x.output or "" for x in r)
         if any(x.timed_out for x in r):
@@ -235,7 +235,7 @@ def conecta(programa, fotos):
     s.cuando = "cae"
     lleva = {"Listas/indice": b"Chipnotik listas 1\ncuenta\t\n0\t\t0\t1\t-1\t\n1\t\t0\t2\t-1\tMia\n",
              "Listas/0": b"102\tC\tI\tProtracker\t\n", "Listas/1": b"103\tU\tA\tProtracker\t\n0\tuno\t\t\tDH0:uno.mod\n"}
-    pasos = [LISTAS, "@ESPERA 50", CONECTA, "@HASTA GETWEB Código: ABCD-2345", "@HASTA GETWEB Conectado a la cuenta de Ñu Pérez", "@HASTA GETWEB 3 canciones",
+    pasos = [LISTAS, "@ESPERA 50", CONECTA, "@HASTA GETWEB Código: ABCD-2345", "@HASTA GETWEB Conectado a la cuenta de Ñu Pérez", "@HASTA GETWEB Canciones: 3",
              "@ESPERA 250", CONECTA, "@HASTA GETWEB Desconectado", "@ESPERA 100"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="conecta", tope=90, lleva=lleva)
     mal = []
@@ -277,7 +277,7 @@ def cambia(programa, fotos):
     s.listas["otra"] = ["Para borrar", [103]]
     pasos = [cuenta, *ENTRA, "@CLIC 60 179", "@MENU 2 0", "@MENU 2 1", "@ESPERA 50", "@ESCRIBE Nueva", "@RAW 68", "@ESPERA 50",
              # La de las buenas: la segunda pasa a ser la primera, y cambia de nombre.
-             LISTAS, "@HASTA GETWEB canciones", "@ESPERA 200", *ABRE_LISTA(1), "@CLIC 60 153", "@MENU 2 7", "@MENU 2 4", "@ESPERA 50", "@ESCRIBE  y mejores", "@RAW 68", "@ESPERA 50",
+             LISTAS, "@HASTA GETWEB Canciones:", "@ESPERA 200", *ABRE_LISTA(1), "@CLIC 60 153", "@MENU 2 7", "@MENU 2 4", "@ESPERA 50", "@ESCRIBE  y mejores", "@RAW 68", "@ESPERA 50",
              *ABRE_LISTA(2), "@MENU 2 5", "@ESPERA 50", "@RAW 21", "@ESPERA 300"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="cambia", tope=90)
     mal = []
@@ -312,7 +312,7 @@ def sin_conexion(programa, fotos):
         mal.append(f"queda {_lista(hay, 0)} {hay.get('Listas/pendiente')}")
         return mal
     s, cuenta = _con_cuenta()
-    c, hay, sale = corre(programa, s, s, [cuenta, LISTAS, "@HASTA GETWEB canciones", "@ESPERA 200"], fotos=fotos, nombre="vuelve", tope=60, lleva={k: v for k, v in hay.items() if k.startswith("Listas/")})
+    c, hay, sale = corre(programa, s, s, [cuenta, LISTAS, "@HASTA GETWEB Canciones:", "@ESPERA 200"], fotos=fotos, nombre="vuelve", tope=60, lleva={k: v for k, v in hay.items() if k.startswith("Listas/")})
     espera(mal, c, [], sale)
     if s.favoritas != [105] or _lista(hay, "pendiente") or _lista(hay, 0) != ["105"]:
         mal.append(f"al volver: {s.favoritas} {_lista(hay, 'pendiente')} {_lista(hay, 0)}")

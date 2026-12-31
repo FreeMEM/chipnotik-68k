@@ -357,7 +357,7 @@ func _tengo_cosas(texto: String)
         _traer.push(numero)
     end
     _viene.clear()
-    aviso_web = hueco(tr(247, "%1 canciones"), "#{listas_todas[cual].cuantas}")
+    aviso_web = hueco(tr(247, "Canciones: %1"), "#{listas_todas[cual].cuantas}")
 end
 
 # ---- Lo que se ha cambiado aquí, de uno en uno
