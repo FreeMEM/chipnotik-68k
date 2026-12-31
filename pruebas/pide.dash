@@ -18,6 +18,7 @@
 #     @ESCRIBE t    en la ventana que esté activa, sin tocar cuál es
 #     @MENU m i     la opción i del menú m, desde 0
 #     @ICONO n      lleva el icono que se llama así, del fondo del Workbench, hasta la ventana
+#     @CUENTA servidor:puerto llave   como si ya estuviera conectado a una cuenta
 #     @HAY título   si hay una ventana cuyo título empiece así
 #     @ACTIVA       el título de la ventana activa
 
@@ -148,6 +149,12 @@ func a_mano(orden: String, puerto: String) -> Bool
             k = k + 1
         end
         Print "#{orden} -> false"
+        return true
+    end
+    if str_starts(orden, "@CUENTA ")
+        # Como si ya se hubiera conectado: servidor:puerto y llave.
+        p = str_split(orden[8:], " ")
+        Print "@CUENTA -> #{file_write_text("ENVARC:Chipnotik.cuenta", p[0] + "\n" + p[1] + "\n")}"
         return true
     end
     if str_starts(orden, "@HAY ")

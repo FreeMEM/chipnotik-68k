@@ -3,7 +3,7 @@
 #     respuestas casos     # cada caso: una letra, cuatro bytes con lo que mide (el mayor delante) y los datos
 #
 # C, una cabecera de HTTP; L, una lista; F, los filtros; T, lo que se cuenta de una canción, y qué nombre le toca; S, el nombre
-# de un servidor.
+# de un servidor; K, el código para conectarse a una cuenta; M, si ya han dicho que sí.
 import "../red/http.dash"
 import "../red/lectura.dash"
 import "../red/nombres.dash"
@@ -18,7 +18,7 @@ func lista(t: String)
     l = lee_lista(t)
     Print "L #{l.length} #{lee_total}"
     for x in l
-        Print "l #{x.id}\t#{x.titulo}\t#{x.autor}\t#{x.formato}"
+        Print "l #{x.id}\t#{x.titulo}\t#{x.autor}\t#{x.formato}\t#{x.favorita}"
     end
 end
 
@@ -41,6 +41,16 @@ func ficha(t: String)
     Print "n " + nombre_ruta(f.carpeta, f.fichero, 123456, false)
     Print "n " + nombre_ruta(f.carpeta, f.fichero, 123456, true)
     Print "e " + lee_escapa(f.carpeta + "/" + f.fichero, true)
+end
+
+func codigo(t: String)
+    c = lee_codigo(t)
+    Print "K [#{c.codigo}] [#{c.secreto}] #{c.vale} #{c.cada}"
+end
+
+func mira(t: String)
+    r = lee_mira(t)
+    Print "M #{r} [#{lee_llave}] [#{lee_nombre}]"
 end
 
 Main
@@ -72,6 +82,10 @@ Main
                     filtros(t)
                 elif que == 84
                     ficha(t)
+                elif que == 75
+                    codigo(t)
+                elif que == 77
+                    mira(t)
                 elif que == 83
                     s = lee_servidor(t)
                     Print "S [#{s}] #{lee_puerto}"

@@ -4,6 +4,8 @@
 # No lleva la cuenta de lo que pasa: después de cada cosa, ventana_al_dia() mira la lista y el tocador y pinta solo lo que
 # haya cambiado. Así da igual que lo haya pedido un botón, ARexx o el final de una canción.
 import "aviso.dash"
+import "cuenta.dash"
+import "letrero.dash"
 import "mete.dash"
 import "paula.dash"
 import "tocador.dash"
@@ -37,12 +39,24 @@ const ID_ELIGE_WEB = 18
 const ID_MAS = 19
 const ID_CAJON = 20
 const ID_DIBUJO = 21
+const ID_CONECTA = 22
+const ID_DESCONECTA = 23
+const ID_FAVORITA = 24
+const ID_A_LISTA = 25
+const ID_QUE_LISTA = 26
+const ID_QUE_ORDEN = 27
+const ID_MAS_MIAS = 28
+const ID_ELIGE_MIA = 29
 # El primero de los filtros; los demás van detrás.
 const ID_FILTRO = 30
 const FILTROS = 3
+const ID_QUITA_MIA = 40
+const ID_GUARDA = 41
+const ID_NO_GUARDA = 42
 # Las pestañas.
 const EN_LA_WEB = 1
-const EL_DIBUJO = 2
+const LA_CUENTA = 2
+const EL_DIBUJO = 3
 
 const TEXTO_MAX = 56
 # Filas que se miden de una vez para saber lo que dura la canción: en un 68020, unas centésimas de segundo.
@@ -70,6 +84,28 @@ var _o_nombres: [Int] = []
 var _o_fila: Int = 0
 var _o_web: Int = 0
 var _o_mas: Int = 0
+var _o_favorita: Int = 0
+
+# La de la cuenta: sin conectar, y conectada.
+var _o_sin: Int = 0
+var _o_pasos: Int = 0
+var _o_letrero: Int = 0
+var _o_conecta: Int = 0
+var _o_con: Int = 0
+var _o_que_lista: Int = 0
+var _o_que_orden: Int = 0
+var _o_mias: Int = 0
+var _o_mas_mias: Int = 0
+var _o_de_quien: Int = 0
+
+# La ventana de elegir lista, y la canción que se va a guardar.
+var _guarda: Int = 0
+var _o_cual: Int = 0
+var _o_listas: Int = 0
+var _o_nueva: Int = 0
+var _g_id: Int = 0
+var _g_titulo: String = ""
+var _v_guarda: Int = -1
 
 # Lo que hay pintado.
 var _v_van: Int = -1
@@ -84,10 +120,17 @@ var _v_avisos: Int = 0
 var _v_web_tanda: Int = 0
 var _v_web_total: Int = 0
 var _v_web_filtros: Int = 0
+var _v_marcas: Int = 0
+var _v_cuenta: Int = -1
+var _v_listas: Int = 0
+var _v_mias_tanda: Int = 0
+var _v_mias_total: Int = 0
+var _v_hay_mias: Bool = false
 var _v_explica: String = ""
 var _v_ancho: Int = 0
 var _letras: Int = 44
 var _v_web_va: String = ""
+var _v_anda: Bool = false
 # La última que ha venido de la web: si es la que acaba, y detrás no hay nada en la lista, se baja la siguiente de allí.
 var _ultima_web: String = ""
 # Cuántas seguidas han fallado sin que nadie las pidiera: a la tercera, se deja.
@@ -174,6 +217,9 @@ func _haz_menus()
         mui_menu_item(tr(130, "Vaciar la lista"), "", ID_VACIA)
         mui_menu_separator()
         mui_menu_item(tr(166, "Dibujo, sí o no"), "V", ID_DIBUJO)
+        mui_menu_separator()
+        mui_menu_item(tr(168, "Favorita, sí o no"), "F", ID_FAVORITA)
+        mui_menu_item(tr(169, "Guardar en una lista..."), "L", ID_A_LISTA)
     mui_menu_end()
 end
 
@@ -202,7 +248,9 @@ func _haz_filtros()
             _o_filtros.push(mui_combo("", ""))
             i = i + 1
         end
+        _o_favorita = mui_button(tr(170, "_Favorita"))
     mui_group_end()
+    mui_set_visible(_o_favorita, false)
     mui_set_visible(_o_fila, false)
     i = 0
     while i < FILTROS
@@ -211,6 +259,61 @@ func _haz_filtros()
         mui_on_ack(_o_filtros[i], ID_FILTRO + i)
         i = i + 1
     end
+end
+
+# Los pasos para conectarse. El primero es el más largo, y es el que le da su sitio al texto.
+func _pasos() -> String
+    if cuenta_estado == CUENTA_PIDE
+        return tr(171, "Pidiendo un código...")
+    elif cuenta_estado == CUENTA_ESPERA
+        return tr(172, "En el teléfono o en otro ordenador, entra en\nchipnotik.freemem.space/conectar\ny escribe allí este código:")
+    end
+    return tr(173, "Conéctate a tu cuenta de chipnotik.freemem.space\ny ten aquí tus favoritas y tus listas.\nEn este programa no se escribe ninguna contraseña.")
+end
+
+func _haz_cuenta()
+    mui_vgroup_begin()
+        _o_sin = mui_vgroup_begin()
+            _o_pasos = mui_text("\33c" + _pasos())
+            _o_letrero = letrero_pon()
+            mui_hgroup_begin()
+                mui_space()
+                _o_conecta = mui_button(tr(174, "_Conectar"))
+                mui_space()
+            mui_group_end()
+        mui_group_end()
+        _o_con = mui_vgroup_begin()
+            mui_hgroup_begin()
+                _o_que_lista = mui_combo("", "")
+                _o_que_orden = mui_combo("", "")
+                _o_mas_mias = mui_button(tr(159, "_Más"))
+            mui_group_end()
+            _o_mias = mui_list()
+            mui_hgroup_begin()
+                quita = mui_button(tr(136, "_Quitar"))
+                a_lista = mui_button(tr(175, "_Guardar en..."))
+                _o_de_quien = mui_text("")
+                sal = mui_button(tr(176, "_Desconectar"))
+            mui_group_end()
+        mui_group_end()
+    mui_group_end()
+    mui_set_visible(_o_con, false)
+    mui_weight(_o_mas_mias, 0)
+    mui_weight(quita, 0)
+    mui_weight(a_lista, 0)
+    mui_weight(sal, 0)
+    mui_weight(_o_conecta, 0)
+    mui_list_stripes(_o_mias, true)
+    mui_set_enabled(_o_mas_mias, false)
+    mui_on_press(_o_conecta, ID_CONECTA)
+    mui_on_press(sal, ID_DESCONECTA)
+    mui_on_press(quita, ID_QUITA_MIA)
+    mui_on_press(a_lista, ID_A_LISTA)
+    mui_on_press(_o_mas_mias, ID_MAS_MIAS)
+    mui_on_ack(_o_que_lista, ID_QUE_LISTA)
+    mui_on_ack(_o_que_orden, ID_QUE_ORDEN)
+    mui_on_double(_o_mias, ID_ELIGE_MIA)
+    letrero_prepara()
 end
 
 func _haz_ventana()
@@ -236,7 +339,7 @@ func _haz_ventana()
             _o_para = mui_button(tr(133, "_Parar"))
             _o_siguiente = mui_button(tr(134, "_Siguiente"))
         mui_group_end()
-        _o_pestanas = mui_register_begin(tr(167, "Tu música|En la web|A la vista"))
+        _o_pestanas = mui_register_begin(tr(177, "Tu música|En la web|Tu cuenta|A la vista"))
             mui_vgroup_begin()
                 _o_lista = mui_list()
                 mui_hgroup_begin()
@@ -257,6 +360,7 @@ func _haz_ventana()
                 _haz_filtros()
                 _o_web = mui_list()
             mui_group_end()
+            _haz_cuenta()
             visor_pon_grande()
         mui_group_end()
         _o_dice = mui_text("")
@@ -265,6 +369,8 @@ func _haz_ventana()
     mui_weight(chico, 30)
     mui_weight(busca, 0)
     mui_weight(_o_mas, 0)
+    mui_weight(_o_favorita, 0)
+    mui_on_press(_o_favorita, ID_FAVORITA)
     mui_list_stripes(_o_web, true)
     mui_set_enabled(_o_mas, false)
     mui_on_change(_o_pestanas, ID_PESTANA)
@@ -299,6 +405,27 @@ func _haz_acerca()
     mui_on_close(_acerca, ID_CIERRA_ACERCA)
 end
 
+# A qué lista va una canción. Aparte, como la otra: mientras se piensa, la música sigue.
+func _haz_guarda()
+    _guarda = mui_window_begin(tr(178, "Guardar en una lista"), 2)
+        _o_cual = mui_text("")
+        _o_listas = mui_list()
+        mui_hgroup_begin()
+            mui_label(tr(179, "O en una nueva:"))
+            _o_nueva = mui_string("", 60)
+        mui_group_end()
+        mui_hgroup_begin()
+            vale = mui_button(tr(180, "_Guardar"))
+            no = mui_button(tr(181, "_Cancelar"))
+        mui_group_end()
+    mui_window_end()
+    mui_on_press(vale, ID_GUARDA)
+    mui_on_ack(_o_nueva, ID_GUARDA)
+    mui_on_double(_o_listas, ID_GUARDA)
+    mui_on_press(no, ID_NO_GUARDA)
+    mui_on_close(_guarda, ID_NO_GUARDA)
+end
+
 func ventana_abre() -> Bool
     if mui_app_begin("Chipnotik", "CHIPNOTIK") == 0
         return false
@@ -307,6 +434,7 @@ func ventana_abre() -> Bool
     _dibuja = visor_abre() and env_get("Chipnotik.dibujo") != "no"
     _haz_ventana()
     _haz_acerca()
+    _haz_guarda()
     if _win != 0
         _da_tamano()
     end
@@ -445,6 +573,9 @@ end
 # Una de la web, en una línea. Lo que no se sabe tocar se dice aquí, no al pulsar.
 func _linea_web(x: Pieza) -> String
     t = x.titulo
+    if x.favorita
+        t = "* " + t
+    end
     if x.autor != ""
         t = t + " - " + x.autor
     end
@@ -470,6 +601,9 @@ end
 
 func _mide_letras()
     ancho = mui_width(_o_web)
+    if ancho <= 0
+        ancho = mui_width(_o_mias)
+    end
     if ancho > 0 and ancho != _v_ancho
         _v_ancho = ancho
         n = _caben(ancho - 40)
@@ -484,6 +618,7 @@ func _mide_letras()
             else
                 _v_explica = ""
             end
+            _v_mias_tanda = -1
         end
     end
 end
@@ -494,11 +629,7 @@ func _pinta_filtros()
         hay = i < web_filtros.length
         if hay
             mui_set_text(_o_nombres[i], web_filtros[i].nombre)
-            mui_list_clear(_o_filtros[i])
-            for n in web_filtros[i].nombres
-                mui_list_add(_o_filtros[i], n)
-            end
-            _pinta_elegido(i)
+            _pon_opciones(_o_filtros[i], web_filtros[i].nombres, web_elegidos[i])
         end
         mui_set_visible(_o_nombres[i], hay)
         mui_set_visible(_o_filtros[i], hay)
@@ -507,8 +638,200 @@ func _pinta_filtros()
     mui_set_visible(_o_fila, web_filtros.length > 0)
 end
 
+# Las filas de una canción en una lista de la web, otra vez: ha cambiado si es favorita.
+func _repinta(objeto: Int, piezas: [Pieza], pintadas: Int, id: Int)
+    i = 0
+    while i < piezas.length and i < pintadas
+        if piezas[i].id == id
+            elegida = mui_get_value(objeto)
+            mui_list_quiet(objeto, true)
+            mui_list_remove(objeto, i)
+            mui_list_insert(objeto, i, _linea_web(piezas[i]))
+            if mui_get_value(objeto) != elegida
+                mui_set_value(objeto, elegida)
+            end
+            mui_list_quiet(objeto, false)
+        end
+        i = i + 1
+    end
+end
+
+func _pinta_marcas()
+    if web_van_marcas != _v_marcas
+        # Si ha cambiado más de una, todas.
+        if web_van_marcas == _v_marcas + 1
+            _repinta(_o_web, web_piezas, _v_web_total, web_marcada)
+            # Si falta una, se van a poner todas otra vez.
+            if _v_mias_total <= cuenta_piezas.length
+                _repinta(_o_mias, cuenta_piezas, _v_mias_total, web_marcada)
+            end
+        else
+            _v_web_tanda = -1
+            _v_mias_tanda = -1
+        end
+        _v_marcas = web_van_marcas
+    end
+end
+
+func _pon_opciones(objeto: Int, nombres: [String], cual: Int)
+    mui_list_clear(objeto)
+    for n in nombres
+        mui_list_add(objeto, n)
+    end
+    _pon_opcion(objeto, nombres, cual)
+end
+
+func _pon_opcion(objeto: Int, nombres: [String], cual: Int)
+    if cual >= 0 and cual < nombres.length
+        mui_set_text(objeto, nombres[cual])
+        # Si no cabe, que se vea el principio.
+        mui_set_string_pos(objeto, 0)
+    end
+end
+
+# El sitio de lo que pone en un desplegable, por su nombre, o -1.
+func _cual_pone(objeto: Int, nombres: [String]) -> Int
+    t = str_upper(str_trim(mui_get_text(objeto)))
+    i = 0
+    while i < nombres.length
+        if str_upper(nombres[i]) == t
+            return i
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+func _pinta_cuenta()
+    if cuenta_van != _v_cuenta
+        _v_cuenta = cuenta_van
+        hay = cuenta_estado == CUENTA_SI
+        mui_set_text(_o_pasos, "\33c" + _pasos())
+        letrero_dice(cuenta_codigo)
+        if cuenta_estado == CUENTA_NO
+            mui_set_text(_o_conecta, tr(183, "Conectar"))
+        else
+            mui_set_text(_o_conecta, tr(184, "Cancelar"))
+        end
+        mui_set_text(_o_de_quien, "\33c" + _llano(cuenta_nombre, 40))
+        mui_set_visible(_o_sin, not hay)
+        mui_set_visible(_o_con, hay)
+        mui_set_visible(_o_favorita, hay)
+    end
+    if cuenta_van_listas != _v_listas
+        _v_listas = cuenta_van_listas
+        _pon_opciones(_o_que_lista, cuenta_nombres, cuenta_lista)
+        _pon_opciones(_o_que_orden, cuenta_nombres_orden, cuenta_orden)
+        if mui_window_active(_guarda) != 0
+            _pinta_guarda()
+        end
+    end
+    if cuenta_tanda != _v_mias_tanda
+        _v_mias_tanda = cuenta_tanda
+        _v_mias_total = 0
+        mui_list_clear(_o_mias)
+    end
+    if _v_mias_total > cuenta_piezas.length
+        # Se ha quitado una.
+        elegida = mui_get_value(_o_mias)
+        mui_list_clear(_o_mias)
+        _v_mias_total = 0
+        _echa_mias()
+        if elegida >= _v_mias_total
+            elegida = _v_mias_total - 1
+        end
+        if elegida >= 0
+            mui_set_value(_o_mias, elegida)
+        end
+    end
+    if _v_mias_total < cuenta_piezas.length
+        _echa_mias()
+    end
+    if cuenta_hay_mas() != _v_hay_mias
+        _v_hay_mias = cuenta_hay_mas()
+        mui_set_enabled(_o_mas_mias, _v_hay_mias)
+    end
+end
+
+func _echa_mias()
+    while _v_mias_total < cuenta_piezas.length
+        lineas = ""
+        i = 0
+        while i < 40 and _v_mias_total < cuenta_piezas.length
+            lineas = lineas + _linea_web(cuenta_piezas[_v_mias_total]) + "\n"
+            _v_mias_total = _v_mias_total + 1
+            i = i + 1
+        end
+        mui_list_add_lines(_o_mias, lineas)
+    end
+end
+
+func _pinta_guarda()
+    mui_set_text(_o_cual, "\33c" + _llano(_g_titulo, TEXTO_MAX))
+    mui_list_clear(_o_listas)
+    for n in cuenta_nombres
+        mui_list_add(_o_listas, n)
+    end
+end
+
+# La canción a la que se refiere la persona: la elegida en la lista de la web que esté a la vista o, si no, la que suena.
+func _la_que_dice() -> Pieza
+    donde = mui_get_value(_o_pestanas)
+    if donde == EN_LA_WEB
+        n = mui_get_value(_o_web)
+        if n >= 0 and n < web_piezas.length
+            return web_piezas[n]
+        end
+    elif donde == LA_CUENTA and cuenta_estado == CUENTA_SI
+        n = mui_get_value(_o_mias)
+        if n >= 0 and n < cuenta_piezas.length
+            return cuenta_piezas[n]
+        end
+    end
+    return web_la_que_suena()
+end
+
+func _cambia_favorita()
+    x = _la_que_dice()
+    if x.id == 0
+        avisa(tr(182, "Elige antes una canción de la web"))
+    else
+        web_favorita(x)
+    end
+end
+
+func _guarda_en()
+    x = _la_que_dice()
+    if x.id == 0
+        avisa(tr(182, "Elige antes una canción de la web"))
+    elif cuenta_estado != CUENTA_SI
+        avisa(tr(228, "Conéctate antes a tu cuenta, en su pestaña"))
+    else
+        _g_id = x.id
+        _g_titulo = x.titulo
+        cuenta_pide_listas()
+        mui_set_text(_o_nueva, "")
+        _pinta_guarda()
+        mui_window_open(_guarda)
+        mui_window_activate(_guarda)
+    end
+end
+
+func _guarda_ya()
+    nombre = str_trim(mui_get_text(_o_nueva))
+    n = mui_get_value(_o_listas)
+    if nombre == "" and n >= 0 and n < cuenta_nombres.length
+        nombre = cuenta_nombres[n]
+    end
+    if nombre != ""
+        mui_window_close(_guarda)
+        cuenta_a_lista(nombre, _g_id, _g_titulo)
+    end
+end
+
 func _pinta_web()
     _mide_letras()
+    _pinta_marcas()
     if web_van_filtros != _v_web_filtros
         _v_web_filtros = web_van_filtros
         _pinta_filtros()
@@ -535,17 +858,24 @@ func _pinta_web()
     end
     # En qué anda; si está quieta, lo que haya que decir, y si no, cuántas hay.
     va = web_como_va()
+    anda = va != ""
     if va == ""
         va = web_dice
         if va == "" and web_piezas.length > 0 and mui_get_value(_o_pestanas) == EN_LA_WEB
             va = web_cuantas()
+        elif va == "" and cuenta_llego and mui_get_value(_o_pestanas) == LA_CUENTA
+            va = cuenta_cuantas()
         end
     end
     if va != _v_web_va
         _v_web_va = va
         if va != ""
             _di(va)
+        elif _v_anda
+            # Lo que se esperaba ya está.
+            _di("")
         end
+        _v_anda = anda
     end
 end
 
@@ -586,6 +916,7 @@ func ventana_al_dia()
         return
     end
     _pinta_web()
+    _pinta_cuenta()
     if lista_tanda != _v_tanda or lista_total() != _v_total or lista_va() != _v_marca
         _pinta_lista()
         # Lo que dice cuando no suena nada depende de si hay canciones.
@@ -628,6 +959,7 @@ func ventana_al_dia()
     end
     if aviso_van != _v_avisos
         _v_avisos = aviso_van
+        _v_anda = false
         _di(aviso_texto)
     end
     # Escondida, nadie mira el tiempo ni el dibujo.
@@ -733,7 +1065,11 @@ func ventana_sigue_la_web() -> Bool
     _sola = true
     hay = web_baja_otra()
     if hay
-        mui_set_value(_o_web, web_va)
+        if web_de_cuenta
+            mui_set_value(_o_mias, web_va)
+        else
+            mui_set_value(_o_web, web_va)
+        end
     end
     return hay
 end
@@ -743,21 +1079,12 @@ func _elige_filtro(i: Int)
     if i >= web_filtros.length
         return
     end
-    t = str_upper(str_trim(mui_get_text(_o_filtros[i])))
-    k = 0
-    while k < web_filtros[i].nombres.length
-        if str_upper(web_filtros[i].nombres[k]) == t
-            web_elige(i, k)
-        end
-        k = k + 1
-    end
+    web_elige(i, _cual_pone(_o_filtros[i], web_filtros[i].nombres))
     _pinta_elegido(i)
 end
 
 func _pinta_elegido(i: Int)
-    mui_set_text(_o_filtros[i], web_filtros[i].nombres[web_elegidos[i]])
-    # Si no cabe, que se vea el principio.
-    mui_set_string_pos(_o_filtros[i], 0)
+    _pon_opcion(_o_filtros[i], web_filtros[i].nombres, web_elegidos[i])
 end
 
 func _toca_o_pausa()
@@ -820,10 +1147,15 @@ func _hace(ev: Int)
         toca_repite = mui_get_value(_o_repite) != 0
         toca_mira_repite()
     elif ev == ID_PESTANA
-        if mui_get_value(_o_pestanas) == EN_LA_WEB and not web_dentro()
-            web_entra()
+        donde = mui_get_value(_o_pestanas)
+        if donde == EN_LA_WEB and web_entra()
+            web_abre()
+        elif donde == LA_CUENTA and web_entra()
+            cuenta_abre()
+        elif donde == LA_CUENTA
+            avisa(web_explica)
         end
-        visor_mira(mui_get_value(_o_pestanas) == EL_DIBUJO)
+        visor_mira(donde == EL_DIBUJO)
         _v_web_va = ""
     elif ev == ID_BUSCA
         if web_dentro() or web_entra()
@@ -834,7 +1166,40 @@ func _hace(ev: Int)
         mui_set_enabled(_o_mas, false)
     elif ev == ID_ELIGE_WEB
         _sola = false
-        web_baja(mui_get_value(_o_web))
+        web_baja(mui_get_value(_o_web), false)
+    elif ev == ID_ELIGE_MIA
+        _sola = false
+        web_baja(mui_get_value(_o_mias), true)
+    elif ev == ID_MAS_MIAS
+        cuenta_mas()
+    elif ev == ID_CONECTA
+        if cuenta_estado != CUENTA_NO
+            cuenta_no_conecta()
+        elif web_entra()
+            cuenta_conecta()
+        else
+            avisa(web_explica)
+        end
+    elif ev == ID_DESCONECTA
+        cuenta_sal()
+    elif ev == ID_FAVORITA
+        _cambia_favorita()
+    elif ev == ID_A_LISTA
+        _guarda_en()
+    elif ev == ID_QUITA_MIA
+        if not cuenta_quita(mui_get_value(_o_mias))
+            avisa(tr(153, "Elige antes una canción de la lista"))
+        end
+    elif ev == ID_QUE_LISTA
+        cuenta_elige_lista(_cual_pone(_o_que_lista, cuenta_nombres))
+        _pon_opcion(_o_que_lista, cuenta_nombres, cuenta_lista)
+    elif ev == ID_QUE_ORDEN
+        cuenta_elige_orden(_cual_pone(_o_que_orden, cuenta_nombres_orden))
+        _pon_opcion(_o_que_orden, cuenta_nombres_orden, cuenta_orden)
+    elif ev == ID_GUARDA
+        _guarda_ya()
+    elif ev == ID_NO_GUARDA
+        mui_window_close(_guarda)
     elif ev >= ID_FILTRO and ev < ID_FILTRO + FILTROS
         _elige_filtro(ev - ID_FILTRO)
     elif ev == ID_CAJON

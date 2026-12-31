@@ -1,0 +1,683 @@
+# La cuenta de la web, en este programa: conectarse a ella, ver sus favoritas y sus listas, y cambiarlas. No pinta nada ni habla
+# con la web por su cuenta: web.dash le presta la conexión (cuenta_pide) y le da lo que contestan (cuenta_contesta).
+#
+# Aquí no se escribe ninguna contraseña. El programa pide un código y lo enseña; la persona lo escribe en la web, donde ya ha
+# entrado con su cuenta, y la web le da al programa una llave que solo sirve para esto y que se quita desde el perfil.
+#
+# La llave no se enseña nunca, ni por ARexx, y solo se manda a la web que la dio. Se guarda en ENVARC:, lejos de la música: en
+# un Amiga no hay dónde esconderla mejor, y quien use el ordenador la puede leer.
+import "aviso.dash"
+import "../musica/lista.dash"
+import "../musica/textos.dash"
+import "../red/lectura.dash"
+import "../red/sitio.dash"
+
+const CUENTA_NO = 0
+# Pidiendo un código, y con el código a la vista, esperando a que digan que sí.
+const CUENTA_PIDE = 1
+const CUENTA_ESPERA = 2
+const CUENTA_SI = 3
+
+const _FICHERO = "ENVARC:Chipnotik.cuenta"
+# La copia que hace el sistema al arrancar.
+const _COPIA = "ENV:Chipnotik.cuenta"
+const _TOPE_POCO = 1024
+const _TOPE_TEXTO = 65536
+const _CAMBIOS_MAX = 30
+# Lo que valen las listas que ya se tienen: al volver a la pestaña después de esto, se piden otra vez.
+const _FRESCAS = 120000
+
+var cuenta_estado: Int = CUENTA_NO
+var cuenta_codigo: String = ""
+var cuenta_nombre: String = ""
+# Cambia cuando cambia algo de lo de arriba, y cuando cambian las listas o los órdenes.
+var cuenta_van: Int = 0
+var cuenta_van_listas: Int = 0
+
+# Las listas, con las favoritas delante, y las maneras de ordenar. Los códigos y los nombres van a la par.
+var cuenta_listas: [String] = []
+var cuenta_nombres: [String] = []
+var cuenta_ordenes: [String] = []
+var cuenta_nombres_orden: [String] = []
+var cuenta_lista: Int = 0
+var cuenta_orden: Int = 0
+
+# Lo que lleva la elegida. cuenta_tanda cambia cuando empieza de nuevo.
+var cuenta_piezas: [Pieza] = []
+var cuenta_total: Int = 0
+var cuenta_tanda: Int = 0
+var cuenta_llego: Bool = false
+
+# Lo que hay que arreglar fuera: la que se ha quitado, por su sitio, y la favorita que al final no ha podido ser.
+var cuenta_quitada: Int = -1
+var cuenta_deshace: Int = 0
+var cuenta_deshace_a: Bool = false
+
+struct Cambio
+    camino: String = ""
+    cuerpo: String = ""
+    bien: String = ""
+    mal: String = ""
+    # Si es una favorita, cuál y cómo estaba.
+    id: Int = 0
+    era: Bool = false
+    # Si pedirlo dos veces es lo mismo que pedirlo una.
+    repite: Bool = true
+    # Si es de una lista, cuál (con "" es una nueva), y la que se saca de ella.
+    de_lista: Bool = false
+    lista: String = ""
+    quita: Int = 0
+end
+
+var _servidor: String = ""
+var _llave: String = ""
+var _secreto: String = ""
+var _desde: Int = 0
+var _vale: Int = 0
+var _cada: Int = 0
+var _toca: Int = 0
+var _cambios: [Cambio] = []
+
+# Qué se está pidiendo.
+const _NADA = 0
+const _CODIGO = 1
+const _MIRA = 2
+const _LISTAS = 3
+const _PIEZAS = 4
+const _CAMBIA = 5
+const _SAL = 6
+var _pide: Int = _NADA
+var _quiere_codigo: Bool = false
+var _quiere_listas: Bool = false
+var _quiere_piezas: Bool = false
+# La llave que hay que anular.
+var _quiere_sal: String = ""
+# Cambia al elegir otra lista u otro orden: lo que llegue de la de antes ya no vale.
+var _serie: Int = 0
+var _serie_pedida: Int = 0
+var _sigue: Bool = false
+var _por: Int = 0
+var _cuando: Int = 0
+
+func _di(texto: String)
+    if texto != ""
+        aviso_web = texto
+        avisa(texto)
+    end
+end
+
+func _raro() -> String
+    return hueco(tr(207, "no se entiende a %1"), _servidor)
+end
+
+# ---- La llave
+
+func _borra_llave()
+    _llave = ""
+    if file_exists(_FICHERO)
+        file_delete(_FICHERO)
+    end
+    if file_exists(_COPIA)
+        file_delete(_COPIA)
+    end
+end
+
+# Mira si ya había una cuenta conectada en esa web ("servidor:puerto"). Una llave que dio otra no se le manda.
+func cuenta_prepara(servidor: String)
+    _servidor = servidor
+    n = file_size(_FICHERO)
+    if n <= 0 or n > 300
+        return
+    end
+    texto = file_read_text(_FICHERO)
+    if texto == nil
+        return
+    end
+    p = str_split(texto, "\n")
+    if p.length >= 2 and p[0] == servidor and lee_llave_vale(p[1])
+        _llave = p[1]
+        cuenta_estado = CUENTA_SI
+        cuenta_van = cuenta_van + 1
+    end
+end
+
+# La que hay que mandar para que la web sepa de quién son las canciones que se piden; "" si no hay cuenta.
+func cuenta_llave() -> String
+    return _llave
+end
+
+func _vacia()
+    cuenta_piezas.clear()
+    cuenta_listas.clear()
+    cuenta_nombres.clear()
+    cuenta_ordenes.clear()
+    cuenta_nombres_orden.clear()
+    _cambios.clear()
+    cuenta_total = 0
+    cuenta_lista = 0
+    cuenta_orden = 0
+    cuenta_nombre = ""
+    cuenta_llego = false
+    cuenta_tanda = cuenta_tanda + 1
+    cuenta_van_listas = cuenta_van_listas + 1
+    _quiere_listas = false
+    _quiere_piezas = false
+    _serie = _serie + 1
+end
+
+# Olvida la cuenta aquí. En la web, lo de la cuenta se queda como estaba.
+func _olvida()
+    _borra_llave()
+    _vacia()
+    cuenta_estado = CUENTA_NO
+    cuenta_van = cuenta_van + 1
+end
+
+func cuenta_sal()
+    if cuenta_estado == CUENTA_SI
+        _quiere_sal = _llave
+        _olvida()
+        _di(tr(224, "Desconectado de tu cuenta"))
+    end
+end
+
+# ---- Conectarse
+
+func cuenta_conecta()
+    if cuenta_estado == CUENTA_NO
+        cuenta_estado = CUENTA_PIDE
+        _quiere_codigo = true
+        cuenta_van = cuenta_van + 1
+    end
+end
+
+func _sin_codigo(motivo: String)
+    cuenta_estado = CUENTA_NO
+    cuenta_codigo = ""
+    _secreto = ""
+    _quiere_codigo = false
+    cuenta_van = cuenta_van + 1
+    _di(motivo)
+end
+
+func cuenta_no_conecta()
+    if cuenta_estado == CUENTA_PIDE or cuenta_estado == CUENTA_ESPERA
+        _sin_codigo("")
+    end
+end
+
+func _tengo_codigo(texto: String)
+    if cuenta_estado != CUENTA_PIDE
+        return
+    end
+    c = lee_codigo(texto)
+    if c.codigo == ""
+        _sin_codigo(_raro())
+        return
+    end
+    cuenta_codigo = c.codigo
+    _secreto = c.secreto
+    _vale = c.vale * 1000
+    _cada = c.cada * 1000
+    _desde = time_ms()
+    _toca = _desde + _cada
+    _quiere_codigo = false
+    cuenta_estado = CUENTA_ESPERA
+    cuenta_van = cuenta_van + 1
+    aviso_web = hueco(tr(225, "Código: %1"), cuenta_codigo)
+end
+
+func _tengo_mira(texto: String)
+    r = lee_mira(texto)
+    llave = lee_llave
+    lee_llave = ""
+    if cuenta_estado != CUENTA_ESPERA
+        # Han dicho que sí cuando aquí ya se había dejado: esa llave no la va a usar nadie.
+        if r == MIRA_LLAVE
+            _quiere_sal = llave
+        end
+        return
+    end
+    if r == MIRA_ESPERA
+        _toca = time_ms() + _cada
+    elif r == MIRA_LLAVE
+        _llave = llave
+        _secreto = ""
+        cuenta_codigo = ""
+        cuenta_estado = CUENTA_SI
+        cuenta_nombre = lee_nombre
+        cuenta_van = cuenta_van + 1
+        _quiere_listas = true
+        _quiere_piezas = true
+        _sigue = false
+        if file_write_text(_FICHERO, _servidor + "\n" + llave + "\n")
+            _di(hueco(tr(226, "Conectado a la cuenta de %1"), cuenta_nombre))
+        else
+            _di(tr(227, "Conectado, pero no se puede guardar: la próxima vez habrá que repetirlo"))
+        end
+    else
+        _sin_codigo(_raro())
+    end
+end
+
+# ---- Lo que hay en ella
+
+# Se está viendo la cuenta: pide lo que falte, o lo que lleve ya un rato.
+func cuenta_abre()
+    if cuenta_estado == CUENTA_SI and (not cuenta_llego or time_ms() - _cuando > _FRESCAS)
+        cuenta_relee()
+    end
+end
+
+func cuenta_relee()
+    _quiere_listas = true
+    _de_nuevo()
+end
+
+func _de_nuevo()
+    _serie = _serie + 1
+    _sigue = false
+    _quiere_piezas = true
+end
+
+# Las listas, sin lo que llevan: para elegir una.
+func cuenta_pide_listas()
+    if cuenta_estado == CUENTA_SI and cuenta_listas.length == 0
+        _quiere_listas = true
+    end
+end
+
+func cuenta_elige_lista(cual: Int)
+    if cual >= 0 and cual < cuenta_listas.length and cual != cuenta_lista
+        cuenta_lista = cual
+        _de_nuevo()
+    end
+end
+
+func cuenta_elige_orden(cual: Int)
+    if cual >= 0 and cual < cuenta_ordenes.length and cual != cuenta_orden
+        cuenta_orden = cual
+        _de_nuevo()
+    end
+end
+
+func cuenta_hay_mas() -> Bool
+    return cuenta_estado == CUENTA_SI and cuenta_llego and _por > 0 and cuenta_piezas.length < cuenta_total and cuenta_piezas.length < LISTA_MAX
+end
+
+func cuenta_mas()
+    if cuenta_hay_mas() and not _quiere_piezas and _pide != _PIEZAS
+        _sigue = true
+        _quiere_piezas = true
+    end
+end
+
+func _codigo_lista() -> String
+    if cuenta_lista < cuenta_listas.length
+        return cuenta_listas[cuenta_lista]
+    end
+    return ""
+end
+
+# Dos listas pueden llamarse igual, y aquí se eligen por su nombre.
+func _nombre_libre(nombre: String) -> String
+    n = nombre
+    if n == ""
+        n = "?"
+    end
+    base = n
+    i = 2
+    while n in cuenta_nombres
+        n = base + " (#{i})"
+        i = i + 1
+    end
+    return n
+end
+
+func _tengo_listas(texto: String)
+    var filtros: [Filtro] = lee_filtros(texto)
+    antes = _codigo_lista()
+    cuenta_listas.clear()
+    cuenta_nombres.clear()
+    cuenta_ordenes.clear()
+    cuenta_nombres_orden.clear()
+    for f in filtros
+        i = 0
+        while i < f.valores.length
+            v = f.valores[i]
+            if f.clave == "cuenta"
+                cuenta_nombre = f.nombres[i]
+            elif f.clave == "lista" and (v == "" or lee_clave_vale(v))
+                cuenta_nombres.push(_nombre_libre(f.nombres[i]))
+                cuenta_listas.push(v)
+            elif f.clave == "orden" and (v == "" or lee_clave_vale(v))
+                cuenta_ordenes.push(v)
+                cuenta_nombres_orden.push(f.nombres[i])
+            end
+            i = i + 1
+        end
+    end
+    if cuenta_orden >= cuenta_ordenes.length
+        cuenta_orden = 0
+    end
+    cuenta_lista = 0
+    i = 0
+    while i < cuenta_listas.length
+        if cuenta_listas[i] == antes
+            cuenta_lista = i
+        end
+        i = i + 1
+    end
+    if _codigo_lista() != antes
+        # La que se veía ya no está.
+        _de_nuevo()
+    end
+    cuenta_van = cuenta_van + 1
+    cuenta_van_listas = cuenta_van_listas + 1
+end
+
+func _sitio(id: Int) -> Int
+    i = 0
+    while i < cuenta_piezas.length
+        if cuenta_piezas[i].id == id
+            return i
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+func _tengo_piezas(texto: String)
+    if _serie_pedida != _serie
+        return
+    end
+    var l: [Pieza] = lee_lista(texto)
+    cuenta_total = lee_total
+    _por = lee_por
+    if not _sigue
+        cuenta_piezas.clear()
+        cuenta_tanda = cuenta_tanda + 1
+        _cuando = time_ms()
+    end
+    van = cuenta_piezas.length
+    for x in l
+        # Si se ha quitado alguna, las páginas se han corrido y puede venir alguna repetida.
+        if cuenta_piezas.length < LISTA_MAX and (van == 0 or _sitio(x.id) < 0)
+            cuenta_piezas.push(x)
+        end
+    end
+    if cuenta_piezas.length == van
+        cuenta_total = van
+    end
+    cuenta_llego = true
+    aviso_web = cuenta_cuantas()
+end
+
+func cuenta_cuantas() -> String
+    return hueco2(tr(162, "%1 de %2 canciones"), "#{cuenta_piezas.length}", "#{cuenta_total}")
+end
+
+# ---- Los cambios: se mandan de uno en uno y en orden
+
+func _apunta(c: Cambio) -> Bool
+    if cuenta_estado != CUENTA_SI
+        _di(tr(228, "Conéctate antes a tu cuenta, en su pestaña"))
+        return false
+    end
+    if _cambios.length >= _CAMBIOS_MAX
+        _di(tr(229, "Espera un poco: hay muchos cambios por mandar"))
+        return false
+    end
+    _cambios.push(c)
+    return true
+end
+
+# Marca una como favorita, o la desmarca. Si al final no puede ser, cuenta_deshace dice cuál.
+func cuenta_favorita(id: Int, pon: Bool, titulo: String) -> Bool
+    c = Cambio()
+    c.camino = "/api/escritorio/favorita/#{id}?pon="
+    c.bien = hueco(tr(230, "Ya no es favorita: %1"), titulo)
+    if pon
+        c.camino = c.camino + "1"
+        c.bien = hueco(tr(231, "Favorita: %1"), titulo)
+    else
+        c.camino = c.camino + "0"
+    end
+    c.mal = tr(232, "No se han podido cambiar tus favoritas")
+    c.id = id
+    c.era = not pon
+    # Al volver a ver las favoritas, que estén al día.
+    _cuando = time_ms() - _FRESCAS - 1
+    return _apunta(c)
+end
+
+# Mete una en la lista que se llame así; si no hay ninguna, la hace.
+func cuenta_a_lista(nombre: String, id: Int, titulo: String) -> Bool
+    n = str_trim(nombre)
+    if n == "" or id <= 0
+        return false
+    end
+    if cuenta_estado == CUENTA_SI and cuenta_listas.length == 0
+        # Sin saber cuáles hay, se podría hacer otra con el mismo nombre.
+        cuenta_pide_listas()
+        _di(tr(244, "Tus listas aún no han llegado. Prueba otra vez en un momento"))
+        return false
+    end
+    i = 0
+    while i < cuenta_listas.length
+        if str_upper(cuenta_nombres[i]) == str_upper(n)
+            if cuenta_listas[i] == ""
+                return cuenta_favorita(id, true, titulo)
+            end
+            c = Cambio()
+            c.camino = "/api/escritorio/lista/" + cuenta_listas[i] + "/pon/#{id}"
+            c.lista = cuenta_listas[i]
+            c.de_lista = true
+            c.bien = hueco(tr(233, "Guardada en %1"), cuenta_nombres[i])
+            c.mal = hueco(tr(234, "No se ha podido guardar en %1"), cuenta_nombres[i])
+            return _apunta(c)
+        end
+        i = i + 1
+    end
+    c = Cambio()
+    c.camino = "/api/escritorio/lista"
+    c.cuerpo = "titulo=" + lee_escapa(latin1_to_utf8(n), false) + "&cancion=#{id}"
+    c.de_lista = true
+    # Dos veces serían dos listas.
+    c.repite = false
+    c.bien = hueco(tr(235, "Guardada en %1, que es nueva"), n)
+    c.mal = hueco(tr(234, "No se ha podido guardar en %1"), n)
+    return _apunta(c)
+end
+
+# Saca de la lista que se ve la que está en ese sitio.
+func cuenta_quita(n: Int) -> Bool
+    if n < 0 or n >= cuenta_piezas.length
+        return false
+    end
+    x = cuenta_piezas[n]
+    c = Cambio()
+    c.lista = _codigo_lista()
+    c.quita = x.id
+    c.bien = hueco(tr(236, "Fuera de la lista: %1"), x.titulo)
+    c.mal = tr(237, "No se ha podido quitar")
+    if c.lista == ""
+        c.camino = "/api/escritorio/favorita/#{x.id}?pon=0"
+    else
+        c.camino = "/api/escritorio/lista/" + c.lista + "/quita/#{x.id}"
+        c.de_lista = true
+    end
+    return _apunta(c)
+end
+
+func _hecho(c: Cambio)
+    _di(c.bien)
+    esa = c.lista == _codigo_lista()
+    if c.quita != 0 and esa
+        n = _sitio(c.quita)
+        if n >= 0
+            cuenta_piezas.remove(n)
+            cuenta_quitada = n
+            if cuenta_total > 0
+                cuenta_total = cuenta_total - 1
+            end
+        end
+    end
+    if c.de_lista
+        # Los nombres y cuántas llevan; y si es a la que se está viendo, también lo de dentro.
+        _quiere_listas = true
+        if c.quita == 0 and esa and c.lista != ""
+            _de_nuevo()
+        end
+    end
+end
+
+func _no_hecho(c: Cambio, detalle: String, motivo: String)
+    if detalle == "422"
+        _di(c.mal + ": " + tr(238, "no caben más"))
+    else
+        _di(c.mal + ": " + motivo)
+    end
+    if c.id != 0
+        cuenta_deshace = c.id
+        cuenta_deshace_a = c.era
+    end
+    if c.de_lista
+        _quiere_listas = true
+    end
+end
+
+# ---- Con la web
+
+# Si la persona está esperando algo de esto. Preguntar si ya han dicho que sí no cuenta: se hace cada poco.
+func cuenta_se_espera() -> Bool
+    return _pide == _CODIGO or _pide == _PIEZAS or (_pide == _LISTAS and cuenta_listas.length == 0)
+end
+
+# Si hay que seguir llamando a cuenta_pide() sin que nadie toque nada.
+func cuenta_ocupada() -> Bool
+    return cuenta_estado == CUENTA_PIDE or cuenta_estado == CUENTA_ESPERA or _quiere_listas or _quiere_piezas or _quiere_sal != "" or _cambios.length > 0
+end
+
+func _empieza(que: Int, va: Bool) -> Int
+    _pide = que
+    if va
+        return 1
+    end
+    return -1
+end
+
+# Pide lo que toque ahora por esa conexión, que está libre. 0, nada; 1, ya está pedido; -1, no se ha podido. Con 1 y con -1 hay
+# que llamar a cuenta_contesta().
+func cuenta_pide(s: Sitio, formatos: String) -> Int
+    if _quiere_sal != ""
+        llave = _quiere_sal
+        _quiere_sal = ""
+        return _empieza(_SAL, sitio_manda(s, "/api/escritorio/sal", "", llave, _TOPE_POCO, true))
+    end
+    if cuenta_estado == CUENTA_PIDE and _quiere_codigo
+        _quiere_codigo = false
+        return _empieza(_CODIGO, sitio_manda(s, "/api/escritorio/conecta", "que=amiga", "", _TOPE_POCO, true))
+    end
+    if cuenta_estado == CUENTA_ESPERA
+        ahora = time_ms()
+        if ahora - _desde > _vale
+            _sin_codigo(tr(239, "El código ha caducado. Pide otro"))
+        elif ahora - _toca >= 0
+            return _empieza(_MIRA, sitio_manda(s, "/api/escritorio/conecta/mira", "", _secreto, _TOPE_POCO, true))
+        end
+        return 0
+    end
+    if cuenta_estado != CUENTA_SI
+        return 0
+    end
+    if _cambios.length > 0
+        c = _cambios[0]
+        return _empieza(_CAMBIA, sitio_manda(s, c.camino, c.cuerpo, _llave, _TOPE_POCO, c.repite))
+    end
+    idioma = tr(216, "es")
+    if _quiere_listas
+        _quiere_listas = false
+        return _empieza(_LISTAS, sitio_pide_con(s, "/api/escritorio/filtros/mias?idioma=" + idioma, _llave, _TOPE_TEXTO))
+    end
+    if _quiere_piezas
+        _quiere_piezas = false
+        _serie_pedida = _serie
+        pagina = 1
+        if _sigue and _por > 0
+            pagina = cuenta_piezas.length / _por + 1
+        end
+        camino = "/api/escritorio/mias?p=#{pagina}&formatos=" + lee_escapa(formatos, false)
+        if _codigo_lista() != ""
+            camino = camino + "&lista=" + _codigo_lista()
+        end
+        if cuenta_orden < cuenta_ordenes.length and cuenta_ordenes[cuenta_orden] != ""
+            camino = camino + "&orden=" + cuenta_ordenes[cuenta_orden]
+        end
+        return _empieza(_PIEZAS, sitio_pide_con(s, camino, _llave, _TOPE_TEXTO))
+    end
+    return 0
+end
+
+# Lo que ha contestado la web. `bien` es si ha llegado entero; si no, `falla` (FALLA_...), su detalle y el motivo para enseñarlo.
+func cuenta_contesta(bien: Bool, falla: Int, detalle: String, texto: String, motivo: String)
+    que = _pide
+    _pide = _NADA
+    if que == _CODIGO
+        if bien
+            _tengo_codigo(texto)
+        elif cuenta_estado == CUENTA_PIDE
+            _sin_codigo(motivo)
+        end
+    elif que == _MIRA
+        if bien
+            _tengo_mira(texto)
+        elif cuenta_estado == CUENTA_ESPERA
+            if falla == FALLA_NO_ESTA
+                _sin_codigo(tr(240, "No se ha conectado. Puedes pedir otro código"))
+            elif falla == FALLA_CERTIFICADO or falla == FALLA_SEGURA or falla == FALLA_AMISSL
+                _sin_codigo(motivo)
+            else
+                # Un tropiezo de la red: se sigue preguntando mientras valga el código.
+                _toca = time_ms() + _cada * 2
+            end
+        end
+    elif que == _SAL
+        if not bien
+            _di(tr(241, "Aquí ya está olvidada, pero la web no lo sabe: quita este Chipnotik desde tu perfil"))
+        end
+    elif cuenta_estado != CUENTA_SI
+        # Se ha desconectado mientras: lo que llegue ya no es de nadie.
+        return
+    elif not bien and falla == FALLA_LLAVE
+        _olvida()
+        _di(tr(242, "Este Chipnotik ya no está conectado a tu cuenta. Puedes conectarlo otra vez"))
+    elif que == _LISTAS
+        if bien
+            _tengo_listas(texto)
+        else
+            # Con la lista pasaría lo mismo.
+            _quiere_piezas = false
+            _di(motivo)
+        end
+    elif que == _PIEZAS
+        if bien
+            _tengo_piezas(texto)
+        elif falla == FALLA_NO_ESTA and _codigo_lista() != ""
+            # La han borrado: se vuelve a las favoritas.
+            _di(tr(243, "Esa lista ya no está"))
+            cuenta_lista = 0
+            cuenta_relee()
+        else
+            _di(motivo)
+        end
+    elif que == _CAMBIA and _cambios.length > 0
+        c = _cambios[0]
+        _cambios.remove(0)
+        if bien
+            _hecho(c)
+        else
+            _no_hecho(c, detalle, motivo)
+        end
+    end
+end

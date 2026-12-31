@@ -1,11 +1,14 @@
 # La web de Chipnotik: busca en ella, baja una canción de Modland y dice cuáles se han escuchado. No pinta nada: la ventana
 # mira lo que cambia aquí (web_tanda, web_van_filtros, web_dice), igual que hace con la lista.
 #
+# Con una cuenta conectada (cuenta.dash), lo suyo va por la misma conexión: abrir otra cuesta medio minuto en un 68020.
+#
 # No se conecta a nada hasta web_entra(). Después hay que llamar a menudo a web_mira(): hace un poco cada vez y vuelve.
 #
 # Lo bajado va a su cajón (web_cajon) con las carpetas de Modland, nunca encima de otro fichero: llega con un nombre
 # provisional y, cuando está entero y se ve que es una canción, se le pone el suyo. Se lee como datos; nada se ejecuta.
 import "aviso.dash"
+import "cuenta.dash"
 import "exec.dash"
 import "paula.dash"
 import "tocador.dash"
@@ -50,8 +53,15 @@ var web_bajando: Bool = false
 var web_llego: Bool = false
 var web_fallo: Bool = false
 var web_ruta: String = ""
-# La última que se ha pedido, por su sitio en web_piezas desde 0; -1 si esa ya no es la lista en la que estaba.
-var web_va: Int = -1
+# La última que se ha pedido, por su sitio desde 0 en web_piezas, o en cuenta_piezas si web_de_cuenta; _NINGUNA si esa ya no es
+# la lista en la que estaba.
+var web_va: Int = -2
+var web_de_cuenta: Bool = false
+const _NINGUNA = -2
+
+# Cambia cuando una se marca o se desmarca como favorita; cuál, en web_marcada.
+var web_van_marcas: Int = 0
+var web_marcada: Int = 0
 
 var _web: Sitio = Sitio()
 var _archivo: Sitio = Sitio()
@@ -63,6 +73,7 @@ const _LISTA = 1
 const _FILTROS = 2
 const _FICHA = 3
 const _AVISO = 4
+const _CUENTA = 5
 var _pide: Int = _NADA
 var _quiere_filtros: Bool = false
 var _quiere_lista: Bool = false
@@ -82,8 +93,11 @@ var _solto: Int = 0
 # Las que han llegado hoy: sus ficheros y sus números, a la par. Es lo que permite saber que lo que suena es de la web.
 var _rutas: [String] = []
 var _ids: [Int] = []
+var _titulos: [String] = []
 var _van: Int = -1
 var _avisar: Int = 0
+var _v_tanda: Int = 0
+var _v_estado: Int = 0
 
 func _di(texto: String)
     web_dice = texto
@@ -125,7 +139,7 @@ func web_dentro() -> Bool
 end
 
 func web_ocupada() -> Bool
-    return _dentro and (sitio_ocupado(_web) or sitio_ocupado(_archivo) or _quiere_lista or _quiere_filtros or web_bajando)
+    return _dentro and (sitio_ocupado(_web) or sitio_ocupado(_archivo) or _quiere_lista or _quiere_filtros or web_bajando or cuenta_ocupada())
 end
 
 # La primera vez que alguien quiere ver la web. false si aquí no se puede, y en web_explica, por qué.
@@ -155,10 +169,17 @@ func web_entra() -> Bool
     sitio_agente = str_replace(program_version(), " ", "/") + " (AmigaOS 68k)"
     _formatos_lista = str_split(_FORMATOS, ",")
     _dentro = true
+    cuenta_prepara(_web.servidor + ":#{_web.puerto}")
+    _v_estado = cuenta_estado
     web_explica = tr(222, "La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.")
-    _quiere_filtros = true
-    _quiere_lista = true
     return true
+end
+
+# Las canciones de todos, si no se han pedido ya.
+func web_abre()
+    if _dentro and _pagina == 0 and _pide != _LISTA and _pide != _FILTROS
+        web_busca(_busca)
+    end
 end
 
 # Empieza la lista de nuevo con esas palabras.
@@ -246,6 +267,8 @@ func _motivo(s: Sitio) -> String
         return tr(210, "no se puede escribir en el disco")
     elif f == FALLA_MEMORIA
         return txt_memoria()
+    elif f == FALLA_LLAVE
+        return tr(223, "%1 ya no reconoce a este Chipnotik")
     end
     return tr(211, "%1 no contesta")
 end
@@ -313,6 +336,7 @@ func _llego(ruta: String)
     if not (ruta in _rutas) and _rutas.length < LISTA_MAX
         _rutas.push(ruta)
         _ids.push(_id)
+        _titulos.push(_titulo)
     end
     web_ruta = ruta
     web_llego = true
@@ -322,23 +346,33 @@ end
 
 # La siguiente a la última que se pidió, saltando las que no se saben tocar. false si no hay más.
 func web_baja_otra() -> Bool
+    l = _las_de(web_de_cuenta)
     n = web_va + 1
-    while web_va >= 0 and n < web_piezas.length
-        if web_se_toca(web_piezas[n].formato)
-            return web_baja(n)
+    while web_va != _NINGUNA and n < l.length
+        if web_se_toca(l[n].formato)
+            return web_baja(n, web_de_cuenta)
         end
         n = n + 1
     end
     return false
 end
 
-# Baja la canción que está en ese sitio de la lista, desde 0. Al llegar, web_llego.
-func web_baja(n: Int) -> Bool
-    if not _dentro or n < 0 or n >= web_piezas.length
+func _las_de(cuenta: Bool) -> [Pieza]
+    if cuenta
+        return cuenta_piezas
+    end
+    return web_piezas
+end
+
+# Baja la canción que está en ese sitio de la lista de todos, o de la de la cuenta, desde 0. Al llegar, web_llego.
+func web_baja(n: Int, de_cuenta: Bool) -> Bool
+    l = _las_de(de_cuenta)
+    if not _dentro or n < 0 or n >= l.length
         return false
     end
-    if not web_se_toca(web_piezas[n].formato)
-        _di(hueco(tr(212, "aún no sabe tocar las de %1"), web_piezas[n].formato))
+    x = l[n]
+    if not web_se_toca(x.formato)
+        _di(hueco(tr(212, "aún no sabe tocar las de %1"), x.formato))
         return false
     end
     web_deja_de_bajar()
@@ -346,8 +380,9 @@ func web_baja(n: Int) -> Bool
     web_fallo = false
     web_bajando = true
     web_va = n
-    _id = web_piezas[n].id
-    _titulo = web_piezas[n].titulo
+    web_de_cuenta = de_cuenta
+    _id = x.id
+    _titulo = x.titulo
     # Si ya vino hoy, no hay que preguntar nada.
     i = 0
     while i < _ids.length
@@ -486,7 +521,9 @@ func _tengo_lista(texto: String)
     if _pagina == 0
         web_piezas.clear()
         web_tanda = web_tanda + 1
-        web_va = -1
+        if not web_de_cuenta
+            web_va = _NINGUNA
+        end
     end
     web_explica = ""
     _pagina = _pagina + 1
@@ -520,6 +557,97 @@ func _tengo_filtros(texto: String)
     web_van_filtros = web_van_filtros + 1
 end
 
+# ---- La cuenta
+
+func _marca_en(l: [Pieza], id: Int, pon: Bool)
+    for x in l
+        if x.id == id
+            x.favorita = pon
+        end
+    end
+end
+
+func _marca(id: Int, pon: Bool)
+    _marca_en(web_piezas, id, pon)
+    _marca_en(cuenta_piezas, id, pon)
+    web_marcada = id
+    web_van_marcas = web_van_marcas + 1
+end
+
+# Marca o desmarca esa canción como favorita.
+func web_favorita(x: Pieza)
+    pon = not x.favorita
+    if cuenta_favorita(x.id, pon, x.titulo)
+        _marca(x.id, pon)
+    end
+end
+
+# La canción que suena, si es de la web; si no, una sin número. Del título y de si es favorita, lo que se sepa.
+func web_la_que_suena() -> Pieza
+    r = Pieza()
+    if toca_estado() == PARADO
+        return r
+    end
+    suena = toca_ruta()
+    i = 0
+    while i < _rutas.length
+        if _rutas[i] == suena
+            r.id = _ids[i]
+            r.titulo = _titulos[i]
+        end
+        i = i + 1
+    end
+    if r.id != 0
+        for x in web_piezas
+            if x.id == r.id
+                return x
+            end
+        end
+        for x in cuenta_piezas
+            if x.id == r.id
+                return x
+            end
+        end
+    end
+    return r
+end
+
+# Lo que ha cambiado en la cuenta y se nota aquí.
+func _tras_la_cuenta()
+    if cuenta_deshace != 0
+        _marca(cuenta_deshace, cuenta_deshace_a)
+        cuenta_deshace = 0
+    end
+    if cuenta_quitada >= 0
+        # La siguiente es la que ha ocupado su sitio.
+        if web_de_cuenta and web_va != _NINGUNA and cuenta_quitada <= web_va
+            web_va = web_va - 1
+        end
+        cuenta_quitada = -1
+    end
+    if cuenta_tanda != _v_tanda
+        _v_tanda = cuenta_tanda
+        if web_de_cuenta
+            # La lista ha empezado de nuevo: por dónde va ahora la última que se pidió.
+            web_va = _NINGUNA
+            i = 0
+            while i < cuenta_piezas.length
+                if cuenta_piezas[i].id == _id
+                    web_va = i
+                end
+                i = i + 1
+            end
+        end
+    end
+    if cuenta_estado != _v_estado
+        if (cuenta_estado == CUENTA_SI or _v_estado == CUENTA_SI) and _pagina > 0
+            # Para que salga cuáles son favoritas, o deje de salir.
+            web_busca(_busca)
+        end
+        _v_estado = cuenta_estado
+    end
+end
+
 func _mira_web()
     if _pide != _NADA
         r = sitio_mira(_web)
@@ -533,6 +661,10 @@ func _mira_web()
             texto = sitio_texto(_web)
         end
         sitio_deja(_web)
+        if que == _CUENTA
+            cuenta_contesta(r > 0, _web.falla, _web.detalle, texto, hueco(_motivo(_web), _web.servidor))
+            return
+        end
         if r < 0
             f = _web.falla
             if que == _FILTROS and (f == FALLA_CERTIFICADO or f == FALLA_SEGURA or f == FALLA_AMISSL or f == FALLA_RED or f == FALLA_NOMBRE)
@@ -564,6 +696,8 @@ func _mira_web()
         _pide = _FICHA
         tope = _TOPE_FICHA
         camino = "/api/escritorio/c/#{_id}?sola=1"
+    elif _pide_cuenta()
+        return
     elif _quiere_filtros
         _quiere_filtros = false
         _pide = _FILTROS
@@ -579,7 +713,12 @@ func _mira_web()
     else
         return
     end
-    if not sitio_pide(_web, camino, tope, 0)
+    llave = ""
+    if _pide == _LISTA
+        # Así dice cuáles son favoritas.
+        llave = cuenta_llave()
+    end
+    if not sitio_pide_con(_web, camino, llave, tope)
         que = _pide
         _pide = _NADA
         if que == _FICHA
@@ -588,6 +727,17 @@ func _mira_web()
             _di_motivo(_web)
         end
     end
+end
+
+# Si hay algo de la cuenta que pedir, lo pide.
+func _pide_cuenta() -> Bool
+    e = cuenta_pide(_web, _FORMATOS)
+    if e > 0
+        _pide = _CUENTA
+    elif e < 0
+        cuenta_contesta(false, _web.falla, _web.detalle, "", hueco(_motivo(_web), _web.servidor))
+    end
+    return e != 0
 end
 
 # Al medio minuto de escuchar una de la web se le dice cuál, para que la cuente: solo su número.
@@ -612,6 +762,7 @@ func web_mira()
     end
     _mira_oida()
     _mira_web()
+    _tras_la_cuenta()
     _mira_archivo()
 end
 
@@ -623,7 +774,7 @@ func web_como_va() -> String
     if sitio_ocupado(_archivo)
         return _fase(_archivo)
     end
-    if sitio_ocupado(_web) and _pide != _AVISO
+    if sitio_ocupado(_web) and _pide != _AVISO and (_pide != _CUENTA or cuenta_se_espera())
         return _fase(_web)
     end
     return ""

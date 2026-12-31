@@ -7,6 +7,9 @@
 #     r = sitio_mira(s)                           # 0, en marcha; 1, ya está; -1, no ha podido ser (sitio_error)
 #     texto = sitio_texto(s)
 #
+# Con sitio_pide_con() va además la llave de una cuenta, y con sitio_manda() se cambia algo (POST). La llave va en su cabecera,
+# nunca en la dirección, y solo a ese servidor: no se sigue a ningún otro sitio.
+#
 # Con un fichero abierto en vez del 0, lo que llega va al fichero según llega. Una conexión en un 68020 cuesta más de diez
 # segundos, así que se guarda abierta un rato para la siguiente petición.
 import "http.dash"
@@ -28,6 +31,8 @@ const FALLA_CORTADO = 9
 const FALLA_DISCO = 10
 const FALLA_MEMORIA = 11
 const FALLA_SEGURA = 12
+# La llave ya no vale.
+const FALLA_LLAVE = 13
 
 # Lo que se espera a que pase algo, y a que la conexión esté lista: comprobar un certificado en un 68020 lleva su tiempo.
 const _ESPERA = 45000
@@ -52,6 +57,8 @@ struct Sitio
     # Si la conexión ya había servido para otra petición: puede estar colgada por el otro lado.
     usada: Bool = false
     enviada: Bool = false
+    # Si pedirlo dos veces deja lo mismo que pedirlo una.
+    repite: Bool = true
     # Lo de antes del fichero, mientras no está entero.
     cab: Int = 0
     cab_van: Int = 0
@@ -93,6 +100,7 @@ func sitio_deja(s: Sitio)
     end
     s.estado = SITIO_NADA
     s.fichero = 0
+    s.peticion = ""
     _suelta_datos(s)
 end
 
@@ -112,6 +120,7 @@ func _falla(s: Sitio, cual: Int, detalle: String) -> Int
     _cuelga(s)
     s.estado = SITIO_NADA
     s.fichero = 0
+    s.peticion = ""
     _suelta_datos(s)
     return -1
 end
@@ -129,7 +138,24 @@ end
 
 # Empieza una petición; si había otra, la deja. false y s.falla si ni siquiera se puede empezar.
 func sitio_pide(s: Sitio, camino: String, tope: Int, fichero: Int) -> Bool
+    return _empieza(s, "GET ", camino, "", "", tope, fichero)
+end
+
+# Lo mismo, a memoria y con la llave de una cuenta; "" es ninguna.
+func sitio_pide_con(s: Sitio, camino: String, llave: String, tope: Int) -> Bool
+    return _empieza(s, "GET ", camino, "", llave, tope, 0)
+end
+
+# Manda algo que cambia cosas. Si se corta sin que conteste, con `repite` se manda otra vez, y si no, se deja.
+func sitio_manda(s: Sitio, camino: String, cuerpo: String, llave: String, tope: Int, repite: Bool) -> Bool
+    hay = _empieza(s, "POST ", camino, cuerpo, llave, tope, 0)
+    s.repite = repite
+    return hay
+end
+
+func _empieza(s: Sitio, metodo: String, camino: String, cuerpo: String, llave: String, tope: Int, fichero: Int) -> Bool
     sitio_deja(s)
+    s.repite = true
     s.falla = FALLA_NO
     s.detalle = ""
     s.tope = tope
@@ -149,7 +175,14 @@ func sitio_pide(s: Sitio, camino: String, tope: Int, fichero: Int) -> Bool
     if s.puerto != 443
         quien = quien + ":#{s.puerto}"
     end
-    s.peticion = "GET " + camino + " HTTP/1.0\r\nHost: " + quien + "\r\nUser-Agent: " + sitio_agente + "\r\nAccept-Encoding: identity\r\nConnection: keep-alive\r\n\r\n"
+    s.peticion = metodo + camino + " HTTP/1.0\r\nHost: " + quien + "\r\nUser-Agent: " + sitio_agente + "\r\nAccept-Encoding: identity\r\nConnection: keep-alive\r\n"
+    if llave != ""
+        s.peticion = s.peticion + "Authorization: Bearer " + llave + "\r\n"
+    end
+    if metodo == "POST "
+        s.peticion = s.peticion + "Content-Type: application/x-www-form-urlencoded\r\nContent-Length: #{cuerpo.length}\r\n"
+    end
+    s.peticion = s.peticion + "\r\n" + cuerpo
     s.estado = SITIO_EN_MARCHA
     if s.con >= 0
         # Una que ya está abierta vale si no lleva mucho callada y no ha llegado nada que no se haya pedido.
@@ -191,6 +224,9 @@ func _empieza_datos(s: Sitio, n: Int) -> Int
     if cab_estado == 404
         return _falla(s, FALLA_NO_ESTA, "404")
     end
+    if cab_estado == 401
+        return _falla(s, FALLA_LLAVE, "401")
+    end
     if cab_estado != 200
         return _falla(s, FALLA_NO_ENTIENDO, "#{cab_estado}")
     end
@@ -227,6 +263,7 @@ end
 func _acaba(s: Sitio) -> Int
     s.estado = SITIO_NADA
     s.fichero = 0
+    s.peticion = ""
     s.visto = time_ms()
     if not s.sigue or net_bg_pending(s.con) > 0
         _cuelga(s)
@@ -302,7 +339,7 @@ func sitio_mira(s: Sitio) -> Int
             return _acaba(s)
         end
         if n < 0
-            if s.usada and s.largo < 0 and s.cab_van == 0
+            if s.usada and s.repite and s.largo < 0 and s.cab_van == 0
                 # La colgaron antes de que llegara la petición: se intenta otra vez, con una nueva.
                 _cuelga(s)
                 if _llama(s)

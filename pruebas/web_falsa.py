@@ -3,6 +3,9 @@
 
     pruebas/web_falsa.py PUERTO [CARPETA]
 
+También hace de cuenta: da un código, dice que sí a la tercera (o lo que mande `cuando`: "si", "no", "nunca", "raro" o "cae"), y
+guarda las favoritas y las listas en `favoritas` y `listas`. Las llaves que valen, en `llaves`.
+
 El certificado es para localhost y lo firma la autoridad de las pruebas de Dash (~/.cache/dash-amissl/testca), que el sistema
 emulado da por buena. Lo que se pide queda apuntado en `pedidos`. Las canciones salen de hace_mod.py, o de los ficheros de
 CARPETA con el nombre que tengan.
@@ -44,6 +47,7 @@ CANCIONES = [
     (908, "En trozos", "Mal", "Protracker", "Protracker/Mal", "trozos.mod"),
     (909, "Un icono", "Mal", "Protracker", "Protracker/Mal", "Mal.info"),
 ]
+LLAVE, SECRETO = "llavedeprueba23456789abcdefghjkmnpqrstuv", "secretodeprueba23456789abcdefghjkmnpqrst"
 FILTROS = """=maquina\tMáquina
 \tTodas
 amiga\tAmiga\t99.046
@@ -70,14 +74,88 @@ class Web(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(cuerpo)
 
-    def do_GET(self):
+    def apunta(self, cuerpo=""):
         s = self.server
         s.pedidos.append((round(time.time() - s.desde, 1), self.path, self.headers.get("User-Agent", ""), id(self.connection)))
+        s.con_llave.append((self.command, self.path, self.headers.get("Authorization", "").removeprefix("Bearer "), cuerpo))
+
+    def quien(self):
+        return self.headers.get("Authorization", "").removeprefix("Bearer ") in self.server.llaves
+
+    def do_POST(self):
+        s = self.server
+        cuerpo = self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 4096)).decode()
+        self.apunta(cuerpo)
+        if self.headers.get("Content-Type") != "application/x-www-form-urlencoded":
+            return self.manda(400, b"")
+        u = urlsplit(self.path)
+        p = unquote(u.path).removeprefix("/api/escritorio/").split("/")
+        d = {k: v[0] for k, v in parse_qs(cuerpo).items()}
+        if p == ["conecta"]:
+            s.preguntas = 0
+            return self.manda(200, f"ABCD-2345\t{SECRETO}\t{s.vale}\t3\t/conectar\n".encode())
+        if p == ["conecta", "mira"]:
+            s.preguntas += 1
+            if self.headers.get("Authorization") != "Bearer " + SECRETO or (s.cuando == "no" and s.preguntas == 2):
+                return self.manda(404, b"")
+            if s.cuando == "raro" and s.preguntas == 2:
+                return self.manda(200, b"llave\t../../S\r\nX: y\tMalo\n")
+            if s.cuando == "cae" and s.preguntas == 1:
+                self.connection.shutdown(socket.SHUT_RDWR)
+                return
+            if s.preguntas < 3 or s.cuando in ("nunca", "no", "raro"):
+                return self.manda(200, b"espera\n")
+            s.llaves.add(LLAVE)
+            return self.manda(200, f"llave\t{LLAVE}\tÑu Pérez\n".encode())
+        if p == ["sal"]:
+            s.llaves.discard(self.headers.get("Authorization", "").removeprefix("Bearer "))
+            return self.manda(200, b"adios\n")
+        if not self.quien():
+            return self.manda(401, "Esta llave ya no vale\n".encode())
+        if p[0] == "favorita" and s.fallan:
+            return self.manda(500, b"")
+        if p[0] == "favorita":
+            pon = parse_qs(u.query).get("pon") == ["1"]
+            (s.favoritas.append if pon else s.favoritas.remove)(int(p[1])) if pon != (int(p[1]) in s.favoritas) else None
+            return self.manda(200, b"true\n" if pon else b"false\n")
+        if p == ["lista"]:
+            codigo = f"nueva{len(s.listas)}"
+            s.listas[codigo] = (d["titulo"], [int(d["cancion"])] if "cancion" in d else [])
+            return self.manda(200, codigo.encode() + b"\n")
+        if p[0] == "lista" and p[1] in s.listas:
+            dentro = s.listas[p[1]][1]
+            if p[2] == "pon" and len(dentro) >= 3:
+                return self.manda(422, b"")
+            if (p[2] == "pon") != (int(p[3]) in dentro):
+                (dentro.append if p[2] == "pon" else dentro.remove)(int(p[3]))
+            return self.manda(200, b"hecho\n")
+        self.manda(404, b"")
+
+    def mias(self, q):
+        s = self.server
+        lista = q.get("lista", "")
+        if lista and lista not in s.listas:
+            return self.manda(404, b"")
+        l = [next(c for c in CANCIONES if c[0] == n) for n in (s.listas[lista][1] if lista else s.favoritas)]
+        if q.get("orden") == "titulo":
+            l.sort(key=lambda c: c[1])
+        self.pagina(l, q)
+
+    def do_GET(self):
+        s = self.server
+        self.apunta()
         u = urlsplit(self.path)
         q = {k: v[0] for k, v in parse_qs(u.query).items()}
         p = unquote(u.path)
         if p == "/api/escritorio/filtros/canciones":
             return self.manda(200, FILTROS.encode(), Content_Type="text/plain; charset=utf-8")
+        if p in ("/api/escritorio/filtros/mias", "/api/escritorio/mias") and not self.quien():
+            return self.manda(401, "Esta llave ya no vale\n".encode())
+        if p == "/api/escritorio/filtros/mias":
+            t = "=cuenta\tCuenta\n\tÑu Pérez\n=lista\tLista\n\tFavoritas\n" + "".join(f"{k}\t{v[0]}\t{len(v[1])}\n" for k, v in s.listas.items())
+            return self.manda(200, (t + "=orden\tOrden\n\tComo están\ntitulo\tPor título\n").encode())
+        if p == "/api/escritorio/mias":
+            return self.mias(q)
         if p == "/api/escritorio/canciones":
             return self.lista(q)
         if p.startswith("/api/escritorio/c/"):
@@ -103,9 +181,13 @@ class Web(http.server.BaseHTTPRequestHandler):
             l.sort(key=lambda c: c[1])
         if q.get("puesto") == "1":
             l = l[:2]
+        self.pagina(l, q)
+
+    def pagina(self, l, q):
         por = 8
+        favoritas = self.server.favoritas if self.quien() else []
         de = (int(q.get("p", 1)) - 1) * por
-        t = f"{len(l)}\t{por}\n" + "".join("\t".join([str(c[0]), c[1], c[2], c[3], "Amiga", ""]) + "\n" for c in l[de:de + por])
+        t = f"{len(l)}\t{por}\n" + "".join("\t".join([str(c[0]), c[1], c[2], c[3], "Amiga", "", "1" if c[0] in favoritas else ""]) + "\n" for c in l[de:de + por])
         self.manda(200, t.encode())
 
     def cancion(self, ruta):
@@ -162,6 +244,10 @@ class Servidor(http.server.ThreadingHTTPServer):
         super().__init__(("127.0.0.1", puerto), Web)
         self.pedidos, self.carpeta, self.desde = [], carpeta, time.time()
         self.conexiones = 0
+        # Lo mismo, con la llave que traía y lo que mandaba: método, dirección, llave y cuerpo.
+        self.con_llave = []
+        self.cuando, self.preguntas, self.vale, self.fallan = "si", 0, 1200, False
+        self.llaves, self.favoritas, self.listas = set(), [101, 105], {"viejalista12": ("De las buenas", [102, 101])}
         self.contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         with tempfile.TemporaryDirectory() as d:
             self.contexto.load_cert_chain(certificado(Path(d), nombre, autoridad))

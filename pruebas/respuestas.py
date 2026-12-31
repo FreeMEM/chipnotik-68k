@@ -3,7 +3,7 @@
 
     pruebas/respuestas.py [--veces N]
 
-Inventa cabeceras, listas, filtros y nombres de fichero, buenos y rotos, y se los da a pruebas/respuestas.dash en el PC,
+Inventa cabeceras, listas, filtros, nombres de fichero y códigos y llaves de una cuenta, buenos y rotos, y se los da a pruebas/respuestas.dash en el PC,
 compilado vigilando cada acceso a la memoria (como pruebas/aguanta.py). Lo que entiende de una cabecera se compara con lo que
 entiende esto de aquí; y de lo demás se mira que no se pase de sus topes ni salga un nombre que se escape de su cajón. DASH
 dice dónde está el repositorio de Dash; pide clang.
@@ -37,7 +37,7 @@ RARAS = [
     b"HTTP/1.1 200 OK\r\nX: " + b"a" * 9000 + b"\r\n\r\n", b"HTTP/1.1 200 OK\r\n" + b"X: y\r\n" * 3000 + b"\r\n", b"HTTP/1.1 200 OK\r\n:\r\n: \r\nContent-Length: 5\r\n\r\n",
     b"HTTP/1.1 200 OK\nContent-Length: 5\n\n", b"HTTP/1.1 200\r\nContent-Length: 5\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length:\r\n\r\n",
 ]
-LISTAS = ["10001\t50\n348809\t0\tDee (UK)\tProtracker\tAmiga\t\n12\tCañón\tÑu\tAHX\tAmiga\tOtra\n".encode(),
+LISTAS = ["10001\t50\n348809\t0\tDee (UK)\tProtracker\tAmiga\t\t1\n12\tCañón\tÑu\tAHX\tAmiga\tOtra\n".encode(),
           b"99999999999\t50\n-1\ta\tb\tc\n0\ta\tb\tc\n5\n\t\t\t\t\n7\t\x1b[31m\x9bmalo\tb\tc\n8\t" + b"x" * 5000 + b"\tb\tc\n",
           b"5\n" + b"9\tt\ta\tf\n" * 900, b"", b"\n\n\n", b"\xff\xfe\xc3\n1\t\xc3\t\xe2\x82\t\xf0\x9f\n"]
 FILTROS = ["=maquina\tMáquina\n\tTodas\namiga\tAmiga\t99.046\n=orden\tOrden\npuesto\tPor puesto\n\tPor título\n".encode(),
@@ -52,6 +52,12 @@ FICHEROS = [b"gr@@ve-snu$.mod", b"../s/startup-sequence", b"s:user-startup", b"d
 SE_QUEDAN = {f"T\nA\nProtracker\n{c}\n{f}\n".encode(): f"{c}/{f}" for c, f in (("Protracker/0men", "gr@@ve-snu$.mod"), ("Protracker/Íñigo", "ñandú.mod"),
              ("Future Composer 1.3/- unknown", "a & b.fc13"), ("OctaMED MMD1/X", "a" * 25 + ".mmd1"))}
 SERVIDORES = [b"chipnotik.freemem.space", b"localhost:4433", b"a:0", b"a:99999", b"a b", b"a/b", b"a\r\nX: y", b":443", b"", b"a:443:5", b"A.B:1", b"x" * 200, b"a@b", b"a:-5"]
+
+LLAVE = b"nexgrm93dyygg8wp6tkcrwreprgn9y82zjzv4fbz"
+CODIGOS = [b"5Z29-YBBU\t" + LLAVE + b"\t1200\t3\t/conectar\n", b"5Z29-YBBU\t" + LLAVE + b"\t99999999999\t0\t/conectar", b"5z29-ybbu\t" + LLAVE + b"\t1200\t3\n",
+           b"\x1b[31-YBBU\t" + LLAVE + b"\t1200\t3\n", b"5Z29-YBBU\tcorto\t1200\t3\n", b"5Z29-YBBU\t" + LLAVE + b"\r\nX: y\t1200\t3\n", b"5Z29YBBUX\t" + LLAVE + b"\t1\t1\n", b"", b"\t\t\t\t\n"]
+MIRAS = [b"espera\n", "llave\t{}\tÑu Pérez\n".format(LLAVE.decode()).encode(), b"llave\t" + LLAVE + b"\n", b"llave\t" + LLAVE[:19] + b"\tAna\n", b"llave\t" + LLAVE * 3 + b"\tAna\n",
+         b"llave\t" + LLAVE[:20] + b" " + LLAVE[20:] + b"\tAna\n", b"espera\totra cosa\n", b"Espera\n", b"", b"llave\t" + LLAVE + b"\t\x1bc" + b"n" * 900 + b"\n"]
 
 
 def entiende(d: bytes):
@@ -137,9 +143,9 @@ def main() -> int:
     fichas = [b"Titulo\nAutor\nProtracker\n" + c + b"\n" + f + b"\notro.mod\n" for c in CARPETAS for f in FICHEROS]
     fichas += SE_QUEDAN
     casos = [(b"C", d) for d in BUENAS + RARAS] + [(b"L", d) for d in LISTAS] + [(b"F", d) for d in FILTROS] + [(b"T", d) for d in fichas] \
-        + [(b"S", d) for d in SERVIDORES] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
+        + [(b"S", d) for d in SERVIDORES] + [(b"K", d) for d in CODIGOS] + [(b"M", d) for d in MIRAS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
     for _ in range(ar.veces):
-        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES)])
+        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS)])
         casos.append((que, estropea(z, z.choice(de))))
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "casos"
@@ -171,9 +177,9 @@ def main() -> int:
         elif q == "L":
             if len(suyas) != int(cab.split()[1]) or len(suyas) > 200 or int(cab.split()[2]) > 999999999:
                 mal.append(f"lista: {cab}")
-            mal += [f"lista: {s!r}" for s in suyas if not re.fullmatch(r"l [1-9]\d{0,8}(\t[ -~\xa0-\xff]{0,80}){3}", s)]
+            mal += [f"lista: {s!r}" for s in suyas if not re.fullmatch(r"l [1-9]\d{0,8}(\t[ -~\xa0-\xff]{0,80}){3}\t(true|false|0|1)", s)]
         elif q == "F":
-            if int(cab.split()[1]) > 8 or len(suyas) > 8 * 101:
+            if int(cab.split()[1]) > 8 or len(suyas) > 8 * 202:
                 mal.append(f"filtros: {cab}")
             mal += [f"filtros: {s!r}" for s in suyas if not re.fullmatch(r"f [a-z0-9_-]{1,20}\t[ -~\xa0-\xff]{0,80}\t(\d+)\t\1|v [A-Za-z0-9%._~-]{0,120}\t[ -~\xa0-\xff]{0,80}", s)]
         elif q == "T":
@@ -190,6 +196,18 @@ def main() -> int:
             m = re.fullmatch(r"S \[([a-z0-9.-]{0,100})\] (-?\d+)", cab)
             if not m or (m[1] and not 1 <= int(m[2]) <= 65535):
                 mal.append(f"servidor {x!r}: {cab}")
+        elif q == "K":
+            p = x.replace(b"\0", b" ").split(b"\n")[0].removesuffix(b"\r").split(b"\t")
+            vale = len(p) >= 4 and re.fullmatch(rb"[A-Z0-9]{4}-[A-Z0-9]{4}", p[0]) and re.fullmatch(rb"[A-Za-z0-9]{20,80}", p[1])
+            m = re.fullmatch(r"K \[(.*)\] \[(.*)\] (\d+) (\d+)", cab)
+            if not m or (m[1], m[2]) != ((p[0].decode(), p[1].decode()) if vale else ("", "")) or (vale and not (60 <= int(m[3]) <= 3600 and 3 <= int(m[4]) <= 60)):
+                mal.append(f"código {x!r}: {cab}")
+        elif q == "M":
+            p = x.replace(b"\0", b" ").split(b"\n")[0].removesuffix(b"\r").split(b"\t")
+            hay = len(p) >= 3 and p[0] == b"llave" and re.fullmatch(rb"[A-Za-z0-9]{20,80}", p[1])
+            m = re.fullmatch(r"M (-?\d) \[(.*)\] \[([ -~\xa0-\xff]{0,80})\]", cab)
+            if not m or (m[1], m[2]) != (("1", p[1].decode()) if hay else ("0", "") if p == [b"espera"] else ("-1", "")):
+                mal.append(f"mira {x!r}: {cab}")
     # Unas cuantas de las que se sabe lo que tienen que dar.
     print(f"{van} respuestas, {len(mal)} mal")
     for m in mal[:12]:

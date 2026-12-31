@@ -1,0 +1,82 @@
+# Un letrero grande en la ventana: el código que hay que escribir en la web, para que se lea desde la silla.
+#
+# No depende de que haya letras grandes instaladas. Escribe el texto con las de la ventana, mira qué puntos ha pintado y los
+# vuelve a pintar más grandes.
+
+const _LARGO = 9
+const _ALTO_MAX = 24
+
+var _o: Int = 0
+var _texto: String = ""
+
+func letrero_pon() -> Int
+    _o = mui_canvas(screen_font_text_width("ABCD-EFGH") * 2, screen_font_height() * 2 + 2)
+    return _o
+end
+
+func letrero_prepara()
+    mui_canvas_buffered(_o, true)
+    mui_canvas_on_draw(_o, _dibuja)
+end
+
+func letrero_dice(texto: String)
+    if texto != _texto
+        _texto = texto[:_LARGO]
+        mui_canvas_redraw(_o)
+    end
+end
+
+func _dibuja(x: Int, y: Int, ancho: Int, alto: Int)
+    gfx_pen(0)
+    gfx_rect(x, y, x + ancho - 1, y + alto - 1)
+    if _texto == ""
+        return
+    end
+    n = gfx_text_len(_texto)
+    m = font_height()
+    if n <= 0 or m <= 0 or m > _ALTO_MAX or n > ancho or m > alto
+        return
+    end
+    # Los puntos de una pantalla sin entrelazar son el doble de altos que de anchos.
+    sy = alto / m
+    sx = sy
+    if screen_width() >= 2 * screen_height()
+        sx = sy * 2
+    end
+    while sx > 1 and n * sx > ancho
+        sx = sx - 1
+        if sy > sx
+            sy = sx
+        end
+    end
+    # Por su color de verdad y no por su número, que en una tarjeta gráfica no dice nada.
+    fondo = gfx_pixel_rgb(x, y)
+    gfx_pen(1)
+    gfx_text_at(x, y + font_baseline(), _texto)
+    var puntos: [Int] = []
+    j = 0
+    while j < m
+        i = 0
+        while i < n
+            if gfx_pixel_rgb(x + i, y + j) != fondo
+                puntos.push(j * 1024 + i)
+            end
+            i = i + 1
+        end
+        j = j + 1
+    end
+    if puntos.length == 0
+        # No se ha podido mirar: se queda en pequeño.
+        return
+    end
+    gfx_pen(0)
+    gfx_rect(x, y, x + ancho - 1, y + alto - 1)
+    gfx_pen(1)
+    izq = x + (ancho - n * sx) / 2
+    arr = y + (alto - m * sy) / 2
+    for p in puntos
+        px = izq + (p % 1024) * sx
+        py = arr + (p / 1024) * sy
+        gfx_rect(px, py, px + sx - 1, py + sy - 1)
+    end
+end

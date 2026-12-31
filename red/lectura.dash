@@ -5,7 +5,8 @@ import "http.dash"
 
 const PIEZAS_MAX = 200
 const FILTROS_MAX = 8
-const VALORES_MAX = 100
+# Una cuenta puede tener 200 listas, y además están las favoritas.
+const VALORES_MAX = 201
 const _TEXTO_MAX = 80
 
 # Una canción de la lista. `formato` es el nombre que le da Modland.
@@ -14,6 +15,8 @@ struct Pieza
     titulo: String = ""
     autor: String = ""
     formato: String = ""
+    # Si es de las favoritas de la cuenta a la que está conectado el programa.
+    favorita: Bool = false
 end
 
 # Un filtro: cómo se llama en la petición y para la persona, y lo que se puede elegir. Los números de `valores` y `nombres`
@@ -35,6 +38,8 @@ end
 
 # Cuántas hay en total de lo que se ha pedido, según la última lista.
 var lee_total: Int = 0
+# Y cuántas vienen en cada página.
+var lee_por: Int = 0
 
 # Un texto de fuera, para enseñarlo: en el juego de letras del Amiga, sin códigos y no muy largo.
 func lee_texto(de_fuera: String) -> String
@@ -77,6 +82,7 @@ end
 func lee_lista(texto: String) -> [Pieza]
     var l: [Pieza] = []
     lee_total = 0
+    lee_por = 0
     primera = true
     for linea in str_split(texto, "\n")
         p = str_split(_sin_retorno(linea), "\t")
@@ -84,6 +90,9 @@ func lee_lista(texto: String) -> [Pieza]
             primera = false
             if p.length > 0
                 lee_total = lee_id(p[0])
+            end
+            if p.length > 1
+                lee_por = lee_id(p[1])
             end
         elif p.length >= 4 and l.length < PIEZAS_MAX
             id = lee_id(p[0])
@@ -93,11 +102,112 @@ func lee_lista(texto: String) -> [Pieza]
                 x.titulo = lee_texto(p[1])
                 x.autor = lee_texto(p[2])
                 x.formato = lee_texto(p[3])
+                x.favorita = p.length >= 7 and p[6] == "1"
                 l.push(x)
             end
         end
     end
     return l
+end
+
+# ---- La cuenta
+
+# Lo que da la web para conectarse a una cuenta: el código que se enseña, el secreto con el que se pregunta, cuántos segundos
+# vale y cada cuántos hay que preguntar. Sin código, no vale.
+struct Codigo
+    codigo: String = ""
+    secreto: String = ""
+    vale: Int = 0
+    cada: Int = 0
+end
+
+# Lo que contesta a "¿ya han dicho que sí?".
+const MIRA_NO_VALE = -1
+const MIRA_ESPERA = 0
+const MIRA_LLAVE = 1
+var lee_llave: String = ""
+var lee_nombre: String = ""
+
+# Una llave o un secreto: van en la petición, así que solo letras sin acento y cifras. Con un salto de línea dentro se podría
+# colar otra cosa en lo que se pide.
+func lee_llave_vale(t: String) -> Bool
+    if t.length < 20 or t.length > 80
+        return false
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if not ((c >= 97 and c <= 122) or (c >= 65 and c <= 90) or (c >= 48 and c <= 57))
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# "ABCD-EFGH". Se enseña tal cual.
+func _codigo_vale(t: String) -> Bool
+    if t.length != 9
+        return false
+    end
+    i = 0
+    while i < 9
+        c = str_code(t, i)
+        if i == 4
+            if c != 45
+                return false
+            end
+        elif not ((c >= 65 and c <= 90) or (c >= 48 and c <= 57))
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+func _entre(n: Int, de: Int, a: Int) -> Int
+    if n < de
+        return de
+    elif n > a
+        return a
+    end
+    return n
+end
+
+func _primera_linea(texto: String) -> String
+    i = str_find(texto, "\n")
+    if i < 0
+        return texto
+    end
+    return _sin_retorno(texto[:i])
+end
+
+func lee_codigo(texto: String) -> Codigo
+    c = Codigo()
+    p = str_split(_primera_linea(texto), "\t")
+    if p.length >= 4 and _codigo_vale(p[0]) and lee_llave_vale(p[1])
+        c.codigo = p[0]
+        c.secreto = p[1]
+        c.vale = _entre(cab_numero(p[2]), 60, 3600)
+        c.cada = _entre(cab_numero(p[3]), 3, 60)
+    end
+    return c
+end
+
+# Con MIRA_LLAVE, la llave y de quién es quedan en lee_llave y lee_nombre.
+func lee_mira(texto: String) -> Int
+    lee_llave = ""
+    lee_nombre = ""
+    p = str_split(_primera_linea(texto), "\t")
+    if p.length == 1 and p[0] == "espera"
+        return MIRA_ESPERA
+    end
+    if p.length < 3 or p[0] != "llave" or not lee_llave_vale(p[1])
+        return MIRA_NO_VALE
+    end
+    lee_llave = p[1]
+    lee_nombre = lee_texto(p[2])
+    return MIRA_LLAVE
 end
 
 # Lo que se elige en un filtro vuelve a la web escapado: basta con que sea texto y corto.
