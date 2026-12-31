@@ -27,6 +27,8 @@ the songs from the web, if you did, in ENVARC:Chipnotik.cajon
 
 USING IT
 
+It speaks Spanish if Locale is set to Spanish, and English otherwise.
+
 Double-click its icon. Drop songs or whole drawers on the window, or press
 "Add...". Double-click a song in the list to play it.
 

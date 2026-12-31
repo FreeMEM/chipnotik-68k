@@ -16,6 +16,10 @@ const _TAM_B = 1024
 const _TAM_CANCION = 788
 const _MAX_PATRONES = 1024
 const _MAX_POSICIONES = 4096
+# De las listas de secciones de los MMD2, que llevan a las de posiciones.
+const _MAX_SECCIONES = 256
+# Entre todos los patrones. La que más tiene de las probadas no llega a la mitad.
+const _MAX_FILAS = 16384
 const _MAX_INSTRUMENTOS = 63
 # De cada patrón, mientras se lee: dónde está, sus pistas y sus filas.
 const _PATRON = 12
@@ -86,7 +90,7 @@ func _lee_posiciones(fichero: Int, largo: Int)
     listas = buffer_get_long(_b, _CANCION + 508)
     secciones = buffer_get_long(_b, _CANCION + 512)
     i = 0
-    while i < n and i < _MAX_POSICIONES and _cuantas < _MAX_POSICIONES
+    while i < n and i < _MAX_SECCIONES and _cuantas < _MAX_POSICIONES
         com_lee(fichero, largo, secciones + i * 2, t, 2)
         com_lee(fichero, largo, listas + buffer_get_word(t, 0) * 4, t, 4)
         en = buffer_get_long(t, 0)
@@ -158,6 +162,42 @@ end
 
 # Lee todo lo que hace falta para saber si se puede tocar. Da por qué no, o "". Lo que deja apuntado se suelta con
 # _suelta_apuntes(), también si no vale.
+# Deja en una fila vacía los patrones que dicen medir más de lo que queda de fichero. false si entre todos no pueden ser de verdad:
+# mil que digan ser cada uno el fichero entero serían minutos de trabajo en un 68000.
+func _caben_patrones(largo: Int) -> Bool
+    ancho = 4
+    if _version() == 0
+        ancho = 3
+    end
+    quedan = largo
+    filas_van = 0
+    i = 0
+    while i < _numero
+        p = _patrones + i * _PATRON
+        en = buffer_get_long(p, 0)
+        pistas = buffer_get_long(p, 4)
+        filas = buffer_get_long(p, 8)
+        # Con los topes de cada cosa, ninguna de estas cuentas se sale de 32 bits si primero se mira por filas.
+        cabe = en > 0 and en < largo and pistas > 0 and pistas <= 256
+        if cabe
+            cabe = filas <= (largo - en) / (pistas * ancho)
+        end
+        if cabe
+            quedan = quedan - filas * pistas * ancho
+        else
+            filas = 1
+            buffer_set_long(p, 4, 0)
+            buffer_set_long(p, 8, 1)
+        end
+        filas_van = filas_van + filas
+        if quedan < 0 or filas_van > _MAX_FILAS
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
 func _prepara(fichero: Int, largo: Int) -> String
     _suelta_apuntes()
     _b = buffer_alloc(_TAM_B)
@@ -183,6 +223,9 @@ func _prepara(fichero: Int, largo: Int) -> String
         return tr(26, "usa más de cuatro canales, y Paula solo tiene cuatro")
     end
     _numero = buffer_get_word(_b, _CANCION + 504)
+    if _numero > (largo - buffer_get_long(_b, 16)) / 4
+        return txt_estropeado()
+    end
     if _numero > _MAX_PATRONES
         _numero = _MAX_PATRONES
     end
@@ -190,6 +233,9 @@ func _prepara(fichero: Int, largo: Int) -> String
     # Sin la marca de los ocho canales ni la del mezclador, las pistas de más son para MIDI.
     if _pistas > 4 and _marcas2() & 128 != 0
         return hueco(tr(27, "mezcla %1 canales, y Paula solo tiene cuatro"), "#{_pistas}")
+    end
+    if not _caben_patrones(largo)
+        return txt_estropeado()
     end
     _lee_posiciones(fichero, largo)
     if _cuantas == 0
@@ -395,26 +441,13 @@ func _traduce() -> Bool
         ancho = 3
         salta = 2
     end
-    # Un fichero estropeado puede contar patrones que no están: lo que no cabe en él se queda en una fila vacía.
     total = 0
     mayor = 0
     i = 0
     while i < _numero
         p = _patrones + i * _PATRON
-        en = buffer_get_long(p, 0)
         pistas = buffer_get_long(p, 4)
         filas = buffer_get_long(p, 8)
-        # Con los topes de cada cosa, ninguna de estas cuentas se sale de 32 bits si primero se mira por filas.
-        cabe = en > 0 and en < _largo and pistas > 0 and pistas <= 256
-        if cabe
-            cabe = filas <= (_largo - en) / (pistas * ancho)
-        end
-        if not cabe
-            filas = 1
-            pistas = 0
-            buffer_set_long(p, 4, 0)
-            buffer_set_long(p, 8, 1)
-        end
         total = total + filas
         if filas * pistas * ancho > mayor
             mayor = filas * pistas * ancho
@@ -512,7 +545,9 @@ func _pon_muestra(f: Int, en: Int, bytes: Int, bi: Int, bl: Int, vuelve: Bool, d
         bucle = (n - bi) & ~1
     end
     n = n & ~1
-    if n < 2
+    # Los bucles de ida y vuelta se escriben dos veces, así que entre todas pueden ser el doble del fichero. Si son más, es que muchos
+    # instrumentos señalan al mismo sitio, y serían megas de lectura para nada: los que sobran se quedan callados.
+    if n < 2 or mod_bytes_muestras + n > _largo * 3
         return
     end
     # Un bucle que va y vuelve se escribe entero, con la vuelta detrás.

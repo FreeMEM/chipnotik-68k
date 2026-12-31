@@ -27,12 +27,13 @@ Reproductor de música de chip para AmigaOS 3.x, en Dash. Hermano de [Chipnotik]
 Quieren `DASH`, `CHIPNOTIK` y `PACTO` (los dos repositorios y el compilador de Pacto) y las variables del emulador de Dash (`DASH_KICKSTART`, `DASH_KICKSTART_A500`, `DASH_EMU_SYS`; para CoffinOS, `DASH_KICKSTART_32` y `DASH_EMU_DISK_COFFIN`). Los módulos los pone cada uno; `pruebas/hace_mod.py` los hace al azar. La primera vez, una sola `compara.py`, que compila; después se pueden repartir.
 
 - `pruebas/compara.py CARPETA`: el motor, tic a tic contra el de Chipnotik. Con `--amiga`, el compilado para 68000 contra el del PC.
-- `pruebas/aguanta.py cancion.mod`: copias rotas, vigilando cada acceso a memoria.
+- `pruebas/aguanta.py cancion.mod`: copias rotas, vigilando cada acceso a memoria, en el PC. `pruebas/rotos.py build/Chipnotik cancion... [--maquina a1200 a500fast mui]`: copias rotas con el programa de verdad, en el emulador.
 - `pruebas/interrupcion.py`: que nada de la interrupción pida memoria.
 - `pruebas/convive.py build/Chipnotik corta.mod`: canales cogidos por otro y memoria devuelta.
 - `pruebas/ordenes.dash`: la lista y las órdenes, en el PC. `pruebas/mando.py build/Chipnotik [a1200 a500fast coffin]`: el puerto ARexx y las dos copias. `pruebas/pausa.py build/Chipnotik cancion.mod`: graba una pausa y la compara.
 - `pruebas/ventana.py build/Chipnotik [mui mui32] [--solo mandos|menus|memoria|icono]`: maneja la ventana con ratón y teclado (`DASH_EMU_SYS_MUI`, `DASH_EMU_SYS_32_MUI`). `pruebas/duracion.dash`: lo que dura una canción, contra el motor, en el PC.
 - `pruebas/amiga.py [--maquina a500|mui|mui32|coffin|coffin-fsuae] [--graba x.wav] --fichero x.mod "build/Chipnotik x.mod MIDE"`: correr algo en el emulador y grabar lo que suena. `pruebas/sonido.py x.wav x.mod` lo compara con openmpt123, o con otro WAV.
 - `pruebas/respuestas.py`: respuestas de la web estropeadas, en el PC. `pruebas/web.py build/Chipnotik [--solo …]`: la pestaña de la web en el emulador, contra `pruebas/web_falsa.py`, sin salir a internet (`DASH_EMU_SYS_MUISSL`). Contra la web de verdad, sin llegar al medio minuto de una canción: cuenta como escuchada.
+- `pruebas/paquete.py build/Chipnotik.lha`: descomprime el paquete en un Workbench 3.2 y lanza el programa por su icono (con `pruebas/bancada.dash`).
 - `pruebas/ondas.dash`: en el Amiga, que ese ensamblador dé lo mismo que Dash.
 - `pruebas/libre.dash`: lo que le queda libre al procesador; con Chipnotik de fondo y sin él, dice lo que cuesta de verdad.

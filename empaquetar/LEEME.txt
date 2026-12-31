@@ -26,6 +26,8 @@ canciones de la web, si lo has hecho, en ENVARC:Chipnotik.cajon
 
 USARLO
 
+Habla español si es el idioma elegido en Locale, y si no, inglés.
+
 Doble clic en su icono. Suelta canciones o cajones enteros en la ventana, o
 pulsa "Añadir...". Con doble clic en una canción de la lista, suena.
 

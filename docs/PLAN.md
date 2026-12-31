@@ -47,7 +47,7 @@ Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten es
 
 - Igual que Chipnotik, tic a tic, en 79 módulos de cuatro pistas: tempo, periodo, volumen, filtro y qué bytes suenan en cada nota. Con una cosa corregida en la copia con la que se compara: deslizar hacia una nota no la vuelve a empezar. El compilado para 68000 da lo mismo que en el PC en 6 de ellos.
 - Suena como en openmpt123 (parecido de 0,80 a 0,94), y cuesta lo mismo que un módulo de ProTracker: un 12 % de un A500 y un 5 % de un A1200.
-- 1975 copias rotas, con las direcciones de dentro cambiadas, sin tocar nada fuera de su sitio.
+- 1975 copias rotas, con las direcciones de dentro cambiadas, sin tocar nada fuera de su sitio. Las que cuentan más patrones de los que caben en el fichero se rechazan: traducirlos todos eran minutos en un 68000.
 - No toca, y lo dice: los de más de cuatro canales (los de ocho del Amiga y los que mezclan) y los comprimidos (MMDC). Los sonidos hechos con su sintetizador callan, y avisa. Los hechos para el mezclador que caben en cuatro canales suenan, avisando de que puede no ser igual. Una muestra de más de 128 KB se corta ahí, que es lo que toca Paula de una vez.
 
 **AHX** (y THX):
@@ -84,7 +84,7 @@ La ventana tiene dos pestañas, "Tu música" y "En la web". En la segunda se bus
 
 - En un A1200 emulado a su velocidad, con memoria rápida, la primera conexión tarda 33 segundos con la web y 27 con Modland, casi todo en comprobar sus certificados (cuatro firmas de curva elíptica); después baja a unos 30 KB por segundo, y mientras toca, algo menos. La conexión se guarda abierta para la siguiente petición.
 
-Lo que falta: que Dash se entere de que el servidor ha colgado (ahora se espera el tiempo entero), y los formatos que llevan ficheros al lado.
+Lo que falta: los formatos que llevan ficheros al lado.
 
 **Las demos de Amiga**, estudiadas y sin hacer. La web tiene unas 10.000 de Amiga (OCS/ECS, AGA y PPC), y en la página de casi todas está el enlace para bajarla, de scene.org o de amigascne.org. El vídeo no sirve en un 68k, pero la lista sí: un tercer sitio en la ventana, "Demos", solo con las de Amiga, que con doble clic le pase la página a Tachyon por ARexx o, si no está abierto, enseñe la dirección. Bajarlas y ejecutarlas queda siempre para la persona: son programas de fuera, y en un Amiga no hay nada que los contenga. Haría falta que la web diera el enlace de descarga en la ficha (`d/ID`).
 
