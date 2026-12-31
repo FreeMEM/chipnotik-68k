@@ -19,7 +19,7 @@ que viene está en [docs/PLAN.md](docs/PLAN.md).
 
 ![La ventana, en inglés](docs/ventana.png)
 
-Para compilarlo, con [Dash](https://github.com/FreeMEM/dash): `dash chipnotik.dash -o build/Chipnotik`. Hacen falta los SDK de MUI y de AmiSSL, que bajan `tools/get_mui_sdk.sh` y `tools/get_amissl.sh` de Dash. El paquete lo hace `empaquetar/paquete.sh`.
+Para compilarlo, con [Dash](https://github.com/FreeMEM/dash) de su rama `main` (14b3b933 o posterior): `dash chipnotik.dash -o build/Chipnotik`. Hacen falta los SDK de MUI y de AmiSSL, que bajan `tools/get_mui_sdk.sh` y `tools/get_amissl.sh` de Dash. El paquete lo hace `empaquetar/paquete.sh`.
 
 ## Qué le importa
 

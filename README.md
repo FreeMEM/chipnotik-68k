@@ -19,7 +19,7 @@ What is done and what comes next is in [docs/PLAN.md](docs/PLAN.md) (in Spanish)
 
 ![The window](docs/ventana.png)
 
-To build it, with [Dash](https://github.com/FreeMEM/dash): `dash chipnotik.dash -o build/Chipnotik`. It needs the MUI and AmiSSL SDKs, which Dash fetches with `tools/get_mui_sdk.sh` and `tools/get_amissl.sh`. `empaquetar/paquete.sh` makes the archive.
+To build it, with [Dash](https://github.com/FreeMEM/dash) from its `main` branch (14b3b933 or later): `dash chipnotik.dash -o build/Chipnotik`. It needs the MUI and AmiSSL SDKs, which Dash fetches with `tools/get_mui_sdk.sh` and `tools/get_amissl.sh`. `empaquetar/paquete.sh` makes the archive.
 
 ## What it cares about
 
