@@ -81,7 +81,7 @@ WHAT IT CAN'T DO
 - AHX tunes with several songs inside: only the first one plays.
 
 
-THIS IS THE FIRST VERSION
+NOT TRIED ON A REAL AMIGA YET
 
 It has been tested only on emulated Amigas: an A500 and an A1200, AmigaOS 3.1
 and 3.2, and CoffinOS. It hasn't been tried on a real machine yet. If you do,

@@ -9,7 +9,7 @@ ordenadores y consolas de 8 y 16 bits.
 
 ## Cómo va
 
-La primera versión se baja de [Releases](https://github.com/FreeMEM/chipnotik-68k/releases). Toca por Paula módulos de ProTracker, OctaMED y SoundFX de cuatro
+Se baja de [Releases](https://github.com/FreeMEM/chipnotik-68k/releases). Toca por Paula módulos de ProTracker, OctaMED y SoundFX de cuatro
 canales, y canciones de AHX y de Future Composer, con su ventana MUI (pide un 68020), desde el Shell (`Chipnotik cancion.mod`) o por su puerto ARexx
 ([docs/AREXX.md](docs/AREXX.md)). La ventana enseña la música según suena: un analizador de espectro y las ondas de los cuatro canales. Con conexión a internet y AmiSSL 5, también busca las canciones de [chipnotik.freemem.space](https://chipnotik.freemem.space), las baja
 de Modland y las toca.

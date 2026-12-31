@@ -80,7 +80,7 @@ QUÉ NO SABE HACER
 - En las canciones de AHX que llevan varias dentro, toca solo la primera.
 
 
-ES LA PRIMERA VERSIÓN
+SIN PROBAR EN UN AMIGA DE VERDAD
 
 Solo se ha probado en Amigas emulados: un A500 y un A1200, AmigaOS 3.1 y 3.2,
 y CoffinOS. En una máquina de verdad no se ha probado todavía. Si lo haces,

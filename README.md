@@ -9,7 +9,7 @@ computers and consoles on Linux.
 
 ## Status
 
-The first version can be downloaded from [Releases](https://github.com/FreeMEM/chipnotik-68k/releases). It plays four-channel ProTracker, OctaMED and
+It can be downloaded from [Releases](https://github.com/FreeMEM/chipnotik-68k/releases). It plays four-channel ProTracker, OctaMED and
 SoundFX modules and AHX and Future Composer tunes through Paula, with a MUI window (it needs a 68020), from the Shell (`Chipnotik song.mod`) or through
 its ARexx port ([docs/AREXX.md](docs/AREXX.md), in Spanish). The window shows the music as it plays: a spectrum analyser and the
 waves of the four channels. With a TCP/IP stack and AmiSSL 5 it also searches the songs at
