@@ -23,7 +23,9 @@ from web_falsa import Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
-PESTANA, BUSCA = "@CLIC 437 99", "@CLIC 200 120"
+PESTANA, BUSCA, MAS = "@CLIC 350 99", "@CLIC 200 120", "@CLIC 440 120"
+# El primer desplegable, y su segunda y su primera línea.
+GANADORAS, TODAS = [["@CLIC 252 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
 FILAS = ["@DOBLE 60 166", "@DOBLE 60 179", "@DOBLE 60 192", "@DOBLE 60 205"]
 
 ENTRA = [PESTANA, "@HASTA GETWEB 8 de 15 canciones"]
@@ -107,7 +109,7 @@ def _malas(programa, fotos, casos, nombre):
 
 def mala(programa, fotos):
     """Las que contestan mal: sigue sonando la de antes, dice algo y no queda nada en el disco."""
-    return _malas(programa, fotos, [("escapa", "no se entiende", ""), ("enorme de", "demasiado grande", "enorme.mod"),
+    return _malas(programa, fotos, [("escapa", "no se entiende", ""), ("enorme de", "manda demasiado", "enorme.mod"),
                                     ("no es musica", "que se sepa tocar", "pagina.mod")], "mala")
 
 
@@ -121,53 +123,54 @@ def cortada(programa, fotos):
 
 
 def listas(programa, fotos):
-    """Listas estropeadas: lo dice, y la siguiente búsqueda va bien."""
+    """Más canciones, un filtro, y listas estropeadas: lo dice, y la siguiente búsqueda va bien."""
     s = Servidor().empieza()
-    pasos = list(ENTRA)
-    for t, dice in (("enorme", "demasiado grande"), ("cuelga", "localhost"), ("ninguna asi", "No hay ninguna"), ("basura", ""), ("primera", "2 de 2 canciones"),
-                    ("otro formato", "1 de 1 canciones")):
-        pasos += [*busca(t), "@ESPERA 50", f"@HASTA GETWEB {dice}"]
+    pasos = [*ENTRA, MAS, "@HASTA GETWEB 15 de 15 canciones", *GANADORAS, "@HASTA GETWEB 2 de 2 canciones", *TODAS, "@HASTA GETWEB 8 de 15 canciones"]
+    for t, dice in (("basura", "No hay ninguna"), ("enorme", "manda demasiado"), ("ninguna asi", "No hay ninguna"), ("cuelga", "no contesta"),
+                    ("primera", "2 de 2 canciones"), ("otro formato", "1 de 1 canciones")):
+        pasos += [*busca(t), f"@HASTA GETWEB {dice}"]
     pasos += [FILAS[0], "GETWEB", "GETFILE"]
-    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="listas", tope=95)
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="listas", tope=150)
     mal = []
-    espera(mal, c, ["no sabe tocar aún las canciones de Digital Mugician", r"^uno\.mod$"], sale)
+    espera(mal, c, ["aún no sabe tocar las de Digital Mugician", r"^uno\.mod$"], sale)
     if de_la_web(hay):
         mal.append(f"en el disco: {de_la_web(hay)}")
     return mal
 
 
 def nombres(programa, fotos):
-    """Nombres que en el Amiga no pueden ser, y dos que allí son el mismo."""
+    """Nombres que en el Amiga no pueden ser, y dos que allí son el mismo. Y en otro cajón, el que se haya elegido."""
     s = Servidor().empieza()
-    pasos = list(ENTRA)
-    van = (("largu", "largo-103.mod"), ("un icono", "Mal_info-909"), ("igual que", "PRIMERA.MOD"), ("primera", "primera-101.mod"))
+    pasos = ["@ENV Chipnotik.cajon DH0:Otro sitio", *ENTRA]
+    van = (("largu", "verdad de-103.mod"), ("un icono", "Mal_info-909"), ("igual que", "PRIMERA.MOD"), ("primera", "primera-101.mod"))
     for t, fichero in van:
-        pasos += [*busca(t), "@ESPERA 50", "@HASTA GETWEB canciones", FILAS[0 if t != "primera" else 1], f"@HASTA GETFILE {fichero}"]
+        pasos += [*busca(t), "@ESPERA 50", "@HASTA GETWEB canciones", FILAS[0], f"@HASTA GETFILE {fichero}"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="nombres", tope=95)
     mal = []
     espera(mal, c, [], sale)
-    if len(de_la_web(hay)) != len(van):
-        mal.append(f"en el disco: {de_la_web(hay)}")
+    otro = sorted(x for x in hay if x.startswith("Otro sitio/"))
+    if len(otro) != len(van) or de_la_web(hay):
+        mal.append(f"en el disco: {otro} {de_la_web(hay)}")
     return mal
 
 
 def impostor(programa, fotos):
     """La web no demuestra quién es: ni una petición."""
     s = Servidor(autoridad=False).empieza()
-    c, hay, sale = corre(programa, s, s, [PESTANA, "@HASTA GETWEB no se puede comprobar el certificado de localhost", "GETSTATE"], fotos=fotos, nombre="impostor", tope=60)
+    c, hay, sale = corre(programa, s, s, [PESTANA, "@HASTA GETWEB localhost no demuestra quién es", "GETSTATE"], fotos=fotos, nombre="impostor", tope=60)
     mal = []
     espera(mal, c, ["PLAYING"], sale)
     if s.pedidos:
         mal.append(f"se le ha pedido {s.pedidos}")
-    if not s.conexiones:
-        mal.append("ni lo ha intentado")
+    if s.conexiones != 1:
+        mal.append(f"lo ha intentado {s.conexiones} veces")
     return mal
 
 
 def impostor_modland(programa, fotos):
     """El certificado de Modland es bueno, pero de otro."""
     s, m = Servidor().empieza(), Servidor(nombre="otro.sitio").empieza()
-    c, hay, sale = corre(programa, s, m, [*ENTRA, FILAS[0], "@HASTA GETWEB no se puede comprobar el certificado de localhost", "GETFILE"],
+    c, hay, sale = corre(programa, s, m, [*ENTRA, FILAS[0], "@HASTA GETWEB localhost no demuestra quién es", "GETFILE"],
                          fotos=fotos, nombre="modland", tope=65)
     mal = []
     espera(mal, c, [r"^uno\.mod$"], sale)

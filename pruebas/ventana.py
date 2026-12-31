@@ -21,13 +21,13 @@ from hace_mod import azar
 from mando import corta
 
 AQUI = Path(__file__).resolve().parent.parent
-ANTERIOR, TOCA, PARA, SIGUIENTE = "@CLIC 47 79", "@CLIC 137 79", "@CLIC 220 79", "@CLIC 300 79"
-ANADE, QUITA, VACIA, REPITE = "@CLIC 58 216", "@CLIC 147 216", "@CLIC 218 216", "@CLIC 342 216"
+ANTERIOR, TOCA, PARA, SIGUIENTE = "@CLIC 66 79", "@CLIC 181 79", "@CLIC 296 79", "@CLIC 411 79"
+ANADE, QUITA, VACIA, REPITE = "@CLIC 69 207", "@CLIC 161 207", "@CLIC 243 207", "@CLIC 450 207"
 CIERRA = "@CLIC 7 5"
 
 
 def linea(n):
-    return f"60 {89 + 13 * n}"
+    return f"60 {110 + 13 * n}"
 
 
 # Lo que se hace, y lo que tiene que contestar después.
@@ -51,11 +51,11 @@ MANDOS = [
      ["[1]", "[STOPPED]", "[PLAYING]", "[2]", "[PLAYING]", "[STOPPED]"]),
 ]
 MENUS = [
-    (["OPEN corta.mod", "ADD uno.mod", "@MENU 0 2", "@HAY Acerca"], ["[corta]", "[2]", "true"]),
+    (["OPEN corta.mod", "ADD uno.mod", "@MENU 0 3", "@HAY Acerca"], ["[corta]", "[2]", "true"]),
     # Con esa otra ventana abierta, la música sigue pasando de canción.
     (["@ESPERA 200", "GETTITLE", "@RAW 69", "@ESPERA 20", "@HAY Acerca", "GETSTATE"], ["[azar 11]", "false", "[PLAYING]"]),
     (["@MENU 1 0", "GETSTATE", "@MENU 1 0", "GETSTATE", "@MENU 1 1", "GETSTATE"], ["[PAUSED]", "[PLAYING]", "[STOPPED]"]),
-    (["@MENU 0 3", "@HAY Chipnotik", "PLAY", "GETSTATE", "SHOW", "@ESPERA 50", "@HAY Chipnotik", TOCA, "GETSTATE"],
+    (["@MENU 0 4", "@HAY Chipnotik", "PLAY", "GETSTATE", "SHOW", "@ESPERA 50", "@HAY Chipnotik", TOCA, "GETSTATE"],
      ["false", "[]", "[PLAYING]", "[]", "true", "[PAUSED]"]),
     (["HIDE", "@ESPERA 30", "@HAY Chipnotik", "SHOW", "@ESPERA 50", "@HAY Chipnotik"], ["[]", "false", "[]", "true"]),
     # El diálogo: cancelar, y elegir escribiendo el nombre.
@@ -127,7 +127,7 @@ def memoria(programa, maquina, d, fotos):
     veces = [mide]
     for _ in range(3):
         veces += [f"{AQUI / 'build/lanza'} {programa.name} uno.mod dos.mod",
-                  *pide("@PUERTO", "@ESPERA 100", SIGUIENTE, "GETTITLE", "QUIT", "@ESPERA 50"), mide]
+                  *pide("@PUERTO", "@ESPERA 250", SIGUIENTE, "GETTITLE", "QUIT", "@ESPERA 50"), mide]
     for _ in range(3):
         veces += [str(AQUI / "build/muisolo"), mide]
     r = amiga.corre(veces, [d / "uno.mod", d / "dos.mod", programa], maquina, tope=110)

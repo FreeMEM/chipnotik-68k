@@ -1,0 +1,17 @@
+# Manda órdenes al ARexx del Workbench, para abrir un cajón y lanzar un icono como con doble clic. La usa pruebas/paquete.py.
+#
+#     bancada @150 "WINDOW 'Work:Cajon' OPEN" @50 "ICON WINDOW 'Work:Cajon' NAMES 'Programa' OPEN"      # @50: espera un segundo
+#
+# Las comillas simples pasan a dobles.
+Main
+    i = 0
+    while i < arg_count()
+        if str_starts(arg(i), "@")
+            time_delay(Int(arg(i)[1:]))
+        else
+            r = rexx_send_wait("WORKBENCH", str_replace(arg(i), "'", str_char(34)), 10000)
+            Print arg(i) + " -> #{rexx_rc()} [" + r + "]"
+        end
+        i = i + 1
+    end
+end

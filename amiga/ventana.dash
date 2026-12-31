@@ -166,12 +166,12 @@ func _haz_menus()
     mui_menu_end()
 end
 
-# La primera vez, sesenta letras de ancho y treinta líneas de alto, o lo que haya. Después, MUI se acuerda de cómo se dejó.
+# La primera vez, cuarenta y ocho letras de ancho y treinta líneas de alto, o lo que haya. Después, MUI se acuerda de cómo se dejó.
 func _da_tamano()
     if screen_width() <= 0 or screen_height() <= 0
         return
     end
-    ancho = screen_font_text_width("n") * 6000 / screen_width()
+    ancho = screen_font_text_width("n") * 4800 / screen_width()
     alto = screen_font_height() * 3000 / screen_height()
     if ancho > 100
         ancho = 100
@@ -440,11 +440,16 @@ func _corta(t: String) -> String
     return t
 end
 
+# Cuántas letras caben en ese ancho, más o menos: no todas miden lo mismo.
+func _caben(ancho: Int) -> Int
+    return ancho * 27 / screen_font_text_width("abcdefghijklmnopqrstuvwxyz ")
+end
+
 func _mide_letras()
     ancho = mui_width(_o_web)
     if ancho > 0 and ancho != _v_ancho
         _v_ancho = ancho
-        n = (ancho - 40) * 27 / screen_font_text_width("abcdefghijklmnopqrstuvwxyz ")
+        n = _caben(ancho - 40)
         if n < 20
             n = 20
         end
@@ -542,10 +547,14 @@ end
 
 # Una línea de abajo del todo: si no cabe, sobra el final.
 func _di(texto: String)
-    if texto.length > TEXTO_MAX
-        mui_set_text(_o_dice, _llano(texto[:TEXTO_MAX - 3] + "...", TEXTO_MAX))
+    caben = _caben(mui_width(_o_dice))
+    if caben < 20
+        caben = TEXTO_MAX
+    end
+    if texto.length > caben
+        mui_set_text(_o_dice, _llano(texto[:caben - 3] + "...", caben))
     else
-        mui_set_text(_o_dice, _llano(texto, TEXTO_MAX))
+        mui_set_text(_o_dice, _llano(texto, caben))
     end
 end
 
@@ -678,7 +687,7 @@ func _recoge_de_la_web()
         web_fallo = false
         _fallan = _fallan + 1
         if _sola and _fallan < 3
-            web_baja_otra()
+            ventana_sigue_la_web()
         end
     end
 end
@@ -691,7 +700,11 @@ end
 # Baja la siguiente de la web. false si no hay más.
 func ventana_sigue_la_web() -> Bool
     _sola = true
-    return web_baja_otra()
+    hay = web_baja_otra()
+    if hay
+        mui_set_value(_o_web, web_va)
+    end
+    return hay
 end
 
 # El valor elegido en un filtro, por su nombre: en ese campo también se puede escribir.

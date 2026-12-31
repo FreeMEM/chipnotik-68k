@@ -82,7 +82,7 @@ La ventana tiene dos pestañas, "Tu música" y "En la web". En la segunda se bus
 - Con las respuestas estropeadas, `pruebas/respuestas.py` (en el PC, vigilando cada acceso a memoria) y `pruebas/web.py` (en el emulador, por https contra una web y un Modland de mentira): cortadas, enormes, en trozos, redirigidas, con nombres que se salen del cajón, y con certificados falsos o de otro.
 - La ventana es una pantalla de 256 líneas casi entera: no cabe una barra más.
 
-@MEDIDAS@
+- En un A1200 emulado a su velocidad, con memoria rápida, la primera conexión tarda 33 segundos con la web y 27 con Modland, casi todo en comprobar sus certificados (cuatro firmas de curva elíptica); después baja a unos 30 KB por segundo, y mientras toca, algo menos. La conexión se guarda abierta para la siguiente petición.
 
 Lo que falta: que Dash se entere de que el servidor ha colgado (ahora se espera el tiempo entero), y los formatos que llevan ficheros al lado.
 

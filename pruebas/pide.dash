@@ -96,7 +96,7 @@ func a_mano(orden: String, puerto: String) -> Bool
         # Una orden de las que preguntan, y lo que tiene que acabar contestando.
         p = str_find(orden[7:], " ")
         k = 0
-        while k < 200
+        while k < 300
             if str_contains(rexx_send_wait(puerto, orden[7:7 + p], 5000), orden[8 + p:])
                 Print "#{orden} -> true"
                 return true
@@ -128,6 +128,28 @@ func a_mano(orden: String, puerto: String) -> Bool
         return false
     end
     que = orden[:p]
+    if que == "@ENV"
+        # Un ajuste, "nombre valor".
+        resto = orden[p + 1:]
+        k = str_find(resto, " ")
+        Print "#{orden} -> #{env_set(resto[:k], resto[k + 1:], false)}"
+        return true
+    end
+    if que == "@PANTALLA"
+        # Doble clic en ese punto de la pantalla, sin traer antes la ventana delante: para lo que se despliega encima de ella.
+        sitio = dos_numeros(orden[p + 1:])
+        input_move_screen(sitio[0], sitio[1], 0)
+        k = 0
+        while k < 2
+            input_button(1, true)
+            time_delay(2)
+            input_button(1, false)
+            time_delay(5)
+            k = k + 1
+        end
+        time_delay(25)
+        return true
+    end
     if que == "@ENCIMA"
         sitio = dos_numeros(orden[p + 1:])
         input_click(sitio[0], sitio[1], 0)
@@ -165,7 +187,8 @@ end
 Main
     dos_requesters(false)
     puerto = arg(0)
-    for o in str_split(arg(1), "|")
+    # Las órdenes llegan del PC tal como se escribieron, en UTF-8.
+    for o in str_split(utf8_to_latin1(arg(1)), "|")
         orden = str_trim(o)
         if str_starts(orden, "@ESPERA ")
             time_delay(Int(orden[8:]))

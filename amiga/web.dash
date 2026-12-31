@@ -94,7 +94,7 @@ end
 
 # El cajón donde se guarda lo que llega.
 func web_cajon() -> String
-    c = env_get("Chipnotik/cajon")
+    c = env_get("Chipnotik.cajon")
     if c == "" or c.length > 100
         c = "PROGDIR:Modland"
     end
@@ -102,7 +102,7 @@ func web_cajon() -> String
 end
 
 func web_pon_cajon(ruta: String) -> Bool
-    return env_set("Chipnotik/cajon", ruta, true)
+    return env_set("Chipnotik.cajon", ruta, true)
 end
 
 # Lo que falta para poder entrar en la web, o "".
@@ -155,6 +155,7 @@ func web_entra() -> Bool
     sitio_agente = str_replace(program_version(), " ", "/") + " (AmigaOS 68k)"
     _formatos_lista = str_split(_FORMATOS, ",")
     _dentro = true
+    web_explica = tr(222, "La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.")
     _quiere_filtros = true
     _quiere_lista = true
     return true
@@ -224,21 +225,21 @@ end
 func _motivo(s: Sitio) -> String
     f = s.falla
     if f == FALLA_AMISSL
-        return tr(202, "no se puede usar AmiSSL: hace falta la versión 5")
+        return tr(202, "hace falta AmiSSL 5")
     elif f == FALLA_RED
         return tr(203, "no hay conexión a internet")
     elif f == FALLA_NOMBRE
-        return tr(204, "no se encuentra %1: ¿hay conexión?")
+        return tr(204, "no se encuentra %1")
     elif f == FALLA_CERTIFICADO
-        return tr(205, "no se puede comprobar el certificado de %1")
+        return tr(205, "%1 no demuestra quién es")
     elif f == FALLA_SEGURA
-        return tr(221, "no hay manera de hablar con %1 en secreto")
+        return tr(221, "%1: no se puede cifrar")
     elif f == FALLA_NO_ESTA
         return tr(206, "%1 dice que eso no está")
     elif f == FALLA_NO_ENTIENDO
-        return tr(207, "%1 ha contestado algo que no se entiende")
+        return tr(207, "no se entiende a %1")
     elif f == FALLA_GRANDE
-        return tr(208, "lo que manda %1 es demasiado grande")
+        return tr(208, "%1 manda demasiado")
     elif f == FALLA_CORTADO
         return tr(209, "se ha cortado a medias")
     elif f == FALLA_DISCO
@@ -337,7 +338,7 @@ func web_baja(n: Int) -> Bool
         return false
     end
     if not web_se_toca(web_piezas[n].formato)
-        _di(hueco(tr(212, "Chipnotik no sabe tocar aún las canciones de %1"), web_piezas[n].formato))
+        _di(hueco(tr(212, "aún no sabe tocar las de %1"), web_piezas[n].formato))
         return false
     end
     web_deja_de_bajar()
@@ -410,7 +411,7 @@ func _tengo_ficha(texto: String)
 end
 
 func _motivo_raro() -> String
-    return tr(207, "%1 ha contestado algo que no se entiende")
+    return tr(207, "no se entiende a %1")
 end
 
 # Empieza a pedírsela a Modland, cuando haya pasado un rato desde la última.
@@ -533,9 +534,14 @@ func _mira_web()
         end
         sitio_deja(_web)
         if r < 0
+            f = _web.falla
+            if que == _FILTROS and (f == FALLA_CERTIFICADO or f == FALLA_SEGURA or f == FALLA_AMISSL or f == FALLA_RED or f == FALLA_NOMBRE)
+                # No hay con quién hablar: pedirle la lista sería esperar otro tanto para lo mismo. Al volver a buscar, se intenta otra vez.
+                _quiere_lista = false
+                que = _LISTA
+            end
             if que == _LISTA
                 _di_motivo(_web)
-                # Si la primera no llega, se entra otra vez al volver a buscar.
             elif que == _FICHA
                 _no_baja(hueco(_motivo(_web), _web.servidor))
             end
@@ -628,7 +634,7 @@ func _fase(s: Sitio) -> String
     if f == 1
         return hueco(tr(217, "Llamando a %1..."), s.servidor)
     elif f == 2
-        return hueco(tr(218, "Comprobando que es %1..."), s.servidor)
+        return hueco(tr(218, "Comprobando %1..."), s.servidor)
     end
     return hueco(tr(219, "Esperando a %1..."), s.servidor)
 end

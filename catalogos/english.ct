@@ -321,26 +321,26 @@ MSG_201
 Music from the web needs AmiSSL 5: it's on Aminet, in util/libs. Everything else works without it.
 ; Para la música de la web hace falta AmiSSL 5: está en Aminet, en util/libs. Lo demás funciona sin él.
 MSG_202
-AmiSSL can't be used: version 5 is needed
-; no se puede usar AmiSSL: hace falta la versión 5
+AmiSSL 5 is needed
+; hace falta AmiSSL 5
 MSG_203
 there is no internet connection
 ; no hay conexión a internet
 MSG_204
-%1 can't be found: are you online?
-; no se encuentra %1: ¿hay conexión?
+%1 can't be found
+; no se encuentra %1
 MSG_205
-the certificate of %1 can't be verified
-; no se puede comprobar el certificado de %1
+can't verify %1
+; %1 no demuestra quién es
 MSG_206
-%1 says that isn't there
+it isn't at %1
 ; %1 dice que eso no está
 MSG_207
-%1 answered something that makes no sense
-; %1 ha contestado algo que no se entiende
+%1 makes no sense
+; no se entiende a %1
 MSG_208
-what %1 is sending is too big
-; lo que manda %1 es demasiado grande
+%1 sends too much
+; %1 manda demasiado
 MSG_209
 it was cut off halfway
 ; se ha cortado a medias
@@ -351,8 +351,8 @@ MSG_211
 %1 doesn't answer
 ; %1 no contesta
 MSG_212
-Chipnotik can't play %1 songs yet
-; Chipnotik no sabe tocar aún las canciones de %1
+can't play %1 songs yet
+; aún no sabe tocar las de %1
 MSG_213
 Downloading %1...
 ; Bajando %1...
@@ -369,8 +369,8 @@ MSG_217
 Calling %1...
 ; Llamando a %1...
 MSG_218
-Checking that it's really %1...
-; Comprobando que es %1...
+Checking %1...
+; Comprobando %1...
 MSG_219
 Waiting for %1...
 ; Esperando a %1...
@@ -378,5 +378,8 @@ MSG_220
 Chipnotik doesn't connect to anyone who can't prove who they are. Most often the Amiga's date is wrong, or AmiSSL is old.
 ; No se conecta a nadie que no lo pueda demostrar. Lo más corriente es que la fecha del Amiga esté mal, o que AmiSSL sea antiguo.
 MSG_221
-there is no secure way to talk to %1
-; no hay manera de hablar con %1 en secreto
+no secure way to %1
+; %1: no se puede cifrar
+MSG_222
+The first time takes a while: checking that whoever answers is who they say they are means a lot of sums. On a 68020, half a minute, and as long again for the first song.
+; La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.

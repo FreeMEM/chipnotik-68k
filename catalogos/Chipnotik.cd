@@ -213,19 +213,19 @@ Para la música de la web hace falta tener abierta la conexión a internet (Road
 MSG_201 (201//)
 Para la música de la web hace falta AmiSSL 5: está en Aminet, en util/libs. Lo demás funciona sin él.
 MSG_202 (202//)
-no se puede usar AmiSSL: hace falta la versión 5
+hace falta AmiSSL 5
 MSG_203 (203//)
 no hay conexión a internet
 MSG_204 (204//)
-no se encuentra %1: ¿hay conexión?
+no se encuentra %1
 MSG_205 (205//)
-no se puede comprobar el certificado de %1
+%1 no demuestra quién es
 MSG_206 (206//)
 %1 dice que eso no está
 MSG_207 (207//)
-%1 ha contestado algo que no se entiende
+no se entiende a %1
 MSG_208 (208//)
-lo que manda %1 es demasiado grande
+%1 manda demasiado
 MSG_209 (209//)
 se ha cortado a medias
 MSG_210 (210//)
@@ -233,7 +233,7 @@ no se puede escribir en el disco
 MSG_211 (211//)
 %1 no contesta
 MSG_212 (212//)
-Chipnotik no sabe tocar aún las canciones de %1
+aún no sabe tocar las de %1
 MSG_213 (213//)
 Bajando %1...
 MSG_214 (214//)
@@ -245,10 +245,12 @@ es
 MSG_217 (217//)
 Llamando a %1...
 MSG_218 (218//)
-Comprobando que es %1...
+Comprobando %1...
 MSG_219 (219//)
 Esperando a %1...
 MSG_220 (220//)
 No se conecta a nadie que no lo pueda demostrar. Lo más corriente es que la fecha del Amiga esté mal, o que AmiSSL sea antiguo.
 MSG_221 (221//)
-no hay manera de hablar con %1 en secreto
+%1: no se puede cifrar
+MSG_222 (222//)
+La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.
