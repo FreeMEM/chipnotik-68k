@@ -40,8 +40,7 @@ segundo, y la música no lo nota. Se quitan con "Dibujo, sí o no", en el menú.
 En la pestaña "En la web" hay decenas de miles de canciones. Escribe parte del
 título o del nombre de quien la hizo y pulsa Return. Con doble clic se baja y
 suena, y al acabar sigue con la siguiente. Lo que se baja va al cajón
-"Modland", al lado del programa; para elegir otro, "Cajón para lo de la
-web...", en el menú.
+"Modland", al lado del programa; se cambia en las preferencias.
 
 En "Tus listas" están tus favoritas y las listas que hagas, con canciones de la
 web y con las de tu disco. En cualquier pestaña, elige una canción y pulsa
@@ -58,6 +57,12 @@ En "Datos" está lo que se sabe de la canción que suena: el formato, lo que dur
 y los nombres de los instrumentos, que es donde se dejaban los saludos.
 
 El volumen está junto a los botones, y también en Amiga y las teclas + y -.
+
+En "Preferencias...", en el menú, se elige qué hacer con el filtro de agudos del
+Amiga, si se sigue con la siguiente de la web, si lo que escuchas cuenta allí,
+dónde se guardan las canciones, si se dibuja lo que suena y si el programa se
+abre como icono. La pantalla, las letras y los colores se eligen en los ajustes
+de MUI.
 
 La primera conexión tarda, porque comprobar que el otro es quien dice ser
 lleva muchas cuentas. En un A1200 emulado, medio minuto con la web y otro tanto
@@ -83,8 +88,8 @@ Nada, hasta que abres la pestaña "En la web" o conectas tu cuenta. Desde
 entonces habla con chipnotik.freemem.space (las listas) y con modland.com (las
 canciones), siempre por https y comprobando su certificado; si no se puede comprobar, no
 se conecta. Manda lo que buscas y, cuando llevas medio minuto escuchando una
-canción de la web, su número, para que cuente como escuchada. No manda ningún
-nombre.
+canción de la web, su número, para que cuente como escuchada; eso se puede
+quitar en las preferencias. No manda ningún nombre.
 
 Con tu cuenta conectada manda además tus favoritas y tus listas, pero no las
 canciones de tu disco. Aquí nunca se escribe tu contraseña: lo que se guarda es

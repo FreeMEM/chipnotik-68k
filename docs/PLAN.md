@@ -110,13 +110,14 @@ Tercera pestaña, "Tus listas": las favoritas y las que cada uno haga, con canci
 
 **Los datos** (`musica/datos.dash`), en la quinta pestaña: formato, duración, tamaños y los nombres de los instrumentos, que es donde se ponían los saludos. Si la canción vino de la web y hay conexión, también lo que sabe la web. 1200 copias rotas sin leer nada fuera de su sitio.
 
+**Las preferencias** (`amiga/ajustes.dash` y `amiga/preferencias.dash`), con Guardar, Usar y Cancelar: el filtro de agudos, seguir con la siguiente de la web, contar lo escuchado, el cajón de las canciones, el dibujo y abrirse como icono. La pantalla y las letras las lleva MUI. La separación estéreo no está: Paula tiene dos canales a cada lado, y solo se podría mezclando por programa.
+
 ## Lo que viene
 
-1. Una ventana de preferencias.
+1. Sonar por AHI, con la unidad a elegir, para oírlo por Bluetooth. Lo pidió Ferrán García.
 2. Que se actualice solo, comprobando la firma, y un instalador.
 3. Canciones de más de cuatro canales, mezclándolas por programa: XM, S3M, IT y los módulos de 6 y 8 canales. Hay que medir en qué procesadores llega.
 4. La vista de los patrones mientras suenan.
-5. Sin decidir: sonar por AHI. Lo pidió Ferrán García, para sus altavoces Bluetooth.
 
 **Las demos de Amiga**, estudiadas y sin hacer. La web tiene unas 10.000 de Amiga (OCS/ECS, AGA y PPC), y en la página de casi todas está el enlace para bajarla, de scene.org o de amigascne.org. El vídeo no sirve en un 68k, pero la lista sí: un tercer sitio en la ventana, "Demos", solo con las de Amiga, que con doble clic le pase la página a Tachyon por ARexx o, si no está abierto, enseñe la dirección. Bajarlas y ejecutarlas queda siempre para la persona: son programas de fuera, y en un Amiga no hay nada que los contenga. Haría falta que la web diera el enlace de descarga en la ficha (`d/ID`).
 

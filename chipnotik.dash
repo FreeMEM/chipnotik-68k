@@ -15,6 +15,7 @@
 
 import "musica/lista.dash"
 import "musica/textos.dash"
+import "amiga/ajustes.dash"
 import "amiga/aviso.dash"
 import "amiga/exec.dash"
 import "amiga/mete.dash"
@@ -98,6 +99,7 @@ Main
     paula_senales = 1 << senal
 
     toca_recuerda_volumen()
+    ajustes_lee()
     if con_ventana and ventana_puede()
         mando_ventana = ventana_abre()
     end

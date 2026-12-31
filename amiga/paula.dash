@@ -108,6 +108,11 @@ var _ahogo: Int = 0
 var _quieta: Bool = false
 var _filtro: Bool = false
 var _filtro_antes: Bool = false
+# Quién manda en el filtro: la canción, o lo elegido en las preferencias.
+const FILTRO_CANCION = 0
+const FILTRO_QUITADO = 1
+const FILTRO_PUESTO = 2
+var paula_filtro: Int = 0
 var _adkcon_antes: Int = 0
 
 # --- El filtro de agudos: el bit 1 de la CIA-A, al revés ---
@@ -298,8 +303,12 @@ func paula_fase()
         _pon_voz(mod_c2, paula_v2, CANAL_2)
         _pon_voz(mod_c3, paula_v3, CANAL_3)
         _pon_voz(mod_c4, paula_v4, CANAL_4)
-        if mod_filtro != _filtro
-            _pon_filtro(mod_filtro)
+        filtra = mod_filtro
+        if paula_filtro != FILTRO_CANCION
+            filtra = paula_filtro == FILTRO_PUESTO
+        end
+        if filtra != _filtro
+            _pon_filtro(filtra)
         end
         return
     end

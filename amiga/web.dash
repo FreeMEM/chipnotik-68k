@@ -7,6 +7,7 @@
 #
 # Lo bajado va a su cajón (web_cajon) con las carpetas de Modland, nunca encima de otro fichero: llega con un nombre
 # provisional y, cuando está entero y se ve que es una canción, se le pone el suyo. Se lee como datos; nada se ejecuta.
+import "ajustes.dash"
 import "aviso.dash"
 import "cuenta.dash"
 import "exec.dash"
@@ -109,17 +110,23 @@ func _di(texto: String)
     end
 end
 
-# El cajón donde se guarda lo que llega.
+# El cajón donde se guarda lo que llega. El de siempre se hace solo.
+const CAJON_DE_SIEMPRE = "PROGDIR:Modland"
+
 func web_cajon() -> String
     c = env_get("Chipnotik.cajon")
     if c == "" or c.length > 100
-        c = "PROGDIR:Modland"
+        c = CAJON_DE_SIEMPRE
     end
     return c
 end
 
-func web_pon_cajon(ruta: String) -> Bool
-    return env_set("Chipnotik.cajon", ruta, true)
+func web_pon_cajon(ruta: String, siempre: Bool) -> Bool
+    r = ruta
+    if r == CAJON_DE_SIEMPRE
+        r = ""
+    end
+    return env_set("Chipnotik.cajon", r, siempre)
 end
 
 # Lo que falta para poder entrar en la web, o "".
@@ -828,6 +835,9 @@ func _mira_oida()
         return
     end
     _van = toca_van
+    if not ajuste_escuchas
+        return
+    end
     suena = toca_ruta()
     i = 0
     while i < _rutas.length

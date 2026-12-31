@@ -3,7 +3,7 @@
 
     pruebas/respuestas.py [--veces N]
 
-Inventa cabeceras, listas, filtros, nombres de fichero y códigos y llaves de una cuenta, buenos y rotos, y se los da a pruebas/respuestas.dash en el PC,
+Inventa cabeceras, listas, filtros, nombres de fichero, datos de canciones, y códigos, llaves y listas de una cuenta, buenos y rotos, y se los da a pruebas/respuestas.dash en el PC,
 compilado vigilando cada acceso a la memoria (como pruebas/aguanta.py). Lo que entiende de una cabecera se compara con lo que
 entiende esto de aquí; y de lo demás se mira que no se pase de sus topes ni salga un nombre que se escape de su cajón. DASH
 dice dónde está el repositorio de Dash; pide clang.
@@ -58,6 +58,14 @@ CODIGOS = [b"5Z29-YBBU\t" + LLAVE + b"\t1200\t3\t/conectar\n", b"5Z29-YBBU\t" + 
            b"\x1b[31-YBBU\t" + LLAVE + b"\t1200\t3\n", b"5Z29-YBBU\tcorto\t1200\t3\n", b"5Z29-YBBU\t" + LLAVE + b"\r\nX: y\t1200\t3\n", b"5Z29YBBUX\t" + LLAVE + b"\t1\t1\n", b"", b"\t\t\t\t\n"]
 MIRAS = [b"espera\n", "llave\t{}\tÑu Pérez\n".format(LLAVE.decode()).encode(), b"llave\t" + LLAVE + b"\n", b"llave\t" + LLAVE[:19] + b"\tAna\n", b"llave\t" + LLAVE * 3 + b"\tAna\n",
          b"llave\t" + LLAVE[:20] + b" " + LLAVE[20:] + b"\tAna\n", b"espera\totra cosa\n", b"Espera\n", b"", b"llave\t" + LLAVE + b"\t\x1bc" + b"n" * 900 + b"\n"]
+
+YOS = ["Ñu Pérez\nabc123\tMis cosas\t12\nzz-9\tDe viaje\t0\n".encode(), b"Ana\n", b"", b"\n", b"\nabc\tSin nombre\t3\n", b"Ana\n../x\tMala\t1\n\tVacia\t1\na b\tMala\t1\n",
+       b"Ana\nabc\tUna\t1\nabc\tOtra vez\t2\n", b"\x1b[31mAna\nabc\t\x9b\x1bO[4]\t-5\n", b"Ana\n" + b"".join(b"l%d\tx\t99999999999\n" % i for i in range(900)), b"Ana\r\nabc\tUna\t1\r\n",
+       b"Ana\n" + b"q" * 300 + b"\tx\t1\n", b"Ana\nabc\tsin cuantas\n"]
+NUEVAS = [b"abc123\n", b"abc123", b"", b"../..\n", b"a b\n", b"abc\r\nX: y\n", b"z" * 200, b"\x1bO\n", b"ABC\n"]
+DATOS = ["Titulo\nAna\n+\tAño\t1992\n+\tEn la party\tThe Party, 2.º puesto\n".encode(), b"+\t\x1bO[00000004]\t\x1bI[6:22]\n+\ta\r\tb\r\n", b"+\ta\tb\n" * 300, b"+\tuno\n+\n\n\t\t\n-\ta\tb\n",
+         b"+\t" + b"n" * 900 + b"\t" + b"v" * 5000 + b"\n", b"", b"+\t\xff\xfe\t\xc3\n"]
+CLAVE = rb"[a-z0-9_-]{1,20}"
 
 
 def entiende(d: bytes):
@@ -143,9 +151,10 @@ def main() -> int:
     fichas = [b"Titulo\nAutor\nProtracker\n" + c + b"\n" + f + b"\notro.mod\n" for c in CARPETAS for f in FICHEROS]
     fichas += SE_QUEDAN
     casos = [(b"C", d) for d in BUENAS + RARAS] + [(b"L", d) for d in LISTAS] + [(b"F", d) for d in FILTROS] + [(b"T", d) for d in fichas] \
-        + [(b"S", d) for d in SERVIDORES] + [(b"K", d) for d in CODIGOS] + [(b"M", d) for d in MIRAS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
+        + [(b"S", d) for d in SERVIDORES] + [(b"K", d) for d in CODIGOS] + [(b"M", d) for d in MIRAS] \
+        + [(b"Y", d) for d in YOS] + [(b"N", d) for d in NUEVAS] + [(b"D", d) for d in DATOS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
     for _ in range(ar.veces):
-        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS)])
+        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS), (b"Y", YOS), (b"N", NUEVAS), (b"D", DATOS)])
         casos.append((que, estropea(z, z.choice(de))))
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "casos"
@@ -165,7 +174,7 @@ def main() -> int:
         cab = sale[i]
         i += 1
         suyas = []
-        while i < len(sale) and sale[i][:2] in ("l ", "f ", "v ", "n ", "e "):
+        while i < len(sale) and sale[i][:2] in ("l ", "f ", "v ", "n ", "e ", "y ", "d "):
             suyas.append(sale[i])
             i += 1
         if q == "C":
@@ -208,6 +217,21 @@ def main() -> int:
             m = re.fullmatch(r"M (-?\d) \[(.*)\] \[([ -~\xa0-\xff]{0,80})\]", cab)
             if not m or (m[1], m[2]) != (("1", p[1].decode()) if hay else ("0", "") if p == [b"espera"] else ("-1", "")):
                 mal.append(f"mira {x!r}: {cab}")
+        elif q == "Y":
+            m = re.fullmatch(r"Y (\w+) (\d+) (\d+) (\d+) \[([ -~\xa0-\xff]{0,80})\]", cab)
+            if not m or not int(m[2]) == int(m[3]) == int(m[4]) == len(suyas) <= 200 or (m[1].lower() in ("true", "1")) != (m[5] != ""):
+                mal.append(f"cuenta {x[:80]!r}: {cab}")
+            mal += [f"cuenta: {s!r}" for s in suyas if not re.fullmatch(r"y [a-z0-9_-]{1,20}\t[ -~\xa0-\xff]{0,80}\t\d{1,9}", s)]
+            if len({s.split("\t")[0] for s in suyas}) != len(suyas):
+                mal.append(f"cuenta {x[:80]!r}: una lista dos veces")
+        elif q == "N":
+            p = x.replace(b"\0", b" ").split(b"\n")[0].removesuffix(b"\r")
+            if cab != f"N [{p.decode() if re.fullmatch(CLAVE, p) else ''}]":
+                mal.append(f"lista nueva {x!r}: {cab}")
+        elif q == "D":
+            if cab != f"D {len(suyas)} {2 * len(suyas)}" or len(suyas) > 40:
+                mal.append(f"datos: {cab}")
+            mal += [f"datos: {s!r}" for s in suyas if not re.fullmatch(r"d [ -~\xa0-\xff]{0,80}\t[ -~\xa0-\xff]{0,200}", s)]
     # Unas cuantas de las que se sabe lo que tienen que dar.
     print(f"{van} respuestas, {len(mal)} mal")
     for m in mal[:12]:

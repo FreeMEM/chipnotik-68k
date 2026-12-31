@@ -42,8 +42,7 @@ menu, turns them off.
 On the "On the web" tab there are tens of thousands of songs. Type part of a
 title or a composer's name and press Return. Double-click a song and it is
 downloaded and played, and when it ends, the next one follows. Downloads go
-to the "Modland" drawer, next to the program; to choose another one, use
-"Drawer for songs from the web..." in the menu.
+to the "Modland" drawer, next to the program; the preferences change it.
 
 On "Your lists" are your favourites and the lists you make, with songs from the
 web and from your own disk. On any tab, select a song and press "Favourite" or
@@ -61,6 +60,11 @@ long it is, and the names of its instruments, which is where people used to
 leave their greetings.
 
 The volume is next to the buttons, and also on Amiga and the + and - keys.
+
+"Preferences...", in the menu, sets what to do with the Amiga's treble filter,
+whether the next song from the web follows, whether what you listen to counts
+there, where songs are kept, whether what is playing is drawn, and whether the
+program opens as an icon. The screen, fonts and colours are set in MUI.
 
 The first connection takes a while, because checking that the other end is who
 it says it is means a lot of sums. On an emulated A1200 it takes half a minute
@@ -87,7 +91,7 @@ chipnotik.freemem.space (the lists) and to modland.com (the songs), always
 over https and always checking their certificate; if that can't be done, it
 doesn't connect. It sends what you search for and, when you have listened to
 a song from the web for half a minute, that song's number, so that it counts
-as listened to. It sends no name.
+as listened to; the preferences can turn that off. It sends no name.
 
 With your account connected it also sends your favourites and your lists, but
 not the songs on your own disk. You never type your password here: what is

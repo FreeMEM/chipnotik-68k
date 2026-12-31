@@ -45,13 +45,17 @@ var lee_por: Int = 0
 
 # Un texto de fuera, para enseñarlo: en el juego de letras del Amiga, sin códigos y no muy largo.
 func lee_texto(de_fuera: String) -> String
+    return _limpio(de_fuera, _TEXTO_MAX)
+end
+
+func _limpio(de_fuera: String, tope: Int) -> String
     t = de_fuera
-    if t.length > _TEXTO_MAX * 4
-        t = t[:_TEXTO_MAX * 4]
+    if t.length > tope * 4
+        t = t[:tope * 4]
     end
     t = utf8_to_latin1(t)
-    if t.length > _TEXTO_MAX
-        t = t[:_TEXTO_MAX - 3] + "..."
+    if t.length > tope
+        t = t[:tope - 3] + "..."
     end
     i = 0
     while i < t.length
@@ -179,7 +183,7 @@ end
 func _primera_linea(texto: String) -> String
     i = str_find(texto, "\n")
     if i < 0
-        return texto
+        return _sin_retorno(texto)
     end
     return _sin_retorno(texto[:i])
 end
@@ -208,14 +212,15 @@ end
 # Lo que se sabe de una canción: líneas con un + delante, un nombre y un valor. Deja los pares en lee_datos, y da cuántos hay.
 var lee_datos: [String] = []
 const _DATOS_MAX = 40
+const _DATO_MAX = 200
 
 func lee_pares(texto: String) -> Int
     lee_datos.clear()
     for linea in str_split(texto, "\n")
-        p = str_split(linea, "\t")
+        p = str_split(_sin_retorno(linea), "\t")
         if p.length >= 3 and p[0] == "+" and lee_datos.length < _DATOS_MAX * 2
-            lee_datos.push(utf8_to_latin1(p[1][:80]))
-            lee_datos.push(utf8_to_latin1(p[2][:200]))
+            lee_datos.push(lee_texto(p[1]))
+            lee_datos.push(_limpio(p[2], _DATO_MAX))
         end
     end
     return lee_datos.length / 2

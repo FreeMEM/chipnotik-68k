@@ -1,0 +1,53 @@
+# Lo que cada uno elige en las preferencias. Va en ENV:, cada cosa en su fichero, como los demás ajustes del programa; lo que
+# no está puesto se queda en lo de siempre. La ventana para cambiarlo está en preferencias.dash.
+import "paula.dash"
+
+# Al acabar una canción de la web, seguir con la siguiente.
+var ajuste_sigue: Bool = true
+# Avisar a la web de lo escuchado.
+var ajuste_escuchas: Bool = true
+var ajuste_dibujo: Bool = true
+var ajuste_icono: Bool = false
+
+func _nombre_filtro(n: Int) -> String
+    if n == FILTRO_QUITADO
+        return "quitado"
+    elif n == FILTRO_PUESTO
+        return "puesto"
+    end
+    return ""
+end
+
+func ajustes_lee()
+    paula_filtro = FILTRO_CANCION
+    f = env_get("Chipnotik.filtro")
+    if f == _nombre_filtro(FILTRO_QUITADO)
+        paula_filtro = FILTRO_QUITADO
+    elif f == _nombre_filtro(FILTRO_PUESTO)
+        paula_filtro = FILTRO_PUESTO
+    end
+    ajuste_sigue = env_get("Chipnotik.sigue") != "no"
+    ajuste_escuchas = env_get("Chipnotik.escuchas") != "no"
+    ajuste_dibujo = env_get("Chipnotik.dibujo") != "no"
+    ajuste_icono = env_get("Chipnotik.icono") == "si"
+end
+
+func _pon(nombre: String, valor: String, si: Bool, siempre: Bool) -> Bool
+    v = ""
+    if si
+        v = valor
+    end
+    if env_get("Chipnotik." + nombre) == v and not siempre
+        return true
+    end
+    return env_set("Chipnotik." + nombre, v, siempre)
+end
+
+# Los apunta. Sin "siempre" valen hasta que se apague el ordenador. false si no se ha podido escribir alguno.
+func ajustes_apunta(siempre: Bool) -> Bool
+    bien = _pon("filtro", _nombre_filtro(paula_filtro), true, siempre)
+    bien = _pon("sigue", "no", not ajuste_sigue, siempre) and bien
+    bien = _pon("escuchas", "no", not ajuste_escuchas, siempre) and bien
+    bien = _pon("dibujo", "no", not ajuste_dibujo, siempre) and bien
+    return _pon("icono", "si", ajuste_icono, siempre) and bien
+end

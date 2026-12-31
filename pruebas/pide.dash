@@ -171,6 +171,11 @@ func a_mano(orden: String, puerto: String) -> Bool
         Print "#{orden} -> #{window_find(orden[5:]) != 0}"
         return true
     end
+    if orden == "@FILTRO"
+        # El filtro de agudos, por el bit de la CIA que lo lleva (y la luz).
+        Print "@FILTRO -> #{peek_byte(0xBFE001) & 2 == 0}"
+        return true
+    end
     if orden == "@ACTIVA"
         Print "@ACTIVA -> #{input_active_title()}"
         return true
@@ -193,6 +198,11 @@ func a_mano(orden: String, puerto: String) -> Bool
         resto = orden[p + 1:]
         k = str_find(resto, " ")
         Print "#{orden} -> #{env_set(resto[:k], resto[k + 1:], false)}"
+        return true
+    end
+    if que == "@LEE"
+        # Lo que dice un fichero de una línea.
+        Print "#{orden} -> [#{str_trim(file_read_text(orden[5:]))}]"
         return true
     end
     if que == "@PANTALLA"

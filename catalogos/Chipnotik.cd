@@ -188,8 +188,6 @@ MSG_154 (154//)
 Elige una canción, o un cajón entero
 MSG_155 (155//)
 %1/%2
-MSG_156 (156//)
-Cajón para lo de la web...
 MSG_158 (158//)
 _Buscar
 MSG_159 (159//)
@@ -430,3 +428,35 @@ MSG_341 (341//)
 Más volumen
 MSG_342 (342//)
 Menos volumen
+MSG_351 (351//)
+Preferencias...
+MSG_352 (352//)
+Preferencias de Chipnotik
+MSG_353 (353//)
+Sonido
+MSG_354 (354//)
+Filtro de agudos:
+MSG_355 (355//)
+Como diga la canción|Siempre quitado|Siempre puesto
+MSG_356 (356//)
+Canciones de la web
+MSG_357 (357//)
+Al acabar una, seguir con la siguiente
+MSG_358 (358//)
+Que cuenten como escuchadas
+MSG_359 (359//)
+Se guardan en:
+MSG_360 (360//)
+Ventana
+MSG_361 (361//)
+Dibujar lo que suena
+MSG_362 (362//)
+Abrirse como icono
+MSG_363 (363//)
+_Guardar
+MSG_364 (364//)
+_Usar
+MSG_365 (365//)
+El del propio Amiga, que va con la luz del piloto. Muchas canciones lo ponen y lo quitan ellas mismas.
+MSG_366 (366//)
+Al medio minuto se le dice a la web qué canción suena, y nada más.

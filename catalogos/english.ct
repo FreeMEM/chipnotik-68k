@@ -284,9 +284,6 @@ Choose a song, or a whole drawer
 MSG_155
 %1/%2
 ; %1/%2
-MSG_156
-Drawer for songs from the web...
-; Cajón para lo de la web...
 MSG_158
 Sea_rch
 ; _Buscar
@@ -647,3 +644,51 @@ Volume up
 MSG_342
 Volume down
 ; Menos volumen
+MSG_351
+Preferences...
+; Preferencias...
+MSG_352
+Chipnotik preferences
+; Preferencias de Chipnotik
+MSG_353
+Sound
+; Sonido
+MSG_354
+Treble filter:
+; Filtro de agudos:
+MSG_355
+As the song says|Always off|Always on
+; Como diga la canción|Siempre quitado|Siempre puesto
+MSG_356
+Songs from the web
+; Canciones de la web
+MSG_357
+When one ends, go on to the next
+; Al acabar una, seguir con la siguiente
+MSG_358
+Count them as listened to
+; Que cuenten como escuchadas
+MSG_359
+Kept in:
+; Se guardan en:
+MSG_360
+Window
+; Ventana
+MSG_361
+Draw what is playing
+; Dibujar lo que suena
+MSG_362
+Open as an icon
+; Abrirse como icono
+MSG_363
+_Save
+; _Guardar
+MSG_364
+_Use
+; _Usar
+MSG_365
+The Amiga's own filter, the one tied to the power light. Many songs switch it on and off themselves.
+; El del propio Amiga, que va con la luz del piloto. Muchas canciones lo ponen y lo quitan ellas mismas.
+MSG_366
+After half a minute the web is told which song is playing, and nothing else.
+; Al medio minuto se le dice a la web qué canción suena, y nada más.

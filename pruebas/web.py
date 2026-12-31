@@ -23,7 +23,7 @@ from web_falsa import LLAVE, SECRETO, Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
-PESTANA, LISTAS, BUSCA, MAS = "@CLIC 160 99", "@CLIC 258 99", "@CLIC 110 120", "@CLIC 303 120"
+PESTANA, LISTAS, BUSCA, MAS = "@CLIC 160 99", "@CLIC 258 99", "@CLIC 200 120", "@CLIC 303 120"
 DATOS = "@CLIC 455 99"
 CONECTA, CANCELA, QUITA = "@CLIC 437 207", "@CLIC 258 207", "@CLIC 53 207"
 # El primer desplegable, y su segunda y su primera línea.
@@ -98,6 +98,21 @@ def buena(programa, fotos):
         mal.append(f"se presenta como {s.pedidos[0][2]!r}")
     if s.conexiones > 4:
         mal.append(f"{s.conexiones} conexiones para {len(s.pedidos)} peticiones")
+    return mal
+
+
+def a_mi_gusto(programa, fotos):
+    """Con las dos casillas quitadas en las preferencias, no sigue con la siguiente ni avisa de lo escuchado."""
+    s = Servidor().empieza()
+    pasos = ["@MENU 0 1", "@ESPERA 50", "@ENCIMA 25 95", "@ENCIMA 25 115", "@ENCIMA 218 228", *ENTRA, FILAS[1], "@HASTA GETFILE ñandú.mod", "@ESPERA 1700",
+             "GETSTATE", "@HASTA GETSTATE STOPPED", "@ESPERA 200", "GETSTATE", "GETPOS"]
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="a_mi_gusto", tope=150, repite=False)
+    mal = []
+    espera(mal, c, ["PLAYING", "STOPPED", r"^\d+ 2 "], sale)
+    if de_la_web(hay) != ["Modland/Protracker/Íñigo/ñandú.mod"]:
+        mal.append(f"en el disco: {de_la_web(hay)}")
+    if any("/oida/" in p[1] for p in s.pedidos):
+        mal.append("avisa de lo escuchado")
     return mal
 
 
@@ -371,7 +386,7 @@ def entera(programa, fotos):
 
 
 def main() -> int:
-    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, entera, sin_llave, sin_conexion, buena, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
+    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, entera, sin_llave, sin_conexion, buena, a_mi_gusto, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("programa")
     ap.add_argument("--fotos")

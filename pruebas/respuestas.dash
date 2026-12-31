@@ -3,7 +3,8 @@
 #     respuestas casos     # cada caso: una letra, cuatro bytes con lo que mide (el mayor delante) y los datos
 #
 # C, una cabecera de HTTP; L, una lista; F, los filtros; T, lo que se cuenta de una canción, y qué nombre le toca; S, el nombre
-# de un servidor; K, el código para conectarse a una cuenta; M, si ya han dicho que sí.
+# de un servidor; K, el código para conectarse a una cuenta; M, si ya han dicho que sí; Y, de quién es la cuenta y sus listas;
+# N, el código de una lista nueva; D, lo que la web sabe de una canción.
 import "../red/http.dash"
 import "../red/lectura.dash"
 import "../red/nombres.dash"
@@ -53,6 +54,26 @@ func mira(t: String)
     Print "M #{r} [#{lee_llave}] [#{lee_nombre}]"
 end
 
+func yo(t: String)
+    vale = lee_yo(t)
+    Print "Y #{vale} #{lee_codigos.length} #{lee_titulos.length} #{lee_cuantas.length} [#{lee_nombre}]"
+    i = 0
+    while i < lee_codigos.length
+        Print "y #{lee_codigos[i]}\t#{lee_titulos[i]}\t#{lee_cuantas[i]}"
+        i = i + 1
+    end
+end
+
+func pares(t: String)
+    n = lee_pares(t)
+    Print "D #{n} #{lee_datos.length}"
+    i = 0
+    while i + 1 < lee_datos.length
+        Print "d " + lee_datos[i] + "\t" + lee_datos[i + 1]
+        i = i + 2
+    end
+end
+
 Main
     fichero = file_open(arg(0), 1005)
     if fichero == 0
@@ -86,6 +107,12 @@ Main
                     codigo(t)
                 elif que == 77
                     mira(t)
+                elif que == 89
+                    yo(t)
+                elif que == 78
+                    Print "N [" + lee_codigo_lista(t) + "]"
+                elif que == 68
+                    pares(t)
                 elif que == 83
                     s = lee_servidor(t)
                     Print "S [#{s}] #{lee_puerto}"

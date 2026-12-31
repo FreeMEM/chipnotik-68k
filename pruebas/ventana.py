@@ -66,6 +66,29 @@ MENUS = [
     (["OPEN musica/nada", "GETERROR", "GETTITLE"], ["[]", "[musica/nada: no hay ninguna canción que se sepa tocar]", "[azar 23]"]),
     (["VERSION", "ADD nada.mod"], ["^\\[Chipnotik ", "[]"]),
 ]
+# La ventana de preferencias, que sale centrada: sus sitios se cuentan desde ella.
+PREFS = ["@MENU 0 1", "@ESPERA 50"]
+FILTRO, ESCUCHAS, CAJON, DIBUJO, COMO_ICONO = "@ENCIMA 201 48", "@ENCIMA 25 115", "@ENCIMA 350 137", "@ENCIMA 25 181", "@ENCIMA 25 201"
+GUARDA, USA, CANCELA = "@ENCIMA 79 228", "@ENCIMA 218 228", "@ENCIMA 358 228"
+
+
+def lee(*ajustes, donde="ENVARC"):
+    return [f"@LEE {donde}:Chipnotik.{x}" for x in ajustes]
+
+
+ELIGE = [
+    # Usar: el filtro cambia ya, pero no queda guardado.
+    (["ADD uno.mod", *PREFS, "@HAY Preferencias", FILTRO, USA, "@HAY Preferencias", "@FILTRO", *lee("filtro", donde="ENV"), *lee("filtro")],
+     ["[1]", "true", "false", "false", "[quitado]", "[]"]),
+    ([*PREFS, FILTRO, ESCUCHAS, DIBUJO, GUARDA, "@ESPERA 20", "@FILTRO", *lee("filtro", "escuchas", "dibujo", "icono", "sigue", "cajon"), "GETSTATE"],
+     ["true", "[puesto]", "[no]", "[no]", "[]", "[]", "[]", "[PLAYING]"]),
+    ([*PREFS, DIBUJO, CANCELA, "@HAY Preferencias", *lee("dibujo", donde="ENV")], ["false", "[no]"]),
+    # Un cajón que no lo es: la ventana sigue ahí y no se guarda nada.
+    ([*PREFS, CAJON, "@ESCRIBE x", USA, "@HAY Preferencias", *lee("cajon", donde="ENV"), CANCELA], ["true", "[]"]),
+    ([*PREFS, DIBUJO, COMO_ICONO, GUARDA, *lee("dibujo", "icono"), "@HAY Chipnotik"], ["[]", "[si]", "true"]),
+]
+# Y la siguiente vez que se abre, escondida y con el filtro puesto.
+LUEGO = [(["GETSTATE", "@ESPERA 100", "@HAY Chipnotik", "@FILTRO", "SHOW", "@ESPERA 150", "@HAY Chipnotik"], ["[PLAYING]", "false", "true", "[]", "true"])]
 
 
 def pide(*ordenes):
@@ -82,7 +105,7 @@ def mira(salida, pasos):
     """Una línea por respuesta esperada, en orden."""
     lineas = [x for x in salida.splitlines() if " -> " in x]
     esperadas = [e for _, es in pasos for e in es]
-    pedidas = [o for os_, _ in pasos for o in os_ if not o.startswith("@") or o.startswith(("@HAY", "@ACTIVA"))]
+    pedidas = [o for os_, _ in pasos for o in os_ if not o.startswith("@") or o.startswith(("@HAY", "@ACTIVA", "@FILTRO", "@LEE"))]
     mal = [] if len(lineas) == len(esperadas) else [f"contestó {len(lineas)} de {len(esperadas)}"]
     mal += [x for x in salida.splitlines() if " -> " not in x and x]
     for x, o, e in zip(lineas, pedidas, esperadas):
@@ -142,6 +165,18 @@ def memoria(programa, maquina, d, fotos):
     return mal
 
 
+def preferencias(programa, maquina, d, fotos):
+    def pasos(que):
+        return pide("@PUERTO", "@ESPERA 150", *(o for os_, _ in que for o in os_), "QUIT", "@ESPERA 100")
+    uno, otro = pasos(ELIGE), pasos(LUEGO)
+    # Guardar escribe en ENVARC:, que solo está puesto en el sistema de la web.
+    r = amiga.corre([*uno, f"{AQUI / 'build/lanza'} {programa.name} uno.mod", *otro], [d / "uno.mod", programa], "muissl", tope=100,
+                    fondo=[str(programa)], foto=[(14.0, f"{fotos}/{maquina}-prefs.png")] if fotos else None)
+    mal = ["no acabó"] if any(x.timed_out for x in r) else []
+    mal += mira("".join(x.output or "" for x in r[:len(uno)]), [*ELIGE, (["QUIT"], ["[]"])])
+    return mal + mira("".join(x.output or "" for x in r[-len(otro):]), [*LUEGO, (["QUIT"], ["[]"])])
+
+
 def icono(programa, maquina, d, fotos):
     """El icono del disco del que arranca, arrastrado hasta la ventana: mete todo lo que lleva, y lo toca."""
     pasos = [(["@ICONO DH0", "@ESPERA 150", "GETSTATE", "GETPOS"], ["[PLAYING]", "^\\[1 4 "])]
@@ -155,7 +190,7 @@ def main() -> int:
     ap.add_argument("programa")
     ap.add_argument("maquinas", nargs="*")
     ap.add_argument("--fotos")
-    ap.add_argument("--solo", help="mandos, menus, memoria o icono")
+    ap.add_argument("--solo", help="mandos, menus, preferencias, memoria o icono")
     ar = ap.parse_args()
     programa = Path(ar.programa).resolve()
     for h in ("pide", "canales", "corta", "lanza", "muisolo"):
@@ -174,7 +209,7 @@ def main() -> int:
         (d / "musica/dentro/dos.mod").write_bytes(azar(22, 6))
         (d / "musica/dentro/mas/MOD.tres").write_bytes(azar(23, 6))
         casos = [(f.__name__, programa, m, d, ar.fotos) for m in ar.maquinas or ("mui", "mui32")
-                 for f in (mandos, menus, memoria, icono) if (f is not icono or m == "mui32") and ar.solo in (None, f.__name__)]
+                 for f in (mandos, menus, preferencias, memoria, icono) if (f is not icono or m == "mui32") and (f is not preferencias or m == "mui") and ar.solo in (None, f.__name__)]
         with concurrent.futures.ProcessPoolExecutor(max_workers=len(casos)) as grupo:
             for caso, mal in zip(casos, grupo.map(_uno, casos)):
                 print(f"{'MAL ' if mal else 'bien'} {caso[2]}: {caso[0]}")

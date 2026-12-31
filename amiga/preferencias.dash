@@ -1,0 +1,121 @@
+# La ventana de preferencias, con los tres botones de siempre en el Amiga: Guardar, para siempre; Usar, hasta que se apague; y
+# Cancelar. Qué se guarda y dónde, en ajustes.dash. La pantalla, las letras y los colores se eligen en los ajustes de MUI.
+import "ajustes.dash"
+import "aviso.dash"
+import "paula.dash"
+import "web.dash"
+import "../musica/cajones.dash"
+import "../musica/textos.dash"
+
+const ID_PREFS = 60
+const ID_PREFS_GUARDA = 61
+const ID_PREFS_USA = 62
+const ID_PREFS_CANCELA = 63
+const ID_PREFS_CAJON = 64
+
+var _win: Int = 0
+var _o_filtro: Int = 0
+var _o_sigue: Int = 0
+var _o_escuchas: Int = 0
+var _o_cajon: Int = 0
+var _o_dibujo: Int = 0
+var _o_icono: Int = 0
+
+func prefs_haz()
+    _win = mui_window_begin(tr(352, "Preferencias de Chipnotik"), 4)
+        mui_frame_begin(tr(353, "Sonido"), true)
+            mui_label(tr(354, "Filtro de agudos:"))
+            _o_filtro = mui_cycle(tr(355, "Como diga la canción|Siempre quitado|Siempre puesto"))
+        mui_group_end()
+        mui_frame_begin(tr(356, "Canciones de la web"), false)
+            _o_sigue = _casilla(tr(357, "Al acabar una, seguir con la siguiente"))
+            _o_escuchas = _casilla(tr(358, "Que cuenten como escuchadas"))
+            mui_hgroup_begin()
+                mui_label(tr(359, "Se guardan en:"))
+                _o_cajon = mui_string("", 100)
+                otro = mui_button("...")
+                mui_weight(otro, 0)
+            mui_group_end()
+        mui_group_end()
+        mui_frame_begin(tr(360, "Ventana"), false)
+            _o_dibujo = _casilla(tr(361, "Dibujar lo que suena"))
+            _o_icono = _casilla(tr(362, "Abrirse como icono"))
+        mui_group_end()
+        mui_hgroup_begin()
+            guarda = mui_button(tr(363, "_Guardar"))
+            usa = mui_button(tr(364, "_Usar"))
+            cancela = mui_button(tr(181, "_Cancelar"))
+        mui_group_end()
+    mui_window_end()
+    mui_help(_o_filtro, tr(365, "El del propio Amiga, que va con la luz del piloto. Muchas canciones lo ponen y lo quitan ellas mismas."))
+    mui_help(_o_escuchas, tr(366, "Al medio minuto se le dice a la web qué canción suena, y nada más."))
+    mui_on_press(otro, ID_PREFS_CAJON)
+    mui_on_press(guarda, ID_PREFS_GUARDA)
+    mui_on_press(usa, ID_PREFS_USA)
+    mui_on_press(cancela, ID_PREFS_CANCELA)
+    mui_on_close(_win, ID_PREFS_CANCELA)
+end
+
+func _casilla(texto: String) -> Int
+    mui_hgroup_begin()
+        o = mui_checkbox(false)
+        t = mui_text(texto)
+        mui_weight(o, 0)
+    mui_group_end()
+    return o
+end
+
+func _pon(o: Int, si: Bool)
+    n = 0
+    if si
+        n = 1
+    end
+    mui_set_value(o, n)
+end
+
+func prefs_abre()
+    mui_set_value(_o_filtro, paula_filtro)
+    _pon(_o_sigue, ajuste_sigue)
+    _pon(_o_escuchas, ajuste_escuchas)
+    mui_set_text(_o_cajon, web_cajon())
+    _pon(_o_dibujo, ajuste_dibujo)
+    _pon(_o_icono, ajuste_icono)
+    mui_window_open(_win)
+    mui_window_activate(_win)
+end
+
+func prefs_cierra()
+    mui_window_close(_win)
+end
+
+func prefs_pide_cajon()
+    if file_open_dialog(tr(163, "¿En qué cajón se guardan las canciones de la web?"), "")
+        mui_set_text(_o_cajon, file_get_path())
+    end
+end
+
+# Lo que hay en la ventana pasa a valer. false, y no cambia nada, si el cajón no vale; lo dice.
+func prefs_vale(siempre: Bool) -> Bool
+    c = str_trim(mui_get_text(_o_cajon))
+    if c == ""
+        c = CAJON_DE_SIEMPRE
+    end
+    if c != CAJON_DE_SIEMPRE and c != web_cajon() and not cajon_es(c)
+        avisa(tr(164, "Eso no es un cajón"))
+        return false
+    end
+    bien = true
+    if siempre or c != web_cajon()
+        bien = web_pon_cajon(c, siempre)
+    end
+    paula_filtro = mui_get_value(_o_filtro)
+    ajuste_sigue = mui_get_value(_o_sigue) != 0
+    ajuste_escuchas = mui_get_value(_o_escuchas) != 0
+    ajuste_dibujo = mui_get_value(_o_dibujo) != 0
+    ajuste_icono = mui_get_value(_o_icono) != 0
+    if not ajustes_apunta(siempre) or not bien
+        avisa(tr(210, "no se puede escribir en el disco"))
+    end
+    prefs_cierra()
+    return true
+end
