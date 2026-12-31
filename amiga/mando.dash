@@ -120,7 +120,7 @@ func _hace(orden: String)
     elif verbo == "VOLUME"
         n = orden_numero(orden_resto(orden), VOLUMEN_MAX)
         if n < 0
-            _mal(10, hueco(tr(75, "el volumen va de 0 a %1"), "#{VOLUMEN_MAX}"))
+            _mal(10, hueco(tr(99, "el volumen va de 0 a %1"), "#{VOLUMEN_MAX}"))
         else
             toca_pon_volumen(n)
             _bien("")

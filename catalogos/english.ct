@@ -158,6 +158,9 @@ one tick's sums, %1 us on average and %2 at worst
 MSG_96
 the latest interrupt, %1 us
 ; la interrupción más tardía, %1 us
+MSG_99
+the volume goes from 0 to %1
+; el volumen va de 0 a %1
 MSG_100
 already running
 ; ya está abierto
@@ -227,9 +230,6 @@ _Add...
 MSG_136
 Re_move
 ; _Quitar
-MSG_137
-_Clear
-; _Vaciar
 MSG_138
 Repeat
 ; Repetir
@@ -314,9 +314,102 @@ MSG_165
 MSG_166
 Visuals on or off
 ; Dibujo, sí o no
-MSG_167
-Your music|On the web|Visuals
-; Tu música|En la web|A la vista
+MSG_168
+Favourite, yes or no
+; Favorita, sí o no
+MSG_169
+Save to a list...
+; Guardar en una lista...
+MSG_170
+_Favourite
+; _Favorita
+MSG_171
+Asking for a code...
+; Pidiendo un código...
+MSG_172
+On your phone or another computer, open\nchipnotik.freemem.space/conectar\nand type this code there:
+; En el móvil o en otro ordenador, abre\nchipnotik.freemem.space/conectar\ny escribe allí este código:
+MSG_173
+Makes the selected song, or the one playing, a favourite. Again, and it no longer is.
+; Hace favorita la canción elegida, o la que suena. Otra vez, y deja de serlo.
+MSG_174
+Puts the selected song, or the one playing, in one of your lists or in a new one.
+; Mete la canción elegida, o la que suena, en una de tus listas o en una nueva.
+MSG_175
++ _List
+; + _Lista
+MSG_176
+_Disconnect
+; _Desconectar
+MSG_177
+Your music|On the web|Your lists|On show|Details
+; Tu música|En la web|Tus listas|A la vista|Datos
+MSG_178
+Save to a list
+; Guardar en una lista
+MSG_179
+Or to a new one:
+; O en una nueva:
+MSG_180
+_Save
+; _Guardar
+MSG_181
+_Cancel
+; _Cancelar
+MSG_182
+Select a song first
+; Elige antes una canción
+MSG_183
+Connect...
+; Conectar...
+MSG_184
+Disconnect
+; Desconectar
+MSG_185
+Favourites
+; Favoritas
+MSG_186
+No account
+; Sin cuenta
+MSG_187
+Lists
+; Listas
+MSG_188
+New list...
+; Lista nueva...
+MSG_189
+Rename...
+; Cambiarle el nombre...
+MSG_190
+Delete the list...
+; Borrar la lista...
+MSG_191
+Move the song up
+; Subir la canción
+MSG_192
+Move the song down
+; Bajar la canción
+MSG_193
+Keep all of it on disk, yes or no
+; Tenerla entera en el disco, sí o no
+MSG_194
+As they are
+; Como están
+MSG_195
+By title
+; Por título
+MSG_196
+By author
+; Por autor
+MSG_197
+N_ew...
+; N_ueva...
+MSG_198
+Double-click to play. In italics, those still to be downloaded; with an asterisk, your favourites.
+; Doble clic para tocar. En cursiva, las que hay que bajar antes; con un asterisco, tus favoritas.
+MSG_199
+What shall the list be called?
+; ¿Cómo se va a llamar la lista?
 MSG_200
 Music from the web needs an open internet connection (Roadshow, AmiTCP or Miami).
 ; Para la música de la web hace falta tener abierta la conexión a internet (Roadshow, AmiTCP o Miami).
@@ -386,3 +479,171 @@ no secure way to %1
 MSG_222
 The first time takes a while: checking that whoever answers is who they say they are means a lot of sums. On a 68020, half a minute, and as long again for the first song.
 ; La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.
+MSG_223
+%1 no longer recognises this Chipnotik
+; %1 ya no reconoce a este Chipnotik
+MSG_224
+Disconnected. Your lists are still on the web
+; Desconectado. Tus listas siguen en la web
+MSG_225
+Code: %1
+; Código: %1
+MSG_226
+Connected to %1's account
+; Conectado a la cuenta de %1
+MSG_227
+Connected, but it can't be saved: next time you will have to do it again
+; Conectado, pero no se puede guardar: la próxima vez habrá que repetirlo
+MSG_230
+No longer a favourite: %1
+; Ya no es favorita: %1
+MSG_231
+Favourite: %1
+; Favorita: %1
+MSG_233
+Saved to %1
+; Guardada en %1
+MSG_234
+It was already in %1
+; Ya estaba en %1
+MSG_236
+Out of the list: %1
+; Fuera de la lista: %1
+MSG_238
+No more songs fit in %1
+; En %1 no caben más canciones
+MSG_239
+The code has expired. Ask for another
+; El código ha caducado. Pide otro
+MSG_240
+Not connected. You can ask for another code
+; No se ha conectado. Puedes pedir otro código
+MSG_241
+It is forgotten here, but the web doesn't know: remove this Chipnotik from your profile
+; Aquí ya está olvidada, pero la web no lo sabe: quita este Chipnotik desde tu perfil
+MSG_242
+This Chipnotik is no longer connected to your account. You can connect it again
+; Este Chipnotik ya no está conectado a tu cuenta. Puedes conectarlo otra vez
+MSG_243
+%1 is no longer on the web: it stays on this Amiga
+; %1 ya no está en la web: se queda en este Amiga
+MSG_246
+There are %1 changes not yet sent to the web. Press again and they are lost
+; Hay %1 cambios sin mandar a la web. Púlsalo otra vez y se pierden
+MSG_247
+Songs: %1
+; Canciones: %1
+MSG_248
+Your changes are on the web now
+; Tus cambios ya están en la web
+MSG_249
+No more lists fit on the web: %1 stays on this Amiga
+; En la web no caben más listas: %1 se queda en este Amiga
+MSG_250
+%1. Your changes will be sent when there is a connection
+; %1. Lo que cambies se mandará cuando haya conexión
+MSG_251
+%1. Your lists are the latest copy
+; %1. Tus listas son la última copia
+MSG_252
+%1 is no longer on the disk
+; %1 ya no está en el disco
+MSG_253
+%1 is not on this Amiga, and it can't be downloaded now
+; %1 no está en este Amiga, y ahora no se puede bajar
+MSG_254
+Downloaded %1 of %2
+; Bajadas %1 de %2
+MSG_255
+Downloading the list: %1 of %2...
+; Bajando la lista: %1 de %2...
+MSG_300
+only here
+; solo aquí
+MSG_301
+%1, not connected
+; %1, sin conectar
+MSG_302
+%1, offline
+; %1, sin red
+MSG_303
+Nothing here yet. Select a song on another tab and press Favourite or + List.
+; Aquí no hay nada todavía. Elige una canción en otra pestaña y pulsa Favorita o + Lista.
+MSG_304
+No more fit
+; No caben más
+MSG_305
+Can't write to the drawer for the lists: they will be lost on quitting
+; No se puede escribir en el cajón de las listas: al salir se perderá
+MSG_306
+All of it is on the disk already
+; Ya está entera en el disco
+MSG_307
+The favourites can't be renamed or deleted
+; Las favoritas no cambian de nombre ni se borran
+MSG_308
+Delete the list %1?
+; ¿Borrar la lista %1?
+MSG_309
+It can't be called %1: there is one already, or no more fit
+; No se puede llamar %1: ya la hay, o no caben más
+MSG_310
+New list: %1
+; Lista nueva: %1
+MSG_311
+Deleted: %1
+; Borrada: %1
+MSG_312
+Only in a list of yours, and \"as they are\"
+; Solo en una lista tuya, y \"como están\"
+MSG_320
+Play a song, and what is known about it will show here.
+; Toca una canción, y aquí saldrá lo que se sabe de ella.
+MSG_321
+Title
+; Título
+MSG_322
+Format
+; Formato
+MSG_323
+Length
+; Dura
+MSG_324
+Channels
+; Canales
+MSG_325
+Positions
+; Posiciones
+MSG_326
+Tracks
+; Pistas
+MSG_327
+Patterns
+; Patrones
+MSG_328
+Samples
+; Muestras
+MSG_329
+%1 bytes
+; %1 bytes
+MSG_330
+File
+; Fichero
+MSG_331
+Size
+; Ocupa
+MSG_332
+What the web knows
+; Lo que sabe la web
+MSG_333
+Instruments
+; Instrumentos
+MSG_340
+The volume. Also with Amiga and the + and - keys.
+; El volumen. También con Amiga y las teclas + y -.
+MSG_341
+Volume up
+; Más volumen
+MSG_342
+Volume down
+; Menos volumen

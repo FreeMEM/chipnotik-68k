@@ -104,6 +104,8 @@ MSG_95 (95//)
 un cálculo, %1 us de media y %2 el peor
 MSG_96 (96//)
 la interrupción más tardía, %1 us
+MSG_99 (99//)
+el volumen va de 0 a %1
 MSG_100 (100//)
 ya está abierto
 MSG_101 (101//)
@@ -150,8 +152,6 @@ MSG_135 (135//)
 _Añadir...
 MSG_136 (136//)
 _Quitar
-MSG_137 (137//)
-_Vaciar
 MSG_138 (138//)
 Repetir
 MSG_139 (139//)
@@ -208,8 +208,70 @@ MSG_165 (165//)
 %1 canciones, de más de 10.000
 MSG_166 (166//)
 Dibujo, sí o no
-MSG_167 (167//)
-Tu música|En la web|A la vista
+MSG_168 (168//)
+Favorita, sí o no
+MSG_169 (169//)
+Guardar en una lista...
+MSG_170 (170//)
+_Favorita
+MSG_171 (171//)
+Pidiendo un código...
+MSG_172 (172//)
+En el móvil o en otro ordenador, abre\nchipnotik.freemem.space/conectar\ny escribe allí este código:
+MSG_173 (173//)
+Hace favorita la canción elegida, o la que suena. Otra vez, y deja de serlo.
+MSG_174 (174//)
+Mete la canción elegida, o la que suena, en una de tus listas o en una nueva.
+MSG_175 (175//)
++ _Lista
+MSG_176 (176//)
+_Desconectar
+MSG_177 (177//)
+Tu música|En la web|Tus listas|A la vista|Datos
+MSG_178 (178//)
+Guardar en una lista
+MSG_179 (179//)
+O en una nueva:
+MSG_180 (180//)
+_Guardar
+MSG_181 (181//)
+_Cancelar
+MSG_182 (182//)
+Elige antes una canción
+MSG_183 (183//)
+Conectar...
+MSG_184 (184//)
+Desconectar
+MSG_185 (185//)
+Favoritas
+MSG_186 (186//)
+Sin cuenta
+MSG_187 (187//)
+Listas
+MSG_188 (188//)
+Lista nueva...
+MSG_189 (189//)
+Cambiarle el nombre...
+MSG_190 (190//)
+Borrar la lista...
+MSG_191 (191//)
+Subir la canción
+MSG_192 (192//)
+Bajar la canción
+MSG_193 (193//)
+Tenerla entera en el disco, sí o no
+MSG_194 (194//)
+Como están
+MSG_195 (195//)
+Por título
+MSG_196 (196//)
+Por autor
+MSG_197 (197//)
+N_ueva...
+MSG_198 (198//)
+Doble clic para tocar. En cursiva, las que hay que bajar antes; con un asterisco, tus favoritas.
+MSG_199 (199//)
+¿Cómo se va a llamar la lista?
 MSG_200 (200//)
 Para la música de la web hace falta tener abierta la conexión a internet (Roadshow, AmiTCP o Miami).
 MSG_201 (201//)
@@ -256,3 +318,115 @@ MSG_221 (221//)
 %1: no se puede cifrar
 MSG_222 (222//)
 La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.
+MSG_223 (223//)
+%1 ya no reconoce a este Chipnotik
+MSG_224 (224//)
+Desconectado. Tus listas siguen en la web
+MSG_225 (225//)
+Código: %1
+MSG_226 (226//)
+Conectado a la cuenta de %1
+MSG_227 (227//)
+Conectado, pero no se puede guardar: la próxima vez habrá que repetirlo
+MSG_230 (230//)
+Ya no es favorita: %1
+MSG_231 (231//)
+Favorita: %1
+MSG_233 (233//)
+Guardada en %1
+MSG_234 (234//)
+Ya estaba en %1
+MSG_236 (236//)
+Fuera de la lista: %1
+MSG_238 (238//)
+En %1 no caben más canciones
+MSG_239 (239//)
+El código ha caducado. Pide otro
+MSG_240 (240//)
+No se ha conectado. Puedes pedir otro código
+MSG_241 (241//)
+Aquí ya está olvidada, pero la web no lo sabe: quita este Chipnotik desde tu perfil
+MSG_242 (242//)
+Este Chipnotik ya no está conectado a tu cuenta. Puedes conectarlo otra vez
+MSG_243 (243//)
+%1 ya no está en la web: se queda en este Amiga
+MSG_246 (246//)
+Hay %1 cambios sin mandar a la web. Púlsalo otra vez y se pierden
+MSG_247 (247//)
+Canciones: %1
+MSG_248 (248//)
+Tus cambios ya están en la web
+MSG_249 (249//)
+En la web no caben más listas: %1 se queda en este Amiga
+MSG_250 (250//)
+%1. Lo que cambies se mandará cuando haya conexión
+MSG_251 (251//)
+%1. Tus listas son la última copia
+MSG_252 (252//)
+%1 ya no está en el disco
+MSG_253 (253//)
+%1 no está en este Amiga, y ahora no se puede bajar
+MSG_254 (254//)
+Bajadas %1 de %2
+MSG_255 (255//)
+Bajando la lista: %1 de %2...
+MSG_300 (300//)
+solo aquí
+MSG_301 (301//)
+%1, sin conectar
+MSG_302 (302//)
+%1, sin red
+MSG_303 (303//)
+Aquí no hay nada todavía. Elige una canción en otra pestaña y pulsa Favorita o + Lista.
+MSG_304 (304//)
+No caben más
+MSG_305 (305//)
+No se puede escribir en el cajón de las listas: al salir se perderá
+MSG_306 (306//)
+Ya está entera en el disco
+MSG_307 (307//)
+Las favoritas no cambian de nombre ni se borran
+MSG_308 (308//)
+¿Borrar la lista %1?
+MSG_309 (309//)
+No se puede llamar %1: ya la hay, o no caben más
+MSG_310 (310//)
+Lista nueva: %1
+MSG_311 (311//)
+Borrada: %1
+MSG_312 (312//)
+Solo en una lista tuya, y \"como están\"
+MSG_320 (320//)
+Toca una canción, y aquí saldrá lo que se sabe de ella.
+MSG_321 (321//)
+Título
+MSG_322 (322//)
+Formato
+MSG_323 (323//)
+Dura
+MSG_324 (324//)
+Canales
+MSG_325 (325//)
+Posiciones
+MSG_326 (326//)
+Pistas
+MSG_327 (327//)
+Patrones
+MSG_328 (328//)
+Muestras
+MSG_329 (329//)
+%1 bytes
+MSG_330 (330//)
+Fichero
+MSG_331 (331//)
+Ocupa
+MSG_332 (332//)
+Lo que sabe la web
+MSG_333 (333//)
+Instrumentos
+MSG_340 (340//)
+El volumen. También con Amiga y las teclas + y -.
+MSG_341 (341//)
+Más volumen
+MSG_342 (342//)
+Menos volumen

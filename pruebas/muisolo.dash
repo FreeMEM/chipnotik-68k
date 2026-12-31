@@ -1,4 +1,4 @@
-# Abre y cierra una ventana con las mismas clases de MUI que la de Chipnotik, y nada más. MUI no devuelve toda la memoria
+# Abre y cierra una ventana con las mismas clases de MUI que la de Chipnotik, y más o menos los mismos objetos, y nada más. MUI no devuelve toda la memoria
 # al cerrar: pruebas/ventana.py mide con esto cuánta es suya.
 Main
     if mui_app_begin("Solo", "SOLO") != 0
@@ -7,8 +7,13 @@ Main
                 mui_text("texto")
                 mui_gauge(100)
             mui_group_end()
-            mui_button("_Uno")
-            mui_register_begin("Tres|Cuatro")
+            mui_hgroup_begin()
+                mui_button("_Uno")
+                mui_button("_Uno")
+                mui_button("_Uno")
+                mui_slider(0, 64, 10)
+            mui_group_end()
+            mui_register_begin("Tres|Cuatro|Cinco|Seis|Siete")
                 mui_vgroup_begin()
                     mui_list()
                     mui_label("Dos")
@@ -19,8 +24,29 @@ Main
                     mui_combo("", "")
                     mui_list()
                 mui_group_end()
+                mui_vgroup_begin()
+                    mui_hgroup_begin()
+                        mui_combo("", "")
+                        mui_combo("", "")
+                        mui_button("_Uno")
+                    mui_group_end()
+                    mui_list()
+                    mui_canvas(40, 20)
+                mui_group_end()
+                mui_canvas(40, 20)
+                mui_list()
             mui_group_end()
         mui_window_end()
+        i = 0
+        while i < 3
+            mui_window_begin("Otra", 0)
+                mui_text("texto")
+                mui_string("", 60)
+                mui_list()
+                mui_button("_Uno")
+            mui_window_end()
+            i = i + 1
+        end
         if mui_window_open(win)
             time_delay(20)
         end
