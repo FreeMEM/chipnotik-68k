@@ -1,0 +1,112 @@
+# Decide cómo se llama en el disco una canción de la web. El nombre viene de fuera, así que manda lo que se deja pasar: nunca
+# puede salirse de su cajón ni hacerse pasar por otra cosa. No toca el disco: se prueba en el PC (pruebas/respuestas.dash).
+#
+#     nombre_ruta("Protracker/0men", "gr@@ve.mod", 12, false)    # Protracker/0men/gr@@ve.mod
+#
+# En AmigaDOS "SYS:" es una ruta y "//" es subir un cajón; un nombre de más de 30 letras se corta sin avisar, y dos distintos
+# acabarían en el mismo fichero; y un ".info" lo lee el Workbench como un icono, que puede lanzar programas. Cuando hay que
+# cambiar algo del nombre, lleva detrás el número de la canción, que no se repite.
+import "http.dash"
+
+const NOMBRE_MAX = 30
+const _HONDO_MAX = 6
+
+# Si al dejar el último nombre hubo que cambiarle algo.
+var _cambiado: Bool = false
+
+# ¿Es un camino que se queda dentro de su carpeta? Se mira tal como llega.
+func nombre_camino_vale(t: String) -> Bool
+    if t.length == 0 or t.length > 500
+        return false
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if c < 32 or c == 127
+            return false
+        end
+        i = i + 1
+    end
+    for p in str_split(t, "/")
+        if str_trim(p) == "" or p == "." or p == ".." or p.length > 250
+            return false
+        end
+    end
+    return true
+end
+
+# Un trozo del camino, con solo lo que un nombre del Amiga puede llevar sin sorpresas.
+func _limpio(trozo: String) -> String
+    entero = utf8_to_latin1(trozo)
+    t = str_trim(entero)
+    if t != entero
+        _cambiado = true
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        # : * " ? ' ` y lo que no son letras.
+        if c < 32 or (c > 126 and c < 161) or c == 58 or c == 42 or c == 34 or c == 63 or c == 39 or c == 96 or c == 47
+            t = t[:i] + "_" + t[i + 1:]
+            _cambiado = true
+        end
+        i = i + 1
+    end
+    if str_ends(str_lower(t), ".info")
+        t = t[:t.length - 5] + "_info"
+        _cambiado = true
+    end
+    return t
+end
+
+# El sitio de una canción dentro del cajón de la web, o "" si su nombre no vale. Con `numerada`, el número va siempre: para
+# cuando ese sitio ya es de otro fichero (en el Amiga, "A.mod" y "a.mod" son el mismo).
+func nombre_ruta(carpeta: String, fichero: String, id: Int, numerada: Bool) -> String
+    if not nombre_camino_vale(carpeta) or not nombre_camino_vale(fichero) or str_find(fichero, "/") >= 0 or id <= 0
+        return ""
+    end
+    _cambiado = numerada
+    r = ""
+    hondo = 0
+    for p in str_split(carpeta, "/")
+        t = _limpio(p)
+        if t.length > NOMBRE_MAX
+            t = _limpio(t[:NOMBRE_MAX])
+            _cambiado = true
+        end
+        if t == ""
+            return ""
+        end
+        hondo = hondo + 1
+        if hondo > _HONDO_MAX
+            _cambiado = true
+        else
+            r = r + t + "/"
+        end
+    end
+    f = _limpio(fichero)
+    if f == ""
+        return ""
+    end
+    if not _cambiado and f.length <= NOMBRE_MAX
+        return r + f
+    end
+    # El tipo de fichero va al final del nombre, y es por lo que se reconoce después: "algo.mod".
+    tipo = ""
+    i = f.length - 1
+    while i > 0 and tipo == ""
+        if str_code(f, i) == 46
+            tipo = f[i:]
+        end
+        i = i - 1
+    end
+    if tipo.length > 8
+        tipo = ""
+    end
+    cola = "-#{id}" + tipo
+    base = f[:f.length - tipo.length]
+    if base.length > NOMBRE_MAX - cola.length
+        base = str_trim(base[:NOMBRE_MAX - cola.length])
+    end
+    return r + base + cola
+end

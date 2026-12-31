@@ -50,8 +50,8 @@ static void _vig_quita(void *p) {
 """
 
 
-def construye(sale: Path) -> None:
-    """Compila la traza con un clang de paso que le añade la vigilancia al C de Dash."""
+def construye(sale: Path, fuente: Path = AQUI / "pruebas/traza.dash", bufs: int = 5) -> None:
+    """Compila ese programa, que pide al menos tantos búferes, con un clang de paso que le añade la vigilancia al C de Dash."""
     ancho = {"byte": 1, "word": 2, "long": 4}
 
     def con_vigilancia(c: str) -> str:
@@ -63,7 +63,7 @@ def construye(sale: Path) -> None:
                 if veces != 1 and f"_dash_buffer_{que}_{tipo}(" in c:
                     sys.exit(f"no sé vigilar buffer_{que}_{tipo}: Dash ha cambiado")
         c, veces = re.subn(r"\(LONG\)\(_DashP\)_dash_alloc_buffer\((.+)\);", r"(LONG)(_DashP)_vig_apunta(_dash_alloc_buffer(\1), \1);", c)
-        if veces < 5:
+        if veces < int(os.environ.get("VIGILA_BUFERES", 0)):
             sys.exit("no encuentro dónde se piden los búferes: Dash ha cambiado")
         # Lo que se llena de una vez, lo que se lee del fichero y lo que se suelta.
         for busca, pone in ((r"(static void _dash_buffer_fill\(APTR buffer, LONG offset, LONG length, UBYTE value\) \{\n)",
@@ -73,7 +73,7 @@ def construye(sale: Path) -> None:
                             (r"(static void _dash_free_buffer\(APTR buffer\) \{\n)", r"\1    _vig_quita(buffer);\n"),
                             (r"\bRead\((?=\w*fichero)", "_vig_lee(")):
             c, veces = re.subn(busca, pone, c)
-            if not veces:
+            if not veces and (nombre := re.search(r"_dash_\w+", busca)) and nombre[0] + "(" in c:
                 sys.exit(f"no sé vigilar {busca}: Dash ha cambiado")
         return c
 
@@ -87,9 +87,9 @@ def construye(sale: Path) -> None:
         paso = Path(d) / "clang"
         paso.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{Path(__file__).resolve()}" --clang "$@"\n')
         paso.chmod(0o755)
-        subprocess.run([Path(os.environ["DASH"]) / "dash", "--linux", "--x64", "--gcc", AQUI / "pruebas/traza.dash", "-o", sale],
+        subprocess.run([Path(os.environ["DASH"]) / "dash", "--linux", "--x64", "--gcc", fuente, "-o", sale],
                        check=True, stdout=subprocess.DEVNULL,
-                       env=dict(os.environ, CLANG_DE_VERDAD=shutil.which("clang") or "", PATH=f"{d}:{os.environ['PATH']}"))
+                       env=dict(os.environ, VIGILA_BUFERES=str(bufs), CLANG_DE_VERDAD=shutil.which("clang") or "", PATH=f"{d}:{os.environ['PATH']}"))
 
 
 def prueba(programa: Path, ruta: Path, semilla: int):

@@ -7,6 +7,8 @@ import "aviso.dash"
 import "mete.dash"
 import "paula.dash"
 import "tocador.dash"
+import "web.dash"
+import "../red/lectura.dash"
 import "../musica/lista.dash"
 import "../musica/cajones.dash"
 import "../musica/comun.dash"
@@ -28,6 +30,14 @@ const ID_ESCONDE = 12
 const ID_ACERCA = 13
 const ID_CIERRA_ACERCA = 14
 const ID_SALE = 15
+const ID_PESTANA = 16
+const ID_BUSCA = 17
+const ID_ELIGE_WEB = 18
+const ID_MAS = 19
+const ID_CAJON = 20
+# El primero de los filtros; los demás van detrás.
+const ID_FILTRO = 30
+const FILTROS = 3
 
 const TEXTO_MAX = 56
 # Filas que se miden de una vez para saber lo que dura la canción: en un 68020, unas centésimas de segundo.
@@ -47,6 +57,14 @@ var _o_siguiente: Int = 0
 var _o_lista: Int = 0
 var _o_repite: Int = 0
 var _o_dice: Int = 0
+# La pestaña de la web.
+var _o_pestanas: Int = 0
+var _o_busca: Int = 0
+var _o_filtros: [Int] = []
+var _o_nombres: [Int] = []
+var _o_fila: Int = 0
+var _o_web: Int = 0
+var _o_mas: Int = 0
 
 # Lo que hay pintado.
 var _v_van: Int = -1
@@ -58,6 +76,18 @@ var _v_tanda: Int = -1
 var _v_total: Int = 0
 var _v_marca: Int = 0
 var _v_avisos: Int = 0
+var _v_web_tanda: Int = 0
+var _v_web_total: Int = 0
+var _v_web_filtros: Int = 0
+var _v_explica: String = ""
+var _v_ancho: Int = 0
+var _letras: Int = 44
+var _v_web_va: String = ""
+# La última que ha venido de la web: si es la que acaba, y detrás no hay nada en la lista, se baja la siguiente de allí.
+var _ultima_web: String = ""
+# Cuántas seguidas han fallado sin que nadie las pidiera: a la tercera, se deja.
+var _fallan: Int = 0
+var _sola: Bool = false
 
 var _hay_reloj: Bool = false
 var _midiendo: Bool = false
@@ -118,6 +148,7 @@ end
 func _haz_menus()
     mui_menu_begin("Chipnotik")
         mui_menu_item(tr(120, "Añadir..."), "A", ID_ANADE)
+        mui_menu_item(tr(156, "Cajón para lo de la web..."), "", ID_CAJON)
         mui_menu_separator()
         mui_menu_item(tr(121, "Acerca de..."), "?", ID_ACERCA)
         mui_menu_item(tr(122, "Esconder"), "H", ID_ESCONDE)
@@ -133,6 +164,42 @@ func _haz_menus()
         mui_menu_item(tr(129, "Quitar de la lista"), "D", ID_QUITA)
         mui_menu_item(tr(130, "Vaciar la lista"), "", ID_VACIA)
     mui_menu_end()
+end
+
+# La primera vez, sesenta letras de ancho y treinta líneas de alto, o lo que haya. Después, MUI se acuerda de cómo se dejó.
+func _da_tamano()
+    if screen_width() <= 0 or screen_height() <= 0
+        return
+    end
+    ancho = screen_font_text_width("n") * 6000 / screen_width()
+    alto = screen_font_height() * 3000 / screen_height()
+    if ancho > 100
+        ancho = 100
+    end
+    if alto > 100
+        alto = 100
+    end
+    mui_window_size(_win, ancho, alto)
+end
+
+# Los filtros los manda la web, así que hasta que llegan no se sabe cuáles son: se hacen vacíos y escondidos.
+func _haz_filtros()
+    _o_fila = mui_hgroup_begin()
+        i = 0
+        while i < FILTROS
+            _o_nombres.push(mui_label(""))
+            _o_filtros.push(mui_combo("", ""))
+            i = i + 1
+        end
+    mui_group_end()
+    mui_set_visible(_o_fila, false)
+    i = 0
+    while i < FILTROS
+        mui_set_visible(_o_nombres[i], false)
+        mui_set_visible(_o_filtros[i], false)
+        mui_on_ack(_o_filtros[i], ID_FILTRO + i)
+        i = i + 1
+    end
 end
 
 func _haz_ventana()
@@ -153,17 +220,40 @@ func _haz_ventana()
             _o_para = mui_button(tr(133, "_Parar"))
             _o_siguiente = mui_button(tr(134, "_Siguiente"))
         mui_group_end()
-        _o_lista = mui_list()
-        mui_hgroup_begin()
-            anade = mui_button(tr(135, "_Añadir..."))
-            quita = mui_button(tr(136, "_Quitar"))
-            vacia = mui_button(tr(137, "_Vaciar"))
-            mui_space()
-            mui_label(tr(138, "Repetir"))
-            _o_repite = mui_checkbox(toca_repite)
+        _o_pestanas = mui_register_begin(tr(157, "Tu música|En la web"))
+            mui_vgroup_begin()
+                _o_lista = mui_list()
+                mui_hgroup_begin()
+                    anade = mui_button(tr(135, "_Añadir..."))
+                    quita = mui_button(tr(136, "_Quitar"))
+                    vacia = mui_button(tr(137, "_Vaciar"))
+                    mui_space()
+                    mui_label(tr(138, "Repetir"))
+                    _o_repite = mui_checkbox(toca_repite)
+                mui_group_end()
+            mui_group_end()
+            mui_vgroup_begin()
+                mui_hgroup_begin()
+                    _o_busca = mui_string("", 60)
+                    busca = mui_button(tr(158, "_Buscar"))
+                    _o_mas = mui_button(tr(159, "_Más"))
+                mui_group_end()
+                _haz_filtros()
+                _o_web = mui_list()
+            mui_group_end()
         mui_group_end()
         _o_dice = mui_text("")
     mui_window_end()
+    mui_weight(busca, 0)
+    mui_weight(_o_mas, 0)
+    mui_list_stripes(_o_web, true)
+    mui_set_enabled(_o_mas, false)
+    mui_on_change(_o_pestanas, ID_PESTANA)
+    mui_on_ack(_o_busca, ID_BUSCA)
+    mui_on_press(busca, ID_BUSCA)
+    mui_on_press(_o_mas, ID_MAS)
+    mui_on_double(_o_web, ID_ELIGE_WEB)
+    mui_help(_o_web, tr(160, "Doble clic para bajar una canción y tocarla. Se queda en tu lista y en tu disco."))
     mui_weight(_o_tiempo, 0)
     mui_weight(_o_dura, 0)
     mui_list_stripes(_o_lista, true)
@@ -196,6 +286,9 @@ func ventana_abre() -> Bool
     end
     _haz_ventana()
     _haz_acerca()
+    if _win != 0
+        _da_tamano()
+    end
     if _win == 0 or not mui_window_open(_win)
         _win = 0
         mui_app_end()
@@ -207,6 +300,7 @@ func ventana_abre() -> Bool
 end
 
 func ventana_cierra()
+    web_cierra()
     if _win != 0
         _win = 0
         mui_app_end()
@@ -325,10 +419,141 @@ func _pinta_lista()
     end
 end
 
+# Una de la web, en una línea. Lo que no se sabe tocar se dice aquí, no al pulsar.
+func _linea_web(x: Pieza) -> String
+    t = x.titulo
+    if x.autor != ""
+        t = t + " - " + x.autor
+    end
+    if not web_se_toca(x.formato)
+        return "\33i" + _corta("[" + tr(161, "no suena aquí") + "] " + t)
+    end
+    return _corta(t)
+end
+
+# Lo que cabe a lo ancho en la lista de la web. Una línea más larga haría salir la barra de abajo, y en una pantalla de 256
+# líneas ya no cabría la ventana.
+func _corta(t: String) -> String
+    if t.length > _letras
+        return t[:_letras - 3] + "..."
+    end
+    return t
+end
+
+func _mide_letras()
+    ancho = mui_width(_o_web)
+    if ancho > 0 and ancho != _v_ancho
+        _v_ancho = ancho
+        n = (ancho - 40) * 27 / screen_font_text_width("abcdefghijklmnopqrstuvwxyz ")
+        if n < 20
+            n = 20
+        end
+        if n != _letras
+            _letras = n
+            # Lo que ya estaba, con el largo nuevo.
+            if web_piezas.length > 0
+                _v_web_tanda = -1
+            else
+                _v_explica = ""
+            end
+        end
+    end
+end
+
+func _pinta_filtros()
+    i = 0
+    while i < FILTROS
+        hay = i < web_filtros.length
+        if hay
+            mui_set_text(_o_nombres[i], web_filtros[i].nombre)
+            mui_list_clear(_o_filtros[i])
+            for n in web_filtros[i].nombres
+                mui_list_add(_o_filtros[i], n)
+            end
+            _pinta_elegido(i)
+        end
+        mui_set_visible(_o_nombres[i], hay)
+        mui_set_visible(_o_filtros[i], hay)
+        i = i + 1
+    end
+    mui_set_visible(_o_fila, web_filtros.length > 0)
+end
+
+func _pinta_web()
+    _mide_letras()
+    if web_van_filtros != _v_web_filtros
+        _v_web_filtros = web_van_filtros
+        _pinta_filtros()
+    end
+    if web_tanda != _v_web_tanda
+        _v_web_tanda = web_tanda
+        _v_web_total = 0
+        mui_list_clear(_o_web)
+    end
+    if _v_web_total < web_piezas.length
+        lineas = ""
+        while _v_web_total < web_piezas.length
+            lineas = lineas + _linea_web(web_piezas[_v_web_total]) + "\n"
+            _v_web_total = _v_web_total + 1
+        end
+        mui_list_add_lines(_o_web, lineas)
+        mui_set_enabled(_o_mas, web_hay_mas())
+    end
+    if web_explica != _v_explica
+        _v_explica = web_explica
+        if web_piezas.length == 0
+            _pinta_explica()
+        end
+    end
+    # En qué anda; si está quieta, lo que haya que decir, y si no, cuántas hay.
+    va = web_como_va()
+    if va == ""
+        va = web_dice
+        if va == "" and web_piezas.length > 0 and mui_get_value(_o_pestanas) == 1
+            va = web_cuantas()
+        end
+    end
+    if va != _v_web_va
+        _v_web_va = va
+        if va != ""
+            _di(va)
+        end
+    end
+end
+
+# Lo que no cabe en una línea, en el hueco de la lista.
+func _pinta_explica()
+    mui_list_clear(_o_web)
+    linea = ""
+    for palabra in str_split(web_explica, " ")
+        if linea.length + palabra.length >= _letras
+            mui_list_add(_o_web, linea)
+            linea = ""
+        end
+        if linea != ""
+            linea = linea + " "
+        end
+        linea = linea + palabra
+    end
+    if linea != ""
+        mui_list_add(_o_web, linea)
+    end
+end
+
+# Una línea de abajo del todo: si no cabe, sobra el final.
+func _di(texto: String)
+    if texto.length > TEXTO_MAX
+        mui_set_text(_o_dice, _llano(texto[:TEXTO_MAX - 3] + "...", TEXTO_MAX))
+    else
+        mui_set_text(_o_dice, _llano(texto, TEXTO_MAX))
+    end
+end
+
 func ventana_al_dia()
     if _win == 0
         return
     end
+    _pinta_web()
     if lista_tanda != _v_tanda or lista_total() != _v_total or lista_va() != _v_marca
         _pinta_lista()
         # Lo que dice cuando no suena nada depende de si hay canciones.
@@ -371,9 +596,9 @@ func ventana_al_dia()
     end
     if aviso_van != _v_avisos
         _v_avisos = aviso_van
-        mui_set_text(_o_dice, _llano(aviso_texto, TEXTO_MAX))
+        _di(aviso_texto)
     end
-    if toca_estado() == SONANDO and not _hay_reloj
+    if (toca_estado() == SONANDO or web_ocupada()) and not _hay_reloj
         _hay_reloj = true
         # Escondida, nadie mira el tiempo.
         if mui_app_iconified()
@@ -433,6 +658,64 @@ func _trabaja()
     end
 end
 
+# Lo que ha llegado de la web se queda en la lista, y suena.
+func _recoge_de_la_web()
+    if web_llego
+        web_llego = false
+        _fallan = 0
+        _ultima_web = web_ruta
+        n = lista_sitio(web_ruta)
+        if n == 0 and lista_anade(web_ruta)
+            n = lista_total()
+        end
+        toca_mira_repite()
+        if n == 0
+            avisa(tr(80, "la lista está llena"))
+        elif not toca_a(n)
+            avisa(toca_error)
+        end
+    elif web_fallo
+        web_fallo = false
+        _fallan = _fallan + 1
+        if _sola and _fallan < 3
+            web_baja_otra()
+        end
+    end
+end
+
+# Si, cuando acabe lo que suena, tocaría seguir con la web.
+func ventana_viene_de_la_web() -> Bool
+    return _win != 0 and _ultima_web != "" and toca_ruta() == _ultima_web and lista_va() == lista_total()
+end
+
+# Baja la siguiente de la web. false si no hay más.
+func ventana_sigue_la_web() -> Bool
+    _sola = true
+    return web_baja_otra()
+end
+
+# El valor elegido en un filtro, por su nombre: en ese campo también se puede escribir.
+func _elige_filtro(i: Int)
+    if i >= web_filtros.length
+        return
+    end
+    t = str_upper(str_trim(mui_get_text(_o_filtros[i])))
+    k = 0
+    while k < web_filtros[i].nombres.length
+        if str_upper(web_filtros[i].nombres[k]) == t
+            web_elige(i, k)
+        end
+        k = k + 1
+    end
+    _pinta_elegido(i)
+end
+
+func _pinta_elegido(i: Int)
+    mui_set_text(_o_filtros[i], web_filtros[i].nombres[web_elegidos[i]])
+    # Si no cabe, que se vea el principio.
+    mui_set_string_pos(_o_filtros[i], 0)
+end
+
 func _toca_o_pausa()
     if toca_estado() == SONANDO
         toca_pausa()
@@ -458,7 +741,9 @@ func _hace(ev: Int)
             avisa(toca_error)
         end
     elif ev == ID_SIGUIENTE
-        if not toca_otra(1)
+        if ventana_viene_de_la_web() and web_baja_otra()
+            _sola = false
+        elif not toca_otra(1)
             avisa(toca_error)
         end
     elif ev == ID_TOCA
@@ -489,6 +774,33 @@ func _hace(ev: Int)
     elif ev == ID_REPITE
         toca_repite = mui_get_value(_o_repite) != 0
         toca_mira_repite()
+    elif ev == ID_PESTANA
+        if mui_get_value(_o_pestanas) == 1 and not web_dentro()
+            web_entra()
+        end
+        _v_web_va = ""
+    elif ev == ID_BUSCA
+        if web_dentro() or web_entra()
+            web_busca(mui_get_text(_o_busca))
+        end
+    elif ev == ID_MAS
+        web_mas()
+        mui_set_enabled(_o_mas, false)
+    elif ev == ID_ELIGE_WEB
+        _sola = false
+        web_baja(mui_get_value(_o_web))
+    elif ev >= ID_FILTRO and ev < ID_FILTRO + FILTROS
+        _elige_filtro(ev - ID_FILTRO)
+    elif ev == ID_CAJON
+        if file_open_dialog(tr(163, "¿En qué cajón se guardan las canciones de la web?"), "")
+            if not cajon_es(file_get_path())
+                avisa(tr(164, "Eso no es un cajón"))
+            elif not web_pon_cajon(file_get_path())
+                avisa(tr(210, "no se puede escribir en el disco"))
+            else
+                avisa(file_get_path())
+            end
+        end
     elif ev == ID_ESCONDE
         ventana_esconde()
     elif ev == ID_ACERCA
@@ -505,11 +817,17 @@ func ventana_atiende(senales: Int) -> Bool
         ev = mui_poll_event()
         _trabaja()
     else
-        ev = mui_wait_event_signals(senales)
+        if web_dentro()
+            ev = mui_wait_event_signals(senales | task_signal())
+        else
+            ev = mui_wait_event_signals(senales)
+        end
     end
     if ev == -1 or ev == ID_SALE
         return false
     end
     _hace(ev)
+    web_mira()
+    _recoge_de_la_web()
     return true
 end

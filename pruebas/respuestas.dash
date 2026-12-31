@@ -1,0 +1,85 @@
+# Le da a red/ lo que se le ocurra a pruebas/respuestas.py y escribe lo que entiende. Corre en el PC.
+#
+#     respuestas casos     # cada caso: una letra, cuatro bytes con lo que mide (el mayor delante) y los datos
+#
+# C, una cabecera de HTTP; L, una lista; F, los filtros; T, lo que se cuenta de una canción, y qué nombre le toca; S, el nombre
+# de un servidor.
+import "../red/http.dash"
+import "../red/lectura.dash"
+import "../red/nombres.dash"
+
+func cabecera(memoria: Int, n: Int)
+    # Llega a trozos: lo que diga con todo tiene que ser lo que diga sin prisa.
+    r = cab_lee(memoria, n)
+    Print "C #{r} #{cab_estado} #{cab_largo} #{cab_sigue}"
+end
+
+func lista(t: String)
+    l = lee_lista(t)
+    Print "L #{l.length} #{lee_total}"
+    for x in l
+        Print "l #{x.id}\t#{x.titulo}\t#{x.autor}\t#{x.formato}"
+    end
+end
+
+func filtros(t: String)
+    l = lee_filtros(t)
+    Print "F #{l.length}"
+    for f in l
+        Print "f #{f.clave}\t#{f.nombre}\t#{f.valores.length}\t#{f.nombres.length}"
+        i = 0
+        while i < f.valores.length
+            Print "v " + lee_escapa(f.valores[i], false) + "\t" + f.nombres[i]
+            i = i + 1
+        end
+    end
+end
+
+func ficha(t: String)
+    f = lee_ficha(t)
+    Print "T " + f.titulo + "\t" + f.autor
+    Print "n " + nombre_ruta(f.carpeta, f.fichero, 123456, false)
+    Print "n " + nombre_ruta(f.carpeta, f.fichero, 123456, true)
+    Print "e " + lee_escapa(f.carpeta + "/" + f.fichero, true)
+end
+
+Main
+    fichero = file_open(arg(0), 1005)
+    if fichero == 0
+        Print "no se abre"
+        program_exit(20)
+    end
+    cab = buffer_alloc(8)
+    seguir = true
+    while seguir
+        if file_read(fichero, cab, 5) != 5
+            seguir = false
+        else
+            que = buffer_get_byte(cab, 0)
+            n = buffer_get_byte(cab, 1) << 24 | buffer_get_byte(cab, 2) << 16 | buffer_get_byte(cab, 3) << 8 | buffer_get_byte(cab, 4)
+            datos = buffer_alloc(n + 1)
+            if n > 0 and file_read(fichero, datos, n) != n
+                Print "caso cortado"
+                program_exit(20)
+            end
+            if que == 67
+                cabecera(datos, n)
+            else
+                t = str_from_buffer(datos, 0, n)
+                if que == 76
+                    lista(t)
+                elif que == 70
+                    filtros(t)
+                elif que == 84
+                    ficha(t)
+                elif que == 83
+                    s = lee_servidor(t)
+                    Print "S [#{s}] #{lee_puerto}"
+                end
+            end
+            buffer_free(datos)
+        end
+    end
+    buffer_free(cab)
+    file_close(fichero)
+end

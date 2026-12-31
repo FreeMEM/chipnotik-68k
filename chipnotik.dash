@@ -5,10 +5,11 @@
 # Abre su ventana si hay MUI y un 68020. Sin ella, porque no se puede o con SINVENTANA, toca las canciones y acaba; si no se
 # le da ninguna, se queda esperando órdenes en el puerto CHIPNOTIK (docs/AREXX.md). Con REPITE vuelve a empezar al acabar la
 # lista. Con MIDE, sin ventana, dice cuánto trabajo ha dado cada canción. Ctrl-C para todo. En inglés, REPEAT, NOWINDOW y
-# MEASURE.
+# MEASURE. WEB=servidor:puerto y ARCHIVO=servidor:puerto, también en el icono, cambian la web de Chipnotik y el archivo de
+# Modland por otros.
 #
 # Solo hay una copia abierta: la segunda le pasa los ficheros a la primera y se va; sin ficheros, le hace enseñar su ventana.
-@version "Chipnotik 0.4"
+@version "Chipnotik 0.5"
 # Solo se escribe ahí si no hay ventana que abrir.
 @workbench_output "CON:0/20/600/80/Chipnotik/AUTO/CLOSE/WAIT"
 
@@ -58,6 +59,9 @@ Main
         elif a == "MIDE" or a == "MEASURE"
             toca_mide = true
             con_ventana = false
+        elif str_starts(a, "WEB=") or str_starts(a, "ARCHIVO=")
+            # Los mira amiga/web.dash.
+            con_ventana = con_ventana
         elif a == "?"
             uso()
             acaba(0)
@@ -137,8 +141,14 @@ Main
             end
         end
         if paula_acabada and toca_estado() == SONANDO
-            if not toca_acabo() and not se_queda
-                break
+            sigue = ventana_viene_de_la_web()
+            if not toca_acabo()
+                if not se_queda
+                    break
+                end
+                if sigue
+                    ventana_sigue_la_web()
+                end
             end
         end
         mando_atiende()

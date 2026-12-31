@@ -38,7 +38,6 @@ Lo que falta: que Tachyon lo use.
 Lo que falta:
 
 - Mientras está abierto el diálogo de elegir fichero, el programa no atiende nada más: si acaba la canción, la siguiente espera a que se cierre. El diálogo da los ficheros de uno en uno. Las dos cosas son de Dash.
-- La ventana solo está en español: antes de la primera versión para descargar, su catálogo en inglés y un icono.
 
 ## Cómo va el paso 4
 
@@ -73,20 +72,27 @@ Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten es
 - Grabado en un A500 emulado y comparado con Chipnotik en mono y por tercios de octava: 0,94 y 0,98. Cuesta un 20 % de un A500 y un 9 % de un A1200.
 - 2010 copias rotas sin tocar nada fuera de su sitio.
 
-## La web, igual que en el Chipnotik de escritorio
+## Cómo quedó la web
 
-Después de la ventana. La dirección es un ajuste, no va en el código, y la entrada de la web todavía puede cambiar.
+La ventana tiene dos pestañas, "Tu música" y "En la web". En la segunda se busca, se elige por los filtros que manda la web y, con doble clic, la canción se baja de Modland, se queda en la lista y suena; al acabar, sigue con la siguiente. `red/` entiende lo que llega y no toca la máquina; `amiga/web.dash` pide y guarda.
 
-6. **Dos sitios en la misma ventana**, "Tu música" y "En la web", con la misma lista, el mismo buscador y los mismos mandos. En la web se elige entre canciones y demos; los filtros los manda ella, no se escriben aquí.
-7. **Pulsar y que suene.** La canción se baja a "de la web", dentro de la carpeta de música y con las carpetas de Modland, así que no se baja dos veces. Si pide ficheros de al lado (muestras, instrumentos), se bajan y se vuelve a intentar. A Modland se le pide poco y con pausas. Al acabar una, la siguiente.
-8. **Las demos, en vídeo**: se le pasan a Tachyon. Si no está, se dice y se ofrece la página.
-9. Lo que la CPU o Paula no aguantan se dice en la lista, no al pulsar.
+- Lo bajado va a `PROGDIR:Modland`, o al cajón que se elija, con las carpetas de Modland: no se baja dos veces. Llega con un nombre provisional y solo se queda si es una canción que se sepa abrir. Los nombres que en el Amiga no pueden ser se cambian, y llevan detrás el número de la canción.
+- Solo se enseñan canciones de Amiga de los formatos que toca. Entre una bajada de Modland y otra pasan al menos dos segundos.
+- No se conecta a nada hasta que se abre la pestaña. Sin AmiSSL 5 o sin conexión, lo explica ahí mismo y lo demás sigue.
+- Con las respuestas estropeadas, `pruebas/respuestas.py` (en el PC, vigilando cada acceso a memoria) y `pruebas/web.py` (en el emulador, por https contra una web y un Modland de mentira): cortadas, enormes, en trozos, redirigidas, con nombres que se salen del cajón, y con certificados falsos o de otro.
+- La ventana es una pantalla de 256 líneas casi entera: no cabe una barra más.
+
+@MEDIDAS@
+
+Lo que falta: que Dash se entere de que el servidor ha colgado (ahora se espera el tiempo entero), y los formatos que llevan ficheros al lado.
+
+**Las demos de Amiga**, estudiadas y sin hacer. La web tiene unas 10.000 de Amiga (OCS/ECS, AGA y PPC), y en la página de casi todas está el enlace para bajarla, de scene.org o de amigascne.org. El vídeo no sirve en un 68k, pero la lista sí: un tercer sitio en la ventana, "Demos", solo con las de Amiga, que con doble clic le pase la página a Tachyon por ARexx o, si no está abierto, enseñe la dirección. Bajarlas y ejecutarlas queda siempre para la persona: son programas de fuera, y en un Amiga no hay nada que los contenga. Haría falta que la web diera el enlace de descarga en la ficha (`d/ID`).
 
 La conexión, con AmiSSL como hace Tachyon, y con estas reglas:
 
 - Solo https y comprobando el certificado. Si no se puede comprobar, no se conecta y se explica.
 - Nada de lo que llega es de fiar: cada respuesta y cada fichero tienen un tope de tamaño, y se comprueban líneas, números y longitudes.
-- Los nombres de fuera no pueden llevar "..", ser rutas absolutas ni tener dos puntos (`SYS:` es una ruta) o caracteres de control. Solo se escribe dentro de "de la web", y nunca encima de otro fichero.
+- Los nombres de fuera no pueden llevar "..", ser rutas absolutas ni tener dos puntos (`SYS:` es una ruta) o caracteres de control. Solo se escribe dentro del cajón de la web, y nunca encima de otro fichero.
 - Lo bajado se lee como datos. Los reproductores que son código 68k, si vienen de la web, no se ejecutan.
 - A Tachyon se le pasan direcciones hechas con un número comprobado, nunca una orden con textos de fuera. El puerto ARexx tampoco se fía de lo que recibe.
 - Ninguna clave en el repositorio, ni contraseñas guardadas por el programa.

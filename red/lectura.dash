@@ -1,0 +1,223 @@
+# Entiende lo que manda la web de Chipnotik: texto, una cosa por línea y los datos separados por tabuladores. Nada de lo que
+# llega es de fiar: hay un tope para cada cosa, los números se comprueban y los textos se quedan sin caracteres raros. No toca
+# la red: se prueba en el PC con textos inventados (pruebas/respuestas.dash).
+import "http.dash"
+
+const PIEZAS_MAX = 200
+const FILTROS_MAX = 8
+const VALORES_MAX = 100
+const _TEXTO_MAX = 80
+
+# Una canción de la lista. `formato` es el nombre que le da Modland.
+struct Pieza
+    id: Int = 0
+    titulo: String = ""
+    autor: String = ""
+    formato: String = ""
+end
+
+# Un filtro: cómo se llama en la petición y para la persona, y lo que se puede elegir. Los números de `valores` y `nombres`
+# van a la par.
+struct Filtro
+    clave: String = ""
+    nombre: String = ""
+    valores: [String] = nil
+    nombres: [String] = nil
+end
+
+# Lo que se cuenta de una canción antes de bajarla. `carpeta` y `fichero` van como en Modland, en UTF-8.
+struct Ficha
+    titulo: String = ""
+    autor: String = ""
+    carpeta: String = ""
+    fichero: String = ""
+end
+
+# Cuántas hay en total de lo que se ha pedido, según la última lista.
+var lee_total: Int = 0
+
+# Un texto de fuera, para enseñarlo: en el juego de letras del Amiga, sin códigos y no muy largo.
+func lee_texto(de_fuera: String) -> String
+    t = de_fuera
+    if t.length > _TEXTO_MAX * 4
+        t = t[:_TEXTO_MAX * 4]
+    end
+    t = utf8_to_latin1(t)
+    if t.length > _TEXTO_MAX
+        t = t[:_TEXTO_MAX - 3] + "..."
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if c < 32 or (c > 126 and c < 160)
+            t = t[:i] + "?" + t[i + 1:]
+        end
+        i = i + 1
+    end
+    return str_trim(t)
+end
+
+# El número de una canción, o 0.
+func lee_id(texto: String) -> Int
+    n = cab_numero(texto)
+    if n < 0
+        return 0
+    end
+    return n
+end
+
+func _sin_retorno(linea: String) -> String
+    if str_ends(linea, "\r")
+        return linea[:linea.length - 1]
+    end
+    return linea
+end
+
+# La lista: en la primera línea, cuántas hay; después, una por línea.
+func lee_lista(texto: String) -> [Pieza]
+    var l: [Pieza] = []
+    lee_total = 0
+    primera = true
+    for linea in str_split(texto, "\n")
+        p = str_split(_sin_retorno(linea), "\t")
+        if primera
+            primera = false
+            if p.length > 0
+                lee_total = lee_id(p[0])
+            end
+        elif p.length >= 4 and l.length < PIEZAS_MAX
+            id = lee_id(p[0])
+            if id > 0
+                x = Pieza()
+                x.id = id
+                x.titulo = lee_texto(p[1])
+                x.autor = lee_texto(p[2])
+                x.formato = lee_texto(p[3])
+                l.push(x)
+            end
+        end
+    end
+    return l
+end
+
+# Lo que se elige en un filtro vuelve a la web escapado: basta con que sea texto y corto.
+func _valor_vale(t: String) -> Bool
+    if t.length > 40
+        return false
+    end
+    i = 0
+    while i < t.length
+        if str_code(t, i) < 32
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# Lo que puede ir en una petición tal cual: letras sin acento, cifras, "-" y "_".
+func lee_clave_vale(t: String) -> Bool
+    if t.length > 20
+        return false
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if not ((c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 45 or c == 95)
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# Los filtros: "=clave", su nombre, y debajo sus valores.
+func lee_filtros(texto: String) -> [Filtro]
+    var l: [Filtro] = []
+    var f: Filtro = nil
+    for linea in str_split(texto, "\n")
+        p = str_split(_sin_retorno(linea), "\t")
+        if p.length >= 2
+            if str_starts(p[0], "=")
+                f = nil
+                clave = p[0][1:]
+                if l.length < FILTROS_MAX and clave != "" and lee_clave_vale(clave)
+                    f = Filtro()
+                    f.clave = clave
+                    f.nombre = lee_texto(p[1])
+                    var v: [String] = []
+                    var n: [String] = []
+                    f.valores = v
+                    f.nombres = n
+                    l.push(f)
+                end
+            elif f != nil and p[1] != "" and _valor_vale(p[0])
+                if f.valores.length < VALORES_MAX
+                    f.valores.push(p[0])
+                    f.nombres.push(lee_texto(p[1]))
+                end
+            end
+        end
+    end
+    return l
+end
+
+# Lo que se cuenta de una canción: título, autor, formato, carpeta y fichero, uno por línea. Lo demás no hace falta. Sin
+# carpeta o sin fichero, no vale.
+func lee_ficha(texto: String) -> Ficha
+    f = Ficha()
+    l = str_split(texto, "\n")
+    if l.length >= 5
+        f.titulo = lee_texto(_sin_retorno(l[0]))
+        f.autor = lee_texto(_sin_retorno(l[1]))
+        f.carpeta = _sin_retorno(l[3])
+        f.fichero = _sin_retorno(l[4])
+    end
+    return f
+end
+
+# Un texto para meterlo en una dirección: todo lo que no sea una letra o una cifra va como %XX. Con `barras`, las "/" se
+# quedan: es un camino.
+func lee_escapa(texto: String, barras: Bool) -> String
+    cifras = "0123456789ABCDEF"
+    r = ""
+    i = 0
+    while i < texto.length
+        c = str_code(texto, i)
+        if (c >= 48 and c <= 57) or (c >= 65 and c <= 90) or (c >= 97 and c <= 122) or c == 45 or c == 46 or c == 95 or c == 126 or (barras and c == 47)
+            r = r + str_char(c)
+        else
+            r = r + "%" + cifras[c / 16] + cifras[c % 16]
+        end
+        i = i + 1
+    end
+    return r
+end
+
+# "servidor" o "servidor:puerto", como lo escribe la persona. Da el nombre, o "" si no vale; el puerto queda en lee_puerto.
+var lee_puerto: Int = 443
+
+func lee_servidor(texto: String) -> String
+    lee_puerto = 443
+    t = str_lower(str_trim(texto))
+    p = str_find(t, ":")
+    if p >= 0
+        lee_puerto = cab_numero(t[p + 1:])
+        t = t[:p]
+        if lee_puerto < 1 or lee_puerto > 65535
+            return ""
+        end
+    end
+    if t.length > 100
+        return ""
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if not ((c >= 97 and c <= 122) or (c >= 48 and c <= 57) or c == 45 or c == 46)
+            return ""
+        end
+        i = i + 1
+    end
+    return t
+end

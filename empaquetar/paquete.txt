@@ -1,0 +1,15 @@
+Format:       2
+Name:         chipnotik
+Short:        Plays modules, local or from the web
+Author:       FreeMEM
+Uploader:     devel@freemem.space
+Type:         mus/play
+Version:      @VERSION@
+Architecture: m68k-amigaos >= 3.0
+Requires:     OS 3.0
+Install:      drawer Chipnotik
+Run:          Chipnotik/Chipnotik
+Permissions:  network, files
+License:      MIT or Apache-2.0
+URL:          https://chipnotik.freemem.space
+

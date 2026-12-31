@@ -91,7 +91,22 @@ func lleva_icono(nombre: String, w: Int)
 end
 
 # Lo que se hace con el ratón y el teclado. false si no era nada de esto.
-func a_mano(orden: String) -> Bool
+func a_mano(orden: String, puerto: String) -> Bool
+    if str_starts(orden, "@HASTA ")
+        # Una orden de las que preguntan, y lo que tiene que acabar contestando.
+        p = str_find(orden[7:], " ")
+        k = 0
+        while k < 200
+            if str_contains(rexx_send_wait(puerto, orden[7:7 + p], 5000), orden[8 + p:])
+                Print "#{orden} -> true"
+                return true
+            end
+            time_delay(10)
+            k = k + 1
+        end
+        Print "#{orden} -> false"
+        return true
+    end
     if str_starts(orden, "@HAY ")
         Print "#{orden} -> #{window_find(orden[5:]) != 0}"
         return true
@@ -168,7 +183,7 @@ Main
             Print "libre #{mem_total()}"
         elif orden == "@PUERTO"
             espera_puerto(puerto)
-        elif str_starts(orden, "@") and a_mano(orden)
+        elif str_starts(orden, "@") and a_mano(orden, puerto)
             continue
         elif orden != ""
             manda(puerto, orden, orden)

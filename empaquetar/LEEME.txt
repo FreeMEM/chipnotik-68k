@@ -1,0 +1,84 @@
+Chipnotik @VERSION@
+===================
+
+Un reproductor de la música para la que se hizo el Amiga. Suena por Paula, con
+el sistema en marcha, y sabe buscar canciones en la web y bajarlas él solo.
+
+Toca módulos de cuatro canales de ProTracker, Soundtracker, OctaMED (de MMD0 a
+MMD3) y SoundFX, y canciones de AHX y de Future Composer (1.3 y 1.4).
+
+
+QUÉ NECESITA
+
+- AmigaOS 3.0 o posterior. Desde el Shell le basta un 68000.
+- Para su ventana: un 68020 y MUI 3.8 o posterior.
+- Para la música de la web, además de la ventana: conexión a internet
+  (Roadshow, AmiTCP, Miami) y AmiSSL 5, que está en Aminet, en util/libs.
+  Sin eso, todo lo demás funciona.
+
+
+INSTALARLO
+
+Arrastra el cajón Chipnotik adonde quieras. Ya está: no pone nada en ningún
+otro sitio. Para quitarlo, borra el cajón.
+
+
+USARLO
+
+Doble clic en su icono. Suelta canciones o cajones enteros en la ventana, o
+pulsa "Añadir...". Con doble clic en una canción de la lista, suena.
+
+En la pestaña "En la web" hay decenas de miles de canciones. Escribe parte del
+título o del nombre de quien la hizo y pulsa Return. Con doble clic se baja y
+suena, y al acabar sigue con la siguiente. Lo que se baja va al cajón
+"Modland", al lado del programa; para elegir otro, "Cajón para lo de la
+web...", en el menú.
+
+La primera conexión tarda: comprobar que el otro es quien dice ser lleva
+muchas cuentas. En un 68020 o un 68030 puede ser un minuto.
+
+Desde el Shell:
+
+    Chipnotik cancion.mod otra.ahx Work:Modulos REPITE
+
+Con SINVENTANA toca sin abrir la ventana. Con MIDE dice cuánto trabajo da cada
+canción.
+
+Otros programas pueden mandarle por su puerto ARexx, CHIPNOTIK. Las órdenes son
+OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, GETSTATE, GETTITLE, GETFILE, GETPOS,
+GETERROR, GETWEB, VERSION, SHOW, HIDE y QUIT, y se explican en
+https://github.com/FreeMEM/chipnotik-68k
+
+
+QUÉ MANDA, Y A QUIÉN
+
+Nada, hasta que abres la pestaña "En la web". Desde entonces habla con
+chipnotik.freemem.space (las listas) y con modland.com (las canciones),
+siempre por https y comprobando su certificado; si no se puede comprobar, no
+se conecta. Manda lo que buscas y, cuando llevas medio minuto escuchando una
+canción de la web, su número, para que cuente como escuchada. No manda ningún
+nombre ni guarda ninguna contraseña.
+
+Lo que baja se lee como datos. Nunca ejecuta nada de ello.
+
+
+QUÉ NO SABE HACER
+
+- Módulos de más de cuatro canales: Paula tiene cuatro.
+- Los sonidos sintéticos de Startrekker y de OctaMED: lo avisa.
+- En las canciones de AHX que llevan varias dentro, toca solo la primera.
+
+
+ES LA PRIMERA VERSIÓN
+
+Solo se ha probado en Amigas emulados: un A500 y un A1200, AmigaOS 3.1 y 3.2,
+y CoffinOS. En una máquina de verdad no se ha probado todavía. Si lo haces,
+cuenta cómo ha ido: https://github.com/FreeMEM/chipnotik-68k/issues
+
+
+Viene sin canciones. Las de la web están en Modland, y son de quienes las
+hicieron.
+
+De FreeMEM. Escrito en Dash (https://dash.freemem.space). Es software libre, con
+licencia MIT o Apache 2.0, a elegir: están en el cajón "Licenses". El código
+está en https://github.com/FreeMEM/chipnotik-68k

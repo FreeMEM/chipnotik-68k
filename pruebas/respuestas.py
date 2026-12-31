@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""Lo que contesta la web, estropeado de todas las maneras: que red/ no se lo crea.
+
+    pruebas/respuestas.py [--veces N]
+
+Inventa cabeceras, listas, filtros y nombres de fichero, buenos y rotos, y se los da a pruebas/respuestas.dash en el PC,
+compilado vigilando cada acceso a la memoria (como pruebas/aguanta.py). Lo que entiende de una cabecera se compara con lo que
+entiende esto de aquí; y de lo demás se mira que no se pase de sus topes ni salga un nombre que se escape de su cajón. DASH
+dice dónde está el repositorio de Dash; pide clang.
+"""
+
+import argparse
+import random
+import re
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from urllib.parse import unquote_to_bytes
+
+import aguanta
+
+AQUI = Path(__file__).resolve().parent.parent
+BUENAS = [
+    b"HTTP/1.1 200 OK\r\nServer: nginx\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: 2100\r\nConnection: keep-alive\r\n\r\n10001\t50\n",
+    b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+    b"HTTP/1.1 200 OK\r\ncontent-length:26327\r\n\r\n" + bytes(range(256)),
+    b"HTTP/1.1 301 Moved Permanently\r\nLocation: http://otro.sitio/\r\nContent-Length: 5\r\n\r\nhola!",
+]
+RARAS = [
+    b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhola!\r\n0\r\n\r\n",
+    b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 10\r\n\r\n",
+    b"HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length: 4294967297\r\n\r\n",
+    b"HTTP/1.1 200 OK\r\nContent-Length: 0x10\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 6\r\n\r\n",
+    b"HTTP/1.1 200 OK\r\nContent-Length: 5\r\nContent-Length: 5\r\n\r\n", b"HTTP/1.1 200 OK\r\n\r\n", b"HTTP/1.1 2000 OK\r\nContent-Length: 5\r\n\r\n",
+    b"HTTP/2 200\r\nContent-Length: 5\r\n\r\n", b"SSH-2.0-OpenSSH_9.9\r\n", b"<html>\r\n\r\n</html>", b"", b"HTTP/", b"HTTP/1.1 200", b"\r\n\r\n\r\n\r\n",
+    b"HTTP/1.1 200 OK\r\nX: " + b"a" * 9000 + b"\r\n\r\n", b"HTTP/1.1 200 OK\r\n" + b"X: y\r\n" * 3000 + b"\r\n", b"HTTP/1.1 200 OK\r\n:\r\n: \r\nContent-Length: 5\r\n\r\n",
+    b"HTTP/1.1 200 OK\nContent-Length: 5\n\n", b"HTTP/1.1 200\r\nContent-Length: 5\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length:\r\n\r\n",
+]
+LISTAS = ["10001\t50\n348809\t0\tDee (UK)\tProtracker\tAmiga\t\n12\tCañón\tÑu\tAHX\tAmiga\tOtra\n".encode(),
+          b"99999999999\t50\n-1\ta\tb\tc\n0\ta\tb\tc\n5\n\t\t\t\t\n7\t\x1b[31m\x9bmalo\tb\tc\n8\t" + b"x" * 5000 + b"\tb\tc\n",
+          b"5\n" + b"9\tt\ta\tf\n" * 900, b"", b"\n\n\n", b"\xff\xfe\xc3\n1\t\xc3\t\xe2\x82\t\xf0\x9f\n"]
+FILTROS = ["=maquina\tMáquina\n\tTodas\namiga\tAmiga\t99.046\n=orden\tOrden\npuesto\tPor puesto\n\tPor título\n".encode(),
+           b"=a&b=c\tMala\nx\ty\n=\tVacia\nx\ty\nx\ty\n", b"=a\tA\n" * 50, b"=a\tA\n" + b"x\tnombre\n" * 500, b"x\ty\n=z\tZ\nraro&=%\traro\n" + b"v" * 90 + b"\tlargo\n"]
+CARPETAS = [b"Protracker/0men", b"../..", b"SYS:", b"a//b", b"/a", b"a/", b"", b".", b"..", b"a/./b", b"a\x01b", b"RAM:Env-Archive", b"x.info", b" ", b"a/ /b",
+            "Protracker/Canción".encode(), b"\xff\xff", b"a" * 40 + b"/" + b"b" * 260, b"a/b/c/d/e/f/g/h/i", b"Future Composer 1.3/" + b"n" * 29 + b" x", b"\xc2\xa0", b"T:",
+            b"z" * 25 + b".info123"]
+FICHEROS = [b"gr@@ve-snu$.mod", b"../s/startup-sequence", b"s:user-startup", b"disk.info", b"Disk.INFO", b"*", b"NIL:", b"a.mod", b"a" * 60 + b".mmd1", b"a" * 60, b".mod",
+            b"sin tipo", b"tipo.larguisimo", b"\"comillas\".mod", b"`orden`.mod", b"", b"..", b"\x7f.mod", "señor.ahx".encode(), b" a.mod ", b"x" * 27 + b".info", b"." * 40,
+            b"a" * 24 + b".info.mod", b"mod.con delante y muy largo el nombre"]
+# Las que en el Amiga pueden llamarse igual, se llaman igual.
+SE_QUEDAN = {f"T\nA\nProtracker\n{c}\n{f}\n".encode(): f"{c}/{f}" for c, f in (("Protracker/0men", "gr@@ve-snu$.mod"), ("Protracker/Íñigo", "ñandú.mod"),
+             ("Future Composer 1.3/- unknown", "a & b.fc13"), ("OctaMED MMD1/X", "a" * 25 + ".mmd1"))}
+SERVIDORES = [b"chipnotik.freemem.space", b"localhost:4433", b"a:0", b"a:99999", b"a b", b"a/b", b"a\r\nX: y", b":443", b"", b"a:443:5", b"A.B:1", b"x" * 200, b"a@b", b"a:-5"]
+
+
+def entiende(d: bytes):
+    """Lo mismo que red/http.dash, escrito de otra manera."""
+    if len(d) < 5:
+        return 0
+    if d[:5] != b"HTTP/":
+        return -1
+    fin = d[:8192].find(b"\r\n\r\n")
+    if fin < 0:
+        return -1 if len(d) >= 8192 else 0
+    lineas = d[:fin].split(b"\n")
+    m = re.match(rb"HTTP/1\.. (\d\d\d)(?![^\x00-\x20])", d[:fin + 2], re.S)
+    if not m or int(m[1]) < 100:
+        return -1
+    largo, sigue = -1, False
+    for x in lineas[1:]:
+        nombre, dos, valor = x.partition(b":")
+        if not dos or not nombre or len(nombre) > 17:
+            continue
+        nombre, valor = limpio(nombre), limpio(valor)
+        if nombre == b"content-length":
+            if not re.fullmatch(rb"\d{1,9}", valor) or largo not in (-1, int(valor)):
+                return -1
+            largo = int(valor)
+        elif nombre == b"transfer-encoding" or (nombre == b"content-encoding" and valor != b"identity"):
+            return -1
+        elif nombre == b"connection":
+            sigue = valor == b"keep-alive"
+    if int(m[1]) == 200 and largo < 0:
+        return -1
+    return fin + 4, int(m[1]), largo, sigue
+
+
+def limpio(b: bytes) -> bytes:
+    return b.replace(b"\0", b" ").strip(b" \t\r\n\v\f").lower()
+
+
+def estropea(z: random.Random, d: bytes) -> bytes:
+    b = bytearray(d)
+    for _ in range(z.randint(1, 6)):
+        k = z.randrange(6)
+        en = z.randrange(len(b) + 1)
+        if k == 0 and b:
+            b[en % len(b)] = z.randrange(256)
+        elif k == 1:
+            del b[en:]
+        elif k == 2:
+            b[en:en] = bytes(z.choice(b"\0\t\r\n :/.=%-0129azAZ\xc3\xff\x1b") for _ in range(z.randint(1, 8)))
+        elif k == 3:
+            a = z.randrange(len(b) + 1)
+            b[en:en] = b[min(a, en):max(a, en)][:3000]
+        elif k == 4:
+            del b[en:en + z.randint(1, 20)]
+        elif b:
+            b[en % len(b)] ^= 1 << z.randrange(8)
+    return bytes(b)
+
+
+def ruta_mala(r: str) -> str:
+    """Por qué no se puede escribir en ese sitio, o ""."""
+    if r == "":
+        return ""
+    for p in r.split("/"):
+        if p.strip() == "" or p in (".", ".."):
+            return "un trozo vacío"
+        if len(p) > 30:
+            return "un trozo de más de 30 letras"
+        if re.search(r'[\x00-\x1f\x7f-\xa0:*"?\'`]', p):
+            return "un carácter que no debería"
+        if p.lower().endswith(".info"):
+            return "un icono"
+    return ""
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--veces", type=int, default=4000)
+    ar = ap.parse_args()
+    programa = AQUI / "build/respuestas"
+    aguanta.construye(programa, AQUI / "pruebas/respuestas.dash", 2)
+    z = random.Random(1)
+    fichas = [b"Titulo\nAutor\nProtracker\n" + c + b"\n" + f + b"\notro.mod\n" for c in CARPETAS for f in FICHEROS]
+    fichas += SE_QUEDAN
+    casos = [(b"C", d) for d in BUENAS + RARAS] + [(b"L", d) for d in LISTAS] + [(b"F", d) for d in FILTROS] + [(b"T", d) for d in fichas] \
+        + [(b"S", d) for d in SERVIDORES] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
+    for _ in range(ar.veces):
+        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES)])
+        casos.append((que, estropea(z, z.choice(de))))
+    with tempfile.TemporaryDirectory() as d:
+        f = Path(d) / "casos"
+        f.write_bytes(b"".join(q + len(x).to_bytes(4, "big") + x for q, x in casos))
+        r = subprocess.run([programa, f], capture_output=True, timeout=300)
+    sale = r.stdout.decode("latin-1").split("\n")
+    if r.returncode:
+        print(f"MAL: código {r.returncode}: {r.stderr.decode('latin-1')[:500]}")
+        return 1
+    mal, van, i = [], 0, 0
+    for que, x in casos:
+        q = que.decode()
+        if not sale[i].startswith(q + " "):
+            mal.append(f"{q} {x[:80]!r}: contestó {sale[i][:80]!r}")
+            break
+        van += 1
+        cab = sale[i]
+        i += 1
+        suyas = []
+        while i < len(sale) and sale[i][:2] in ("l ", "f ", "v ", "n ", "e "):
+            suyas.append(sale[i])
+            i += 1
+        if q == "C":
+            e = entiende(x)
+            p = cab.split()
+            mio = int(p[1]) if int(p[1]) <= 0 else (int(p[1]), int(p[2]), int(p[3]), p[4].lower() in ("true", "1"))
+            if mio != e:
+                mal.append(f"{x[:200]!r}: {mio} y no {e}")
+        elif q == "L":
+            if len(suyas) != int(cab.split()[1]) or len(suyas) > 200 or int(cab.split()[2]) > 999999999:
+                mal.append(f"lista: {cab}")
+            mal += [f"lista: {s!r}" for s in suyas if not re.fullmatch(r"l [1-9]\d{0,8}(\t[ -~\xa0-\xff]{0,80}){3}", s)]
+        elif q == "F":
+            if int(cab.split()[1]) > 8 or len(suyas) > 8 * 101:
+                mal.append(f"filtros: {cab}")
+            mal += [f"filtros: {s!r}" for s in suyas if not re.fullmatch(r"f [a-z0-9_-]{1,20}\t[ -~\xa0-\xff]{0,80}\t(\d+)\t\1|v [A-Za-z0-9%._~-]{0,120}\t[ -~\xa0-\xff]{0,80}", s)]
+        elif q == "T":
+            rutas = [s[2:] for s in suyas if s.startswith("n ")]
+            mal += [f"{x!r}: {r!r}: {ruta_mala(r)}" for r in rutas if ruta_mala(r)]
+            if x in SE_QUEDAN and rutas[0] != SE_QUEDAN[x]:
+                mal.append(f"{x!r}: {rutas[0]!r} y no {SE_QUEDAN[x]!r}")
+            if rutas[1] and "-123456" not in rutas[1]:
+                mal.append(f"{x!r}: {rutas[1]!r}, sin su número")
+            l = [y.removesuffix(b"\r") for y in x.replace(b"\0", b" ").split(b"\n")]
+            if len(l) >= 5 and unquote_to_bytes(suyas[2][2:]) != l[3] + b"/" + l[4]:
+                mal.append(f"{x!r}: se pide {suyas[2]!r}")
+        elif q == "S":
+            m = re.fullmatch(r"S \[([a-z0-9.-]{0,100})\] (-?\d+)", cab)
+            if not m or (m[1] and not 1 <= int(m[2]) <= 65535):
+                mal.append(f"servidor {x!r}: {cab}")
+    # Unas cuantas de las que se sabe lo que tienen que dar.
+    print(f"{van} respuestas, {len(mal)} mal")
+    for m in mal[:12]:
+        print("  MAL " + m)
+    return 1 if mal else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

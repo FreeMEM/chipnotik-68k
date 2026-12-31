@@ -50,6 +50,18 @@ func lista_en(n: Int) -> String
     return _rutas[n - 1]
 end
 
+# En qué sitio está ese fichero, desde 1; 0 si no está.
+func lista_sitio(ruta: String) -> Int
+    i = 0
+    while i < _rutas.length
+        if _rutas[i] == ruta
+            return i + 1
+        end
+        i = i + 1
+    end
+    return 0
+end
+
 # Quita la que está en ese sitio, desde 1. Si era la de ahora, pasa a serlo la de detrás, o la última.
 func lista_quita(n: Int) -> Bool
     if n < 1 or n > _rutas.length

@@ -1,0 +1,353 @@
+# Pide cosas a un servidor, de una en una y sin parar el programa. Solo por https y con el certificado comprobado: si no se
+# puede comprobar, no hay conexión. Usa la tarea de red de Dash (net_bg_*) y AmiSSL.
+#
+#     s = Sitio()
+#     sitio_es(s, "chipnotik.freemem.space", 443)
+#     sitio_pide(s, "/api/...", 65536, 0)         # como mucho, esos bytes; a memoria
+#     r = sitio_mira(s)                           # 0, en marcha; 1, ya está; -1, no ha podido ser (sitio_error)
+#     texto = sitio_texto(s)
+#
+# Con un fichero abierto en vez del 0, lo que llega va al fichero según llega. Una conexión en un 68020 cuesta más de diez
+# segundos, así que se guarda abierta un rato para la siguiente petición.
+import "http.dash"
+
+const SITIO_NADA = 0
+const SITIO_EN_MARCHA = 1
+
+# Por qué no ha podido ser. Quien lo enseñe pone la frase.
+const FALLA_NO = 0
+const FALLA_AMISSL = 1
+const FALLA_RED = 2
+const FALLA_NOMBRE = 3
+const FALLA_CERTIFICADO = 4
+const FALLA_CONTESTA = 5
+const FALLA_NO_ESTA = 6
+const FALLA_NO_ENTIENDO = 7
+const FALLA_GRANDE = 8
+const FALLA_CORTADO = 9
+const FALLA_DISCO = 10
+const FALLA_MEMORIA = 11
+const FALLA_SEGURA = 12
+
+# Lo que se espera a que pase algo, y a que la conexión esté lista: comprobar un certificado en un 68020 lleva su tiempo.
+const _ESPERA = 45000
+# Y si ya había empezado a llegar.
+const _ESPERA_SIGUE = 25000
+const _ESPERA_ABRIR = 120000
+# Los servidores cuelgan solos una conexión callada más o menos al minuto.
+const _LIBRE = 40000
+const _TROZO = 4096
+
+struct Sitio
+    servidor: String = ""
+    puerto: Int = 443
+    con: Int = -1
+    estado: Int = 0
+    falla: Int = 0
+    # El motivo, con las palabras de quien lo dio, por si hace falta para averiguar algo.
+    detalle: String = ""
+    peticion: String = ""
+    tope: Int = 0
+    fichero: Int = 0
+    # Si la conexión ya había servido para otra petición: puede estar colgada por el otro lado.
+    usada: Bool = false
+    enviada: Bool = false
+    # Lo de antes del fichero, mientras no está entero.
+    cab: Int = 0
+    cab_van: Int = 0
+    # Lo que llega: cuánto será, cuánto va, y dónde está si es a memoria.
+    largo: Int = -1
+    van: Int = 0
+    datos: Int = 0
+    sigue: Bool = false
+    visto: Int = 0
+    fase: Int = 0
+end
+
+# Lo que se dice de quien pide.
+var sitio_agente: String = "Chipnotik (AmigaOS 68k)"
+
+func sitio_es(s: Sitio, servidor: String, puerto: Int)
+    s.servidor = servidor
+    s.puerto = puerto
+end
+
+func _cuelga(s: Sitio)
+    if s.con >= 0
+        net_bg_close(s.con)
+        s.con = -1
+    end
+end
+
+func _suelta_datos(s: Sitio)
+    if s.datos != 0
+        buffer_free(s.datos)
+        s.datos = 0
+    end
+end
+
+# Deja lo que estuviera pidiendo. El fichero es de quien lo abrió.
+func sitio_deja(s: Sitio)
+    if s.estado == SITIO_EN_MARCHA
+        _cuelga(s)
+    end
+    s.estado = SITIO_NADA
+    s.fichero = 0
+    _suelta_datos(s)
+end
+
+# Lo devuelve todo.
+func sitio_cierra(s: Sitio)
+    sitio_deja(s)
+    _cuelga(s)
+    if s.cab != 0
+        buffer_free(s.cab)
+        s.cab = 0
+    end
+end
+
+func _falla(s: Sitio, cual: Int, detalle: String) -> Int
+    s.falla = cual
+    s.detalle = detalle
+    _cuelga(s)
+    s.estado = SITIO_NADA
+    s.fichero = 0
+    _suelta_datos(s)
+    return -1
+end
+
+func _llama(s: Sitio) -> Bool
+    s.usada = false
+    s.enviada = false
+    s.cab_van = 0
+    s.fase = 0
+    s.visto = time_ms()
+    net_bg_idle(_LIBRE)
+    s.con = net_bg_open_tls(s.servidor, s.puerto, _ESPERA_ABRIR)
+    return s.con >= 0
+end
+
+# Empieza una petición; si había otra, la deja. false y s.falla si ni siquiera se puede empezar.
+func sitio_pide(s: Sitio, camino: String, tope: Int, fichero: Int) -> Bool
+    sitio_deja(s)
+    s.falla = FALLA_NO
+    s.detalle = ""
+    s.tope = tope
+    s.fichero = fichero
+    s.largo = -1
+    s.van = 0
+    s.cab_van = 0
+    s.sigue = false
+    if s.cab == 0
+        s.cab = buffer_alloc(CABECERA_MAX)
+        if s.cab == 0
+            s.falla = FALLA_MEMORIA
+            return false
+        end
+    end
+    quien = s.servidor
+    if s.puerto != 443
+        quien = quien + ":#{s.puerto}"
+    end
+    s.peticion = "GET " + camino + " HTTP/1.0\r\nHost: " + quien + "\r\nUser-Agent: " + sitio_agente + "\r\nAccept-Encoding: identity\r\nConnection: keep-alive\r\n\r\n"
+    s.estado = SITIO_EN_MARCHA
+    if s.con >= 0
+        # Una que ya está abierta vale si no lleva mucho callada y no ha llegado nada que no se haya pedido.
+        if net_bg_state(s.con) == 4 and net_bg_pending(s.con) == 0 and time_ms() - s.visto < _LIBRE
+            s.usada = true
+            s.enviada = false
+            s.visto = time_ms()
+            return true
+        end
+        _cuelga(s)
+    end
+    if not _llama(s)
+        _falla(s, FALLA_RED, "")
+        return false
+    end
+    return true
+end
+
+# Qué ha pasado con una conexión que no llega a abrirse o se corta. AmiSSL explica en inglés lo de los certificados.
+func _que_falla(s: Sitio) -> Int
+    motivo = net_bg_error(s.con)
+    cual = FALLA_CONTESTA
+    if tls_last_cert(s.servidor) != ""
+        cual = FALLA_CERTIFICADO
+    elif str_contains(motivo, "AmiSSL")
+        cual = FALLA_AMISSL
+    elif str_contains(motivo, "bsdsocket")
+        cual = FALLA_RED
+    elif str_contains(motivo, "servidor")
+        cual = FALLA_NOMBRE
+    elif str_contains(motivo, "negociar TLS") and not str_contains(motivo, "tiempo")
+        cual = FALLA_SEGURA
+    end
+    return _falla(s, cual, motivo)
+end
+
+# Ya se sabe qué viene detrás de la cabecera, que mide `n`. Lo que haya llegado de más es el principio del fichero.
+func _empieza_datos(s: Sitio, n: Int) -> Int
+    if cab_estado == 404
+        return _falla(s, FALLA_NO_ESTA, "404")
+    end
+    if cab_estado != 200
+        return _falla(s, FALLA_NO_ENTIENDO, "#{cab_estado}")
+    end
+    if cab_largo > s.tope
+        return _falla(s, FALLA_GRANDE, "#{cab_largo}")
+    end
+    s.sigue = cab_sigue
+    s.largo = cab_largo
+    if s.fichero == 0
+        s.datos = buffer_alloc(s.largo + 4)
+        if s.datos == 0
+            return _falla(s, FALLA_MEMORIA, "")
+        end
+    end
+    sobra = s.cab_van - n
+    if sobra > s.largo
+        # Más de lo que ha dicho: no se sabe qué es, y esa conexión no se vuelve a usar.
+        sobra = s.largo
+        s.sigue = false
+    end
+    if sobra > 0
+        if s.fichero != 0
+            if file_write(s.fichero, s.cab + n, sobra) != sobra
+                return _falla(s, FALLA_DISCO, "")
+            end
+        else
+            buffer_copy(s.datos, 0, s.cab, n, sobra)
+        end
+    end
+    s.van = sobra
+    return 0
+end
+
+func _acaba(s: Sitio) -> Int
+    s.estado = SITIO_NADA
+    s.fichero = 0
+    s.visto = time_ms()
+    if not s.sigue or net_bg_pending(s.con) > 0
+        _cuelga(s)
+    end
+    return 1
+end
+
+# Cómo va. Hay que llamarla a menudo: cada vez recoge un poco. 1, ha llegado entero; 0, aún no; -1, no ha podido ser.
+func sitio_mira(s: Sitio) -> Int
+    if s.estado != SITIO_EN_MARCHA
+        return -1
+    end
+    e = net_bg_state(s.con)
+    if e != s.fase
+        s.fase = e
+        s.visto = time_ms()
+    end
+    if not s.enviada
+        if e == 4
+            if not net_bg_send(s.con, s.peticion)
+                return _falla(s, FALLA_MEMORIA, "")
+            end
+            s.enviada = true
+            s.visto = time_ms()
+        elif e == 5 or e == 6
+            if s.usada
+                _cuelga(s)
+                if _llama(s)
+                    return 0
+                end
+                return _falla(s, FALLA_RED, "")
+            end
+            return _que_falla(s)
+        elif time_ms() - s.visto > _ESPERA_ABRIR
+            return _falla(s, FALLA_CONTESTA, "")
+        end
+        return 0
+    end
+    vueltas = 0
+    while vueltas < 8
+        vueltas = vueltas + 1
+        n = 0
+        if s.largo < 0
+            n = net_bg_recv(s.con, s.cab + s.cab_van, CABECERA_MAX - s.cab_van)
+            if n > 0
+                s.cab_van = s.cab_van + n
+                k = cab_lee(s.cab, s.cab_van)
+                if k < 0
+                    return _falla(s, FALLA_NO_ENTIENDO, cab_error)
+                end
+                if k > 0 and _empieza_datos(s, k) < 0
+                    return -1
+                end
+            end
+        elif s.van < s.largo
+            quiere = s.largo - s.van
+            if quiere > _TROZO
+                quiere = _TROZO
+            end
+            if s.fichero != 0
+                n = net_bg_recv(s.con, s.cab, quiere)
+                if n > 0 and file_write(s.fichero, s.cab, n) != n
+                    return _falla(s, FALLA_DISCO, "")
+                end
+            else
+                n = net_bg_recv(s.con, s.datos + s.van, quiere)
+            end
+            if n > 0
+                s.van = s.van + n
+            end
+        end
+        if s.largo >= 0 and s.van >= s.largo
+            return _acaba(s)
+        end
+        if n < 0
+            if s.usada and s.largo < 0 and s.cab_van == 0
+                # La colgaron antes de que llegara la petición: se intenta otra vez, con una nueva.
+                _cuelga(s)
+                if _llama(s)
+                    return 0
+                end
+                return _falla(s, FALLA_RED, "")
+            end
+            if s.largo < 0 and s.cab_van == 0
+                return _falla(s, FALLA_CONTESTA, net_bg_error(s.con))
+            end
+            return _falla(s, FALLA_CORTADO, net_bg_error(s.con))
+        end
+        if n == 0
+            if (s.cab_van > 0 or s.largo >= 0) and time_ms() - s.visto > _ESPERA_SIGUE
+                return _falla(s, FALLA_CORTADO, "")
+            end
+            if time_ms() - s.visto > _ESPERA
+                return _falla(s, FALLA_CONTESTA, "")
+            end
+            return 0
+        end
+        s.visto = time_ms()
+    end
+    return 0
+end
+
+# Lo que ha llegado a memoria, como texto.
+func sitio_texto(s: Sitio) -> String
+    if s.datos == 0 or s.van <= 0
+        return ""
+    end
+    return str_from_buffer(s.datos, 0, s.van)
+end
+
+func sitio_ocupado(s: Sitio) -> Bool
+    return s.estado == SITIO_EN_MARCHA
+end
+
+# En qué anda: 1, llamando; 2, comprobando el certificado; 3, bajando.
+func sitio_fase(s: Sitio) -> Int
+    if s.enviada
+        return 3
+    end
+    if s.con >= 0 and net_bg_state(s.con) == 3
+        return 2
+    end
+    return 1
+end

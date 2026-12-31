@@ -134,6 +134,8 @@ func _hace(orden: String)
         end
     elif verbo == "GETERROR"
         _bien(_error)
+    elif verbo == "GETWEB"
+        _bien(aviso_web)
     elif verbo == "VERSION"
         _bien(program_version())
     elif verbo == "SHOW" or verbo == "HIDE"

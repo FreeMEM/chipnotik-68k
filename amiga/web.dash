@@ -1,0 +1,644 @@
+# La web de Chipnotik: busca en ella, baja una canción de Modland y dice cuáles se han escuchado. No pinta nada: la ventana
+# mira lo que cambia aquí (web_tanda, web_van_filtros, web_dice), igual que hace con la lista.
+#
+# No se conecta a nada hasta web_entra(). Después hay que llamar a menudo a web_mira(): hace un poco cada vez y vuelve.
+#
+# Lo bajado va a su cajón (web_cajon) con las carpetas de Modland, nunca encima de otro fichero: llega con un nombre
+# provisional y, cuando está entero y se ve que es una canción, se le pone el suyo. Se lee como datos; nada se ejecuta.
+import "aviso.dash"
+import "exec.dash"
+import "paula.dash"
+import "tocador.dash"
+import "../musica/lista.dash"
+import "../musica/motor.dash"
+import "../musica/textos.dash"
+import "../red/http.dash"
+import "../red/lectura.dash"
+import "../red/nombres.dash"
+import "../red/sitio.dash"
+
+const _WEB = "chipnotik.freemem.space"
+const _ARCHIVO = "modland.com"
+const _PROVISIONAL = "Chipnotik-bajando"
+
+# Lo más que puede ocupar cada cosa. En la memoria chip no caben más de 2 MB, y en un módulo casi todo son muestras.
+const _TOPE_TEXTO = 65536
+const _TOPE_FICHA = 262144
+const _TOPE_CANCION = 4194304
+# El archivo de Modland es de todos: entre una canción y otra, un respiro.
+const _RESPIRO = 2000
+# Lo que hay que escuchar para que cuente.
+const _OIDA = 30
+const _PAGINAS_MAX = 40
+
+# Los formatos que se saben tocar, con el nombre que les da Modland.
+const _FORMATOS = "Protracker,Soundtracker,AHX,SoundFX,Future Composer 1.3,Future Composer 1.4,OctaMED MMD0,OctaMED MMD1,OctaMED MMD2,OctaMED MMD3"
+
+# Las canciones que han llegado, y cuántas hay en total. web_tanda cambia cuando la lista empieza de nuevo.
+var web_piezas: [Pieza] = []
+var web_total: Int = 0
+var web_tanda: Int = 0
+var web_filtros: [Filtro] = []
+var web_elegidos: [Int] = []
+var web_van_filtros: Int = 0
+# Lo que hay que decirle a la persona, en una línea. Y si no se ha podido entrar, la explicación entera.
+var web_dice: String = ""
+var web_explica: String = ""
+
+# Si se está bajando una, y si acaba de llegar (su fichero está en web_ruta) o de fallar. Quien lo atienda, lo apaga.
+var web_bajando: Bool = false
+var web_llego: Bool = false
+var web_fallo: Bool = false
+var web_ruta: String = ""
+# La última que se ha pedido, por su sitio en web_piezas desde 0; -1 si esa ya no es la lista en la que estaba.
+var web_va: Int = -1
+
+var _web: Sitio = Sitio()
+var _archivo: Sitio = Sitio()
+var _dentro: Bool = false
+
+# Qué se le está pidiendo a la web.
+const _NADA = 0
+const _LISTA = 1
+const _FILTROS = 2
+const _FICHA = 3
+const _AVISO = 4
+var _pide: Int = _NADA
+var _quiere_filtros: Bool = false
+var _quiere_lista: Bool = false
+var _quiere_ficha: Bool = false
+var _busca: String = ""
+var _pagina: Int = 0
+var _formatos_lista: [String] = []
+
+# De la que se baja: su número, su título, dónde irá y dónde está en Modland.
+var _id: Int = 0
+var _titulo: String = ""
+var _destino: String = ""
+var _camino: String = ""
+var _salida: Int = 0
+var _solto: Int = 0
+
+# Las que han llegado hoy: sus ficheros y sus números, a la par. Es lo que permite saber que lo que suena es de la web.
+var _rutas: [String] = []
+var _ids: [Int] = []
+var _van: Int = -1
+var _avisar: Int = 0
+
+func _di(texto: String)
+    web_dice = texto
+    if texto != ""
+        aviso_web = texto
+    end
+end
+
+# El cajón donde se guarda lo que llega.
+func web_cajon() -> String
+    c = env_get("Chipnotik/cajon")
+    if c == "" or c.length > 100
+        c = "PROGDIR:Modland"
+    end
+    return c
+end
+
+func web_pon_cajon(ruta: String) -> Bool
+    return env_set("Chipnotik/cajon", ruta, true)
+end
+
+# Lo que falta para poder entrar en la web, o "".
+func web_falta() -> String
+    if library_version("bsdsocket.library") < 0
+        return tr(200, "Para la música de la web hace falta tener abierta la conexión a internet (Roadshow, AmiTCP o Miami).")
+    end
+    if library_version("amisslmaster.library") < 5
+        return web_falta_amissl()
+    end
+    return ""
+end
+
+func web_falta_amissl() -> String
+    return tr(201, "Para la música de la web hace falta AmiSSL 5: está en Aminet, en util/libs. Lo demás funciona sin él.")
+end
+
+func web_dentro() -> Bool
+    return _dentro
+end
+
+func web_ocupada() -> Bool
+    return _dentro and (sitio_ocupado(_web) or sitio_ocupado(_archivo) or _quiere_lista or _quiere_filtros or web_bajando)
+end
+
+# La primera vez que alguien quiere ver la web. false si aquí no se puede, y en web_explica, por qué.
+func web_entra() -> Bool
+    if _dentro
+        return true
+    end
+    falta = web_falta()
+    if falta != ""
+        web_explica = falta
+        aviso_web = falta
+        return false
+    end
+    # Para las pruebas, o para una web propia: "servidor:puerto", en el Shell o en el icono. También por https.
+    w = lee_servidor(tooltype("WEB", ""))
+    if w != ""
+        sitio_es(_web, w, lee_puerto)
+    else
+        sitio_es(_web, _WEB, 443)
+    end
+    w = lee_servidor(tooltype("ARCHIVO", ""))
+    if w != ""
+        sitio_es(_archivo, w, lee_puerto)
+    else
+        sitio_es(_archivo, _ARCHIVO, 443)
+    end
+    sitio_agente = str_replace(program_version(), " ", "/") + " (AmigaOS 68k)"
+    _formatos_lista = str_split(_FORMATOS, ",")
+    _dentro = true
+    _quiere_filtros = true
+    _quiere_lista = true
+    return true
+end
+
+# Empieza la lista de nuevo con esas palabras.
+func web_busca(palabras: String)
+    if not _dentro
+        return
+    end
+    _busca = str_trim(palabras)
+    _pagina = 0
+    if web_filtros.length == 0
+        _quiere_filtros = true
+    end
+    _quiere_lista = true
+    if _pide == _LISTA
+        sitio_deja(_web)
+        _pide = _NADA
+    end
+end
+
+# Elige el valor `cual` del filtro `filtro`, los dos desde 0.
+func web_elige(filtro: Int, cual: Int)
+    if filtro < 0 or filtro >= web_filtros.length or cual < 0 or cual >= web_filtros[filtro].valores.length
+        return
+    end
+    if web_elegidos[filtro] != cual
+        web_elegidos[filtro] = cual
+        web_busca(_busca)
+    end
+end
+
+func web_hay_mas() -> Bool
+    return _dentro and _pagina > 0 and _pagina < _PAGINAS_MAX and web_piezas.length < web_total and web_piezas.length < LISTA_MAX
+end
+
+# Pide la página siguiente. false si no la hay o ya está pedida.
+func web_mas() -> Bool
+    if not web_hay_mas() or _quiere_lista or _pide == _LISTA
+        return false
+    end
+    _quiere_lista = true
+    return true
+end
+
+func web_se_toca(formato: String) -> Bool
+    return formato in _formatos_lista
+end
+
+func _camino_lista() -> String
+    c = "/api/escritorio/canciones?p=#{_pagina + 1}&maquina=amiga&formatos=" + lee_escapa(_FORMATOS, false)
+    if _busca != ""
+        c = c + "&q=" + lee_escapa(latin1_to_utf8(_busca), false)
+    end
+    i = 0
+    while i < web_filtros.length
+        v = web_filtros[i].valores[web_elegidos[i]]
+        if v != ""
+            c = c + "&" + web_filtros[i].clave + "=" + lee_escapa(v, false)
+        end
+        i = i + 1
+    end
+    return c
+end
+
+func _motivo(s: Sitio) -> String
+    f = s.falla
+    if f == FALLA_AMISSL
+        return tr(202, "no se puede usar AmiSSL: hace falta la versión 5")
+    elif f == FALLA_RED
+        return tr(203, "no hay conexión a internet")
+    elif f == FALLA_NOMBRE
+        return tr(204, "no se encuentra %1: ¿hay conexión?")
+    elif f == FALLA_CERTIFICADO
+        return tr(205, "no se puede comprobar el certificado de %1")
+    elif f == FALLA_SEGURA
+        return tr(221, "no hay manera de hablar con %1 en secreto")
+    elif f == FALLA_NO_ESTA
+        return tr(206, "%1 dice que eso no está")
+    elif f == FALLA_NO_ENTIENDO
+        return tr(207, "%1 ha contestado algo que no se entiende")
+    elif f == FALLA_GRANDE
+        return tr(208, "lo que manda %1 es demasiado grande")
+    elif f == FALLA_CORTADO
+        return tr(209, "se ha cortado a medias")
+    elif f == FALLA_DISCO
+        return tr(210, "no se puede escribir en el disco")
+    elif f == FALLA_MEMORIA
+        return txt_memoria()
+    end
+    return tr(211, "%1 no contesta")
+end
+
+func _di_motivo(s: Sitio)
+    _di(hueco(_motivo(s), s.servidor))
+    web_explica = web_dice
+    if s.falla == FALLA_CERTIFICADO
+        web_explica = web_dice + ". " + tr(220, "No se conecta a nadie que no lo pueda demostrar. Lo más corriente es que la fecha del Amiga esté mal, o que AmiSSL sea antiguo.")
+        if s.detalle != ""
+            web_explica = web_explica + " (" + lee_texto(s.detalle) + ")"
+        end
+    elif s.falla == FALLA_AMISSL
+        web_explica = web_falta_amissl()
+    end
+end
+
+# ---- Bajar una canción
+
+func _borra_provisional()
+    if _salida != 0
+        file_close(_salida)
+        _salida = 0
+        file_delete(cajon_de(_destino) + _PROVISIONAL)
+    end
+end
+
+# El cajón de una ruta, con su "/" o sus ":".
+func cajon_de(ruta: String) -> String
+    i = ruta.length - 1
+    while i >= 0
+        c = str_code(ruta, i)
+        if c == 47 or c == 58
+            return ruta[:i + 1]
+        end
+        i = i - 1
+    end
+    return ""
+end
+
+func _no_baja(motivo: String)
+    sitio_deja(_archivo)
+    _borra_provisional()
+    web_bajando = false
+    _quiere_ficha = false
+    _camino = ""
+    _solto = time_ms()
+    web_fallo = true
+    _di(motivo)
+end
+
+# Deja lo que se estuviera bajando.
+func web_deja_de_bajar()
+    if web_bajando
+        if _pide == _FICHA
+            sitio_deja(_web)
+            _pide = _NADA
+        end
+        _no_baja("")
+        web_fallo = false
+    end
+end
+
+func _llego(ruta: String)
+    if not (ruta in _rutas) and _rutas.length < LISTA_MAX
+        _rutas.push(ruta)
+        _ids.push(_id)
+    end
+    web_ruta = ruta
+    web_llego = true
+    web_bajando = false
+    _di("")
+end
+
+# La siguiente a la última que se pidió, saltando las que no se saben tocar. false si no hay más.
+func web_baja_otra() -> Bool
+    n = web_va + 1
+    while web_va >= 0 and n < web_piezas.length
+        if web_se_toca(web_piezas[n].formato)
+            return web_baja(n)
+        end
+        n = n + 1
+    end
+    return false
+end
+
+# Baja la canción que está en ese sitio de la lista, desde 0. Al llegar, web_llego.
+func web_baja(n: Int) -> Bool
+    if not _dentro or n < 0 or n >= web_piezas.length
+        return false
+    end
+    if not web_se_toca(web_piezas[n].formato)
+        _di(hueco(tr(212, "Chipnotik no sabe tocar aún las canciones de %1"), web_piezas[n].formato))
+        return false
+    end
+    web_deja_de_bajar()
+    web_llego = false
+    web_fallo = false
+    web_bajando = true
+    web_va = n
+    _id = web_piezas[n].id
+    _titulo = web_piezas[n].titulo
+    # Si ya vino hoy, no hay que preguntar nada.
+    i = 0
+    while i < _ids.length
+        if _ids[i] == _id and file_size(_rutas[i]) > 0
+            _llego(_rutas[i])
+            return true
+        end
+        i = i + 1
+    end
+    _quiere_ficha = true
+    _di(hueco(tr(213, "Bajando %1..."), _titulo))
+    return true
+end
+
+func _firma() -> String
+    return "Chipnotik #{_id}"
+end
+
+# Hace los cajones que falten hasta ese fichero.
+func _haz_cajones(ruta: String)
+    i = 0
+    while i < ruta.length
+        c = str_code(ruta, i)
+        if c == 47 and not file_exists(ruta[:i])
+            dir_create(ruta[:i])
+        end
+        i = i + 1
+    end
+end
+
+# Con el nombre de la canción, mira si ya está en el disco y, si no, la pide.
+func _tengo_ficha(texto: String)
+    f = lee_ficha(texto)
+    corta = nombre_ruta(f.carpeta, f.fichero, _id, false)
+    if corta == ""
+        _no_baja(hueco(_motivo_raro(), _web.servidor))
+        return
+    end
+    base = web_cajon()
+    if not str_ends(base, ":") and not str_ends(base, "/")
+        base = base + "/"
+    end
+    _destino = base + corta
+    if file_exists(_destino)
+        if file_comment(_destino) == _firma()
+            _llego(_destino)
+            return
+        end
+        # Ese sitio es de otro fichero: a esta se le pone su número detrás.
+        _destino = base + nombre_ruta(f.carpeta, f.fichero, _id, true)
+        if file_exists(_destino)
+            _llego(_destino)
+            return
+        end
+    end
+    if _destino.length > 230
+        _no_baja(tr(210, "no se puede escribir en el disco"))
+        return
+    end
+    _camino = "/pub/modules/" + lee_escapa(f.carpeta + "/" + f.fichero, true)
+end
+
+func _motivo_raro() -> String
+    return tr(207, "%1 ha contestado algo que no se entiende")
+end
+
+# Empieza a pedírsela a Modland, cuando haya pasado un rato desde la última.
+func _pide_cancion()
+    if _solto != 0 and time_ms() - _solto < _RESPIRO
+        return
+    end
+    camino = _camino
+    _camino = ""
+    _haz_cajones(_destino)
+    _salida = file_open(cajon_de(_destino) + _PROVISIONAL, 1006)
+    if _salida == 0
+        _no_baja(hueco(tr(214, "no se puede escribir en %1"), web_cajon()))
+        return
+    end
+    if not sitio_pide(_archivo, camino, _TOPE_CANCION, _salida)
+        _no_baja(hueco(_motivo(_archivo), _archivo.servidor))
+    end
+end
+
+# Ha llegado entera. Solo se queda si es una canción que se sepa abrir.
+func _guarda()
+    provisional = cajon_de(_destino) + _PROVISIONAL
+    file_close(_salida)
+    _salida = 0
+    _solto = time_ms()
+    motivo = mod_mira(provisional)
+    if motivo != ""
+        file_delete(provisional)
+        _no_baja(_titulo + ": " + motivo)
+        return
+    end
+    # Rename no pisa nada: si ya hay uno con ese nombre, falla.
+    if not file_rename(provisional, _destino)
+        file_delete(provisional)
+        _no_baja(hueco(tr(214, "no se puede escribir en %1"), web_cajon()))
+        return
+    end
+    file_set_comment(_destino, _firma())
+    _llego(_destino)
+end
+
+func _mira_archivo()
+    if _camino != ""
+        _pide_cancion()
+        return
+    end
+    if not sitio_ocupado(_archivo)
+        return
+    end
+    r = sitio_mira(_archivo)
+    if r > 0
+        _guarda()
+    elif r < 0
+        _no_baja(hueco(_motivo(_archivo), _archivo.servidor))
+    end
+end
+
+# ---- Las listas
+
+# Cuántas se ven y cuántas hay. La web no cuenta más allá de diez mil.
+func web_cuantas() -> String
+    if web_total > 10000
+        return hueco(tr(165, "%1 canciones, de más de 10.000"), "#{web_piezas.length}")
+    end
+    return hueco2(tr(162, "%1 de %2 canciones"), "#{web_piezas.length}", "#{web_total}")
+end
+
+func _tengo_lista(texto: String)
+    l = lee_lista(texto)
+    web_total = lee_total
+    if _pagina == 0
+        web_piezas.clear()
+        web_tanda = web_tanda + 1
+        web_va = -1
+    end
+    web_explica = ""
+    _pagina = _pagina + 1
+    for x in l
+        if web_piezas.length < LISTA_MAX
+            web_piezas.push(x)
+        end
+    end
+    if l.length == 0
+        web_total = web_piezas.length
+    end
+    if web_piezas.length == 0
+        _di(tr(215, "No hay ninguna que se llame así"))
+        web_explica = web_dice
+    elif not web_bajando
+        _di("")
+        aviso_web = web_cuantas()
+    end
+end
+
+func _tengo_filtros(texto: String)
+    web_filtros.clear()
+    web_elegidos.clear()
+    for f in lee_filtros(texto)
+        # La máquina es esta.
+        if f.clave != "maquina" and f.valores.length > 1
+            web_filtros.push(f)
+            web_elegidos.push(0)
+        end
+    end
+    web_van_filtros = web_van_filtros + 1
+end
+
+func _mira_web()
+    if _pide != _NADA
+        r = sitio_mira(_web)
+        if r == 0
+            return
+        end
+        que = _pide
+        _pide = _NADA
+        texto = ""
+        if r > 0 and que != _AVISO
+            texto = sitio_texto(_web)
+        end
+        sitio_deja(_web)
+        if r < 0
+            if que == _LISTA
+                _di_motivo(_web)
+                # Si la primera no llega, se entra otra vez al volver a buscar.
+            elif que == _FICHA
+                _no_baja(hueco(_motivo(_web), _web.servidor))
+            end
+            return
+        end
+        if que == _LISTA
+            _tengo_lista(texto)
+        elif que == _FILTROS
+            _tengo_filtros(texto)
+        elif que == _FICHA
+            _tengo_ficha(texto)
+        end
+        return
+    end
+    # Lo que la persona espera va delante.
+    camino = ""
+    tope = _TOPE_TEXTO
+    if _quiere_ficha
+        _quiere_ficha = false
+        _pide = _FICHA
+        tope = _TOPE_FICHA
+        camino = "/api/escritorio/c/#{_id}?sola=1"
+    elif _quiere_filtros
+        _quiere_filtros = false
+        _pide = _FILTROS
+        camino = "/api/escritorio/filtros/canciones?idioma=" + tr(216, "es") + "&formatos=" + lee_escapa(_FORMATOS, false)
+    elif _quiere_lista
+        _quiere_lista = false
+        _pide = _LISTA
+        camino = _camino_lista()
+    elif _avisar != 0
+        _pide = _AVISO
+        camino = "/api/escritorio/oida/#{_avisar}"
+        _avisar = 0
+    else
+        return
+    end
+    if not sitio_pide(_web, camino, tope, 0)
+        que = _pide
+        _pide = _NADA
+        if que == _FICHA
+            _no_baja(hueco(_motivo(_web), _web.servidor))
+        elif que == _LISTA
+            _di_motivo(_web)
+        end
+    end
+end
+
+# Al medio minuto de escuchar una de la web se le dice cuál, para que la cuente: solo su número.
+func _mira_oida()
+    if _van == toca_van or toca_estado() != SONANDO or paula_segundos < _OIDA
+        return
+    end
+    _van = toca_van
+    suena = toca_ruta()
+    i = 0
+    while i < _rutas.length
+        if _rutas[i] == suena
+            _avisar = _ids[i]
+        end
+        i = i + 1
+    end
+end
+
+func web_mira()
+    if not _dentro
+        return
+    end
+    _mira_oida()
+    _mira_web()
+    _mira_archivo()
+end
+
+# En qué anda, para enseñarlo mientras no haya otra cosa que decir; "" si está quieta.
+func web_como_va() -> String
+    if sitio_ocupado(_archivo) and _archivo.largo > 100
+        return hueco(tr(213, "Bajando %1..."), _titulo) + " #{_archivo.van / (_archivo.largo / 100)} %"
+    end
+    if sitio_ocupado(_archivo)
+        return _fase(_archivo)
+    end
+    if sitio_ocupado(_web) and _pide != _AVISO
+        return _fase(_web)
+    end
+    return ""
+end
+
+func _fase(s: Sitio) -> String
+    f = sitio_fase(s)
+    if f == 1
+        return hueco(tr(217, "Llamando a %1..."), s.servidor)
+    elif f == 2
+        return hueco(tr(218, "Comprobando que es %1..."), s.servidor)
+    end
+    return hueco(tr(219, "Esperando a %1..."), s.servidor)
+end
+
+func web_cierra()
+    if _dentro
+        web_deja_de_bajar()
+        sitio_cierra(_web)
+        sitio_cierra(_archivo)
+        _dentro = false
+        net_bg_stop()
+    end
+end

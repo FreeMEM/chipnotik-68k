@@ -1,0 +1,128 @@
+# Lee lo que un servidor contesta antes del fichero: el estado, lo que mide y si la conexión puede seguir. No toca la red ni
+# reserva nada, así que se prueba en el PC con respuestas inventadas (pruebas/respuestas.dash).
+#
+#     n = cab_lee(memoria, bytes)      # 0, aún no está entera; -1, no vale (cab_error); si no, lo que ocupa
+#     if n > 0 and cab_estado == 200   # detrás van cab_largo bytes
+#
+# Es estricta a propósito. Se pide en HTTP/1.0 y sin comprimir, así que todo lo que venga en trozos, comprimido o sin decir
+# cuánto mide se rechaza: no hay que descomprimir ni adivinar nada que haya escrito otro. Y no se sigue a ningún otro sitio.
+
+# Lo más que puede ocupar lo de antes del fichero.
+const CABECERA_MAX = 8192
+# Ningún fichero que se pida llega a esto.
+const _CIFRAS = 9
+
+var cab_estado: Int = 0
+var cab_largo: Int = -1
+# Si después de esta se puede pedir otra cosa por la misma conexión.
+var cab_sigue: Bool = false
+var cab_error: String = ""
+
+# Un trozo de esa memoria como texto, sin letras grandes ni espacios alrededor.
+func _llano(memoria: Int, de: Int, a: Int) -> String
+    return str_lower(str_trim(str_from_buffer(memoria, de, a - de)))
+end
+
+# Un número sin signo ni nada alrededor, o -1.
+func cab_numero(texto: String) -> Int
+    if texto.length == 0 or texto.length > _CIFRAS
+        return -1
+    end
+    n = 0
+    i = 0
+    while i < texto.length
+        c = str_code(texto, i)
+        if c < 48 or c > 57
+            return -1
+        end
+        n = n * 10 + c - 48
+        i = i + 1
+    end
+    return n
+end
+
+func _mal(motivo: String) -> Int
+    cab_error = motivo
+    return -1
+end
+
+func cab_lee(memoria: Int, bytes: Int) -> Int
+    cab_estado = 0
+    cab_largo = -1
+    cab_sigue = false
+    cab_error = ""
+    if bytes < 5
+        return 0
+    end
+    if not buffer_equals(memoria, 0, 5, "HTTP/")
+        return _mal("no es HTTP")
+    end
+    tope = bytes
+    if tope > CABECERA_MAX
+        tope = CABECERA_MAX
+    end
+    # La línea vacía que la cierra.
+    fin = -1
+    i = 3
+    while i < tope and fin < 0
+        if buffer_get_byte(memoria, i) == 10 and buffer_get_byte(memoria, i - 1) == 13 and buffer_get_byte(memoria, i - 2) == 10 and buffer_get_byte(memoria, i - 3) == 13
+            fin = i + 1
+        end
+        i = i + 1
+    end
+    if fin < 0
+        if bytes >= CABECERA_MAX
+            return _mal("la cabecera es demasiado grande")
+        end
+        return 0
+    end
+    # "HTTP/1.1 200 OK"
+    if fin < 16 or not buffer_equals(memoria, 0, 7, "HTTP/1.") or buffer_get_byte(memoria, 8) != 32
+        return _mal("el estado no se entiende")
+    end
+    cab_estado = cab_numero(_llano(memoria, 9, 12))
+    if cab_estado < 100 or buffer_get_byte(memoria, 12) > 32
+        return _mal("el estado no se entiende")
+    end
+    # Las demás líneas: "Nombre: valor".
+    linea = 0
+    i = 0
+    while i < fin - 2
+        if buffer_get_byte(memoria, i) == 10
+            linea = i + 1
+            dos = -1
+            i = linea
+            while i < fin and buffer_get_byte(memoria, i) != 10
+                if dos < 0 and buffer_get_byte(memoria, i) == 58
+                    dos = i
+                end
+                i = i + 1
+            end
+            # Los nombres que importan no pasan de 17 letras.
+            if dos > linea and dos - linea <= 17
+                nombre = _llano(memoria, linea, dos)
+                if nombre == "content-length"
+                    n = cab_numero(_llano(memoria, dos + 1, i))
+                    if n < 0 or (cab_largo >= 0 and n != cab_largo)
+                        return _mal("no se entiende lo que mide")
+                    end
+                    cab_largo = n
+                elif nombre == "transfer-encoding"
+                    return _mal("viene en trozos")
+                elif nombre == "content-encoding"
+                    if _llano(memoria, dos + 1, i) != "identity"
+                        return _mal("viene comprimido")
+                    end
+                elif nombre == "connection"
+                    cab_sigue = _llano(memoria, dos + 1, i) == "keep-alive"
+                end
+            end
+        else
+            i = i + 1
+        end
+    end
+    if cab_estado == 200 and cab_largo < 0
+        return _mal("no dice lo que mide")
+    end
+    return fin
+end

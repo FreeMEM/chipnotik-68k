@@ -25,6 +25,7 @@ var toca_mide: Bool = false
 var toca_van: Int = 0
 
 var _estado: Int = PARADO
+var _ruta: String = ""
 var _chip: Int = 0
 var _chip_bytes: Int = 0
 var _empezo: Int = 0
@@ -88,6 +89,14 @@ func toca_mira_repite()
     paula_repite = toca_repite and lista_total() == 1
 end
 
+# El fichero que suena, o "".
+func toca_ruta() -> String
+    if _estado == PARADO
+        return ""
+    end
+    return _ruta
+end
+
 # Toca desde el principio la canción de la lista por la que va. Si no puede, da false y deja el motivo en toca_error. Un
 # fichero que no vale no para lo que suena.
 func toca_esta() -> Bool
@@ -125,6 +134,7 @@ func toca_esta() -> Bool
     _empezo = time_ms()
     _tardo = _empezo - _tardo
     _estado = SONANDO
+    _ruta = ruta
     toca_van = toca_van + 1
     cuenta(mod_titulo + " (" + mod_firma + ", " + hueco(tr(92, "%1 posiciones"), "#{mod_ordenes}") + ")")
     if mod_aviso != ""

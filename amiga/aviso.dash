@@ -6,6 +6,9 @@ var aviso_texto: String = ""
 # Cuántos van, para saber si hay uno nuevo.
 var aviso_van: Int = 0
 
+# Lo último que ha dicho la parte de la web, para quien lo pida por ARexx.
+var aviso_web: String = ""
+
 # Algo que ha ido mal, o que la persona tiene que saber.
 func avisa(texto: String)
     if not aviso_calla

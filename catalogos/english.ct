@@ -284,3 +284,99 @@ Choose a song, or a whole drawer
 MSG_155
 %1 of %2
 ; %1 de %2
+MSG_156
+Drawer for songs from the web...
+; Cajón para lo de la web...
+MSG_157
+Your music|On the web
+; Tu música|En la web
+MSG_158
+Sea_rch
+; _Buscar
+MSG_159
+M_ore
+; _Más
+MSG_160
+Double-click to download a song and play it. It stays in your list and on your disk.
+; Doble clic para bajar una canción y tocarla. Se queda en tu lista y en tu disco.
+MSG_161
+can't be played here
+; no suena aquí
+MSG_162
+%1 of %2 songs
+; %1 de %2 canciones
+MSG_163
+Which drawer should the songs from the web go in?
+; ¿En qué cajón se guardan las canciones de la web?
+MSG_164
+That isn't a drawer
+; Eso no es un cajón
+MSG_165
+%1 songs, out of more than 10,000
+; %1 canciones, de más de 10.000
+MSG_200
+Music from the web needs an open internet connection (Roadshow, AmiTCP or Miami).
+; Para la música de la web hace falta tener abierta la conexión a internet (Roadshow, AmiTCP o Miami).
+MSG_201
+Music from the web needs AmiSSL 5: it's on Aminet, in util/libs. Everything else works without it.
+; Para la música de la web hace falta AmiSSL 5: está en Aminet, en util/libs. Lo demás funciona sin él.
+MSG_202
+AmiSSL can't be used: version 5 is needed
+; no se puede usar AmiSSL: hace falta la versión 5
+MSG_203
+there is no internet connection
+; no hay conexión a internet
+MSG_204
+%1 can't be found: are you online?
+; no se encuentra %1: ¿hay conexión?
+MSG_205
+the certificate of %1 can't be verified
+; no se puede comprobar el certificado de %1
+MSG_206
+%1 says that isn't there
+; %1 dice que eso no está
+MSG_207
+%1 answered something that makes no sense
+; %1 ha contestado algo que no se entiende
+MSG_208
+what %1 is sending is too big
+; lo que manda %1 es demasiado grande
+MSG_209
+it was cut off halfway
+; se ha cortado a medias
+MSG_210
+can't write to the disk
+; no se puede escribir en el disco
+MSG_211
+%1 doesn't answer
+; %1 no contesta
+MSG_212
+Chipnotik can't play %1 songs yet
+; Chipnotik no sabe tocar aún las canciones de %1
+MSG_213
+Downloading %1...
+; Bajando %1...
+MSG_214
+can't write to %1
+; no se puede escribir en %1
+MSG_215
+There is none with that name
+; No hay ninguna que se llame así
+MSG_216
+en
+; es
+MSG_217
+Calling %1...
+; Llamando a %1...
+MSG_218
+Checking that it's really %1...
+; Comprobando que es %1...
+MSG_219
+Waiting for %1...
+; Esperando a %1...
+MSG_220
+Chipnotik doesn't connect to anyone who can't prove who they are. Most often the Amiga's date is wrong, or AmiSSL is old.
+; No se conecta a nadie que no lo pueda demostrar. Lo más corriente es que la fecha del Amiga esté mal, o que AmiSSL sea antiguo.
+MSG_221
+there is no secure way to talk to %1
+; no hay manera de hablar con %1 en secreto

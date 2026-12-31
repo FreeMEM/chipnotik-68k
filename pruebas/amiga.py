@@ -8,7 +8,9 @@ Se apoya en tools/emu_run.py de Dash (DASH dice dónde está), que necesita sus 
 DASH_KICKSTART_A500 y DASH_EMU_SYS. Los programas ya van compilados; los ficheros quedan en el disco del que arrancan.
 Con --graba, la salida de sonido del emulador va a un fichero en vez de a los altavoces.
 
-Las máquinas "mui" y "mui32" llevan MUI, para la ventana: quieren DASH_EMU_SYS_MUI y DASH_EMU_SYS_32_MUI.
+Las máquinas "mui" y "mui32" llevan MUI, para la ventana: quieren DASH_EMU_SYS_MUI y DASH_EMU_SYS_32_MUI. "muired" tiene
+además la red del PC, sin AmiSSL. "muissl" lleva también AmiSSL: quiere DASH_EMU_SYS_MUISSL, un sistema con MUI al que se le haya pasado
+tools/emu_sys_amissl.sh de Dash, que le pone también la autoridad de las pruebas.
 
 La máquina "coffin" es un CoffinOS entero en Amiberry (68040 con JIT, tarjeta gráfica, MUI): tools/coffin de Dash. Con
 "coffin-fsuae", el mismo sistema en FS-UAE. Quieren DASH_KICKSTART_32 y DASH_EMU_DISK_COFFIN, y arranca siempre una copia del disco, que se tira al acabar.
@@ -39,12 +41,16 @@ MAQUINAS = {
     # Con MUI y sitio de sobra, para la ventana. El segundo, con AmigaOS 3.2 y su Workbench.
     "mui": ("DASH_KICKSTART", "A1200", ""),
     "mui32": ("DASH_KICKSTART_32", "A1200", ""),
+    # Con AmiSSL además, y la red del PC.
+    "muissl": ("DASH_KICKSTART", "A1200", "bsdsocket_library = 1\n"),
+    "muired": ("DASH_KICKSTART", "A1200", "bsdsocket_library = 1\n"),
     "coffin-fsuae": ("DASH_KICKSTART_32", "A1200", emu_run.COFFIN_CONFIG),
 }
 
 
 # De dónde salen los ficheros del sistema, si no es DASH_EMU_SYS, y si arranca el Workbench.
-SISTEMAS = {"mui": ("DASH_EMU_SYS_MUI", False), "mui32": ("DASH_EMU_SYS_32_MUI", True)}
+SISTEMAS = {"mui": ("DASH_EMU_SYS_MUI", False), "mui32": ("DASH_EMU_SYS_32_MUI", True),
+            "muired": ("DASH_EMU_SYS_MUI", False), "muissl": ("DASH_EMU_SYS_MUISSL", False)}
 
 
 def corre(ordenes, ficheros=(), maquina="a1200", graba=None, tope=60.0, fondo=(), guarda=None, foto=None):
