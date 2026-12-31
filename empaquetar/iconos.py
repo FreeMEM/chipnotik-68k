@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Los iconos del paquete: el cajón, el programa y los textos.
+"""Los iconos del paquete: el cajón, el programa, los textos y, si está, el instalador.
 
     empaquetar/iconos.py CAJON          # CAJON es build/paquete/Chipnotik: escribe los de dentro y, al lado, el suyo
     empaquetar/iconos.py --lamina x.png # cómo se ven
@@ -15,7 +15,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(os.environ["DASH"]) / "tools"))
 from iconos_color import poner  # noqa: E402
-from iconos_wb import AZUL, BLANCO, GRIS, NEGRO, WBDRAWER, WBPROJECT, WBTOOL, Lienzo, cajon, documento, info  # noqa: E402
+from iconos_wb import AZUL, BLANCO, GRIS, NEGRO, WBDRAWER, WBPROJECT, WBTOOL, Lienzo, cajon, documento, info, instalador  # noqa: E402
 
 AQUI = Path(__file__).resolve().parent
 # El chip con su espiral. Los puntos se han contado algo más altos que anchos: entre una pantalla de 640x256 y una cuadrada.
@@ -55,9 +55,9 @@ def main() -> None:
         from PIL import Image
 
         from iconos_color import elegido, normal
-        r = Image.new("RGBA", (460, 170), (149, 149, 149, 255))
+        r = Image.new("RGBA", (610, 170), (149, 149, 149, 255))
         colores = {GRIS: (149, 149, 149), NEGRO: (0, 0, 0), BLANCO: (255, 255, 255), AZUL: (59, 103, 162)}
-        for n, (svg, l) in enumerate((("cajon", cajon()), ("chipnotik", chip()), ("texto", documento()))):
+        for n, (svg, l) in enumerate((("cajon", cajon()), ("chipnotik", chip()), ("texto", documento()), ("instalar", instalador()))):
             r.alpha_composite(normal(AQUI / f"{svg}.svg"), (10 + n * 150, 8))
             r.alpha_composite(elegido(AQUI / f"{svg}.svg"), (80 + n * 150, 8))
             for y, fila in enumerate(l.p):
@@ -71,6 +71,9 @@ def main() -> None:
     poner(dentro / "Chipnotik.info", info(chip(), WBTOOL, pila=16384), AQUI / "chipnotik.svg", 0, 0, False)
     for n, t in enumerate(("README", "LEEME")):
         poner(dentro / f"{t}.info", info(documento(), WBPROJECT, herramienta="SYS:Utilities/MultiView"), AQUI / "texto.svg", 1 + n, 0, False)
+    if (dentro / "Instalar").exists():
+        poner(dentro / "Instalar.info", info(instalador(), WBPROJECT, herramienta="Installer", tooltypes=["APPNAME=Chipnotik", "MINUSER=AVERAGE", "DEFUSER=AVERAGE"]),
+              AQUI / "instalar.svg", 0, 1, False)
 
 
 if __name__ == "__main__":

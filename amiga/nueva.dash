@@ -1,0 +1,121 @@
+# La ventana de la versión nueva: dice si la hay y, con un botón, la baja y la pone. Lo que hace de verdad está en
+# actualiza.dash; aquí solo se enseña.
+import "actualiza.dash"
+import "aviso.dash"
+import "../musica/textos.dash"
+
+const ID_NUEVA_VERSION = 70
+const ID_PON_NUEVA = 71
+const ID_CIERRA_NUEVA = 72
+
+const _LETRAS = 46
+const _LINEAS = 6
+
+var _win: Int = 0
+var _o_dice: Int = 0
+var _o_pon: Int = 0
+var _v: Int = -1
+var _abierta: Bool = false
+
+# Al abrir otra vez la ventana del programa, la de antes ya no existe.
+func nueva_olvida()
+    _win = 0
+    _abierta = false
+end
+
+func _texto() -> String
+    t = act_dice
+    if act_estado == ACT_NUEVA
+        if t != ""
+            t = t + "\n"
+        end
+        t = t + hueco2(tr(395, "Hay una versión nueva, la %1. Esta es la %2.\nSe baja de GitHub, y solo se pone si viene firmada."), act_version, act_esta())
+    elif act_estado == ACT_BAJANDO
+        t = t + "\n" + tr(396, "Si cierras esta ventana, se deja.")
+    end
+    return _en_lineas(t)
+end
+
+# Partido en líneas que quepan, y siempre las mismas, para que la ventana no cambie de alta.
+func _en_lineas(t: String) -> String
+    r = ""
+    van = 0
+    for parrafo in str_split(t, "\n")
+        linea = ""
+        for palabra in str_split(parrafo, " ")
+            if linea != "" and linea.length + palabra.length >= _LETRAS
+                r = r + linea + "\n"
+                van = van + 1
+                linea = ""
+            end
+            if linea != ""
+                linea = linea + " "
+            end
+            linea = linea + palabra
+        end
+        r = r + linea + "\n"
+        van = van + 1
+    end
+    while van < _LINEAS
+        r = r + "\n"
+        van = van + 1
+    end
+    return r[:r.length - 1]
+end
+
+func _haz()
+    _win = mui_window_begin(tr(397, "Versión nueva"), 5)
+        _o_dice = mui_text(_texto())
+        mui_hgroup_begin()
+            _o_pon = mui_button(tr(398, "_Ponerla"))
+            cierra = mui_button(tr(399, "_Cerrar"))
+        mui_group_end()
+    mui_window_end()
+    if _win != 0 and screen_width() > 0
+        ancho = screen_font_text_width("n") * (_LETRAS + 4) * 100 / screen_width()
+        if ancho > 100
+            ancho = 100
+        end
+        # De alta, lo justo: MUI no la hace más baja de lo que ocupa.
+        mui_window_size(_win, ancho, 1)
+    end
+    mui_on_press(_o_pon, ID_PON_NUEVA)
+    mui_on_press(cierra, ID_CIERRA_NUEVA)
+    mui_on_close(_win, ID_CIERRA_NUEVA)
+end
+
+# Desde el menú: la enseña, y pregunta si hace falta.
+func nueva_abre()
+    if act_estado == ACT_NADA
+        act_mira(true)
+    end
+    if _win == 0
+        _haz()
+    end
+    if _win == 0
+        avisa(txt_memoria())
+        return
+    end
+    _v = -1
+    _abierta = true
+    nueva_al_dia()
+    mui_window_open(_win)
+    mui_window_activate(_win)
+end
+
+func nueva_cierra()
+    if _win != 0
+        mui_window_close(_win)
+    end
+    _abierta = false
+    act_deja()
+end
+
+func nueva_al_dia()
+    if not _abierta or _v == act_van
+        return
+    end
+    _v = act_van
+    mui_set_text(_o_dice, _texto())
+    mui_set_enabled(_o_pon, act_estado == ACT_NUEVA)
+end

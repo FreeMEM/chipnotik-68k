@@ -67,6 +67,9 @@ struct Sitio
     van: Int = 0
     datos: Int = 0
     sigue: Bool = false
+    # Si quien pide espera que lo manden a otro sitio, y a cuál. No se va solo: lo decide él.
+    espera_desvio: Bool = false
+    desvio: String = ""
     visto: Int = 0
     fase: Int = 0
 end
@@ -164,6 +167,7 @@ func _empieza(s: Sitio, metodo: String, camino: String, cuerpo: String, llave: S
     s.van = 0
     s.cab_van = 0
     s.sigue = false
+    s.desvio = ""
     if s.cab == 0
         s.cab = buffer_alloc(CABECERA_MAX)
         if s.cab == 0
@@ -226,6 +230,14 @@ func _empieza_datos(s: Sitio, n: Int) -> Int
     end
     if cab_estado == 401
         return _falla(s, FALLA_LLAVE, "401")
+    end
+    if cab_estado == 302 and s.espera_desvio and cab_desvio != ""
+        s.desvio = cab_desvio
+        # Lo que venga detrás no interesa: si viene algo, esa conexión no se vuelve a usar.
+        s.sigue = cab_sigue and cab_largo == 0
+        s.largo = 0
+        s.van = 0
+        return 0
     end
     if cab_estado != 200
         return _falla(s, FALLA_NO_ENTIENDO, "#{cab_estado}")

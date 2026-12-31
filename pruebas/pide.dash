@@ -14,6 +14,7 @@
 #     @CLIC x y     desde la esquina de la ventana; @DOBLE x y, dos seguidos
 #     @ENCIMA x y   un clic en la ventana que esté activa, sea la que sea
 #     @TECLA letra
+#     @FICHERO nombre texto   lo escribe
 #     @RAW código   una tecla por su código: 68 es Return, 69 Esc
 #     @ESCRIBE t    en la ventana que esté activa, sin tocar cuál es
 #     @MENU m i     la opción i del menú m, desde 0
@@ -155,6 +156,11 @@ func a_mano(orden: String, puerto: String) -> Bool
             k = k + 1
         end
         Print "#{orden} -> false"
+        return true
+    end
+    if str_starts(orden, "@FICHERO ")
+        p = str_find(orden[9:], " ")
+        Print "@FICHERO -> #{file_write_text(orden[9:9 + p], orden[10 + p:])}"
         return true
     end
     if str_starts(orden, "@CUENTA ")

@@ -19,10 +19,14 @@ QUÉ NECESITA
 
 INSTALARLO
 
-Arrastra el cajón Chipnotik adonde quieras. Ya está. Para quitarlo, borra el
-cajón. En otro sitio solo guarda lo que hayas elegido, en ENVARC:, en ficheros
-que empiezan por "Chipnotik.": el volumen, el cajón para la web, si has quitado
-el dibujo y, si conectas tu cuenta, su llave.
+Arrastra el cajón Chipnotik adonde quieras. Ya está. O doble clic en Instalar,
+que lo hace por ti, te dice si falta algo, y pone al día un Chipnotik anterior
+sin tocar tu música ni tus listas.
+
+Para quitarlo, borra el cajón. En otro sitio solo guarda lo que hayas elegido,
+en ENVARC:, en ficheros que empiezan por "Chipnotik.": el volumen, el cajón para
+la web, si has quitado el dibujo, dónde se instaló y, si conectas tu cuenta, su
+llave.
 
 
 USARLO
@@ -86,8 +90,8 @@ canción.
 
 Otros programas pueden mandarle por su puerto ARexx, CHIPNOTIK. Las órdenes son
 OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME, GETOUTPUT,
-GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE y
-QUIT, y se explican en
+GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, GETUPDATE, VERSION,
+SHOW, HIDE y QUIT, y se explican en
 https://github.com/FreeMEM/chipnotik-68k
 
 
@@ -105,7 +109,19 @@ canciones de tu disco. Aquí nunca se escribe tu contraseña: lo que se guarda e
 una llave que solo sirve para eso, en ENVARC:Chipnotik.cuenta. Quien use tu
 Amiga puede leerla. Se quita con "Desconectar", o desde tu perfil en la web.
 
-Lo que baja se lee como datos. Nunca ejecuta nada de ello.
+Las canciones y las listas que baja se leen como datos. Nunca ejecuta nada de
+ellas.
+@SI_LLEVA_CLAVE
+
+VERSIONES NUEVAS
+
+Una vez al día, y solo si has usado la web, le pregunta a GitHub si hay una
+versión nueva, y si la hay lo dice. No baja nada hasta que se lo pides en
+"Versión nueva...", en el menú. Solo la pone si viene firmada con la llave de
+quien hace Chipnotik, y la de antes se queda al lado, "Chipnotik.previo", hasta
+que la nueva se ha abierto y se cierra bien. Se puede apagar en las
+preferencias.
+@FIN
 
 
 QUÉ NO SABE HACER

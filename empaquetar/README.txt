@@ -20,10 +20,14 @@ WHAT IT NEEDS
 
 INSTALLING
 
-Drag the Chipnotik drawer wherever you like. That's all. To remove it, delete
-the drawer. Elsewhere it only keeps your choices, in ENVARC:, in files whose
-names start with "Chipnotik.": the volume, the drawer for the web, whether you
-turned the visuals off and, if you connect your account, its key.
+Drag the Chipnotik drawer wherever you like. That's all. Or double-click
+Instalar, which does it for you, tells you if anything is missing, and brings an
+older Chipnotik up to date without touching your music or your lists.
+
+To remove it, delete the drawer. Elsewhere it only keeps your choices, in
+ENVARC:, in files whose names start with "Chipnotik.": the volume, the drawer
+for the web, whether you turned the visuals off, where it was installed and, if
+you connect your account, its key.
 
 
 USING IT
@@ -87,19 +91,19 @@ NOWINDOW plays without a window. MEASURE tells how much work each song is.
 
 Other programs can control it through its ARexx port, CHIPNOTIK. The
 commands are OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME,
-GETOUTPUT, GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW,
-HIDE and QUIT. They are explained at https://github.com/FreeMEM/chipnotik-68k
+GETOUTPUT, GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, GETUPDATE,
+VERSION, SHOW, HIDE and QUIT. They are explained at
+https://github.com/FreeMEM/chipnotik-68k
 
 
 WHAT IT SENDS, AND TO WHOM
 
 Nothing until you open the "On the web" tab or connect your account. From then
-on it talks to
-chipnotik.freemem.space (the lists) and to modland.com (the songs), always
-over https and always checking their certificate; if that can't be done, it
-doesn't connect. It sends what you search for and, when you have listened to
-a song from the web for half a minute, that song's number, so that it counts
-as listened to; the preferences can turn that off. It sends no name.
+on it talks to chipnotik.freemem.space (the lists) and to modland.com (the
+songs), always over https and always checking their certificate; if that can't
+be done, it doesn't connect. It sends what you search for and, when you have
+listened to a song from the web for half a minute, that song's number, so that
+it counts as listened to; the preferences can turn that off. It sends no name.
 
 With your account connected it also sends your favourites and your lists, but
 not the songs on your own disk. You never type your password here: what is
@@ -107,7 +111,18 @@ kept is a key that is only good for this, in ENVARC:Chipnotik.cuenta. Whoever
 uses your Amiga can read it. "Disconnect" removes it, and so does your profile
 on the web.
 
-What it downloads is read as data. It never runs any of it.
+The songs and lists it downloads are read as data. It never runs any of them.
+@SI_LLEVA_CLAVE
+
+NEW VERSIONS
+
+Once a day, and only if you have used the web, it asks GitHub whether there is
+a new version, and tells you if so. Nothing is downloaded until you ask for it
+in "New version...", in the menu. It only goes in if it is signed with the key
+of whoever makes Chipnotik, and the old one stays next to it, as
+"Chipnotik.previo", until the new one has been opened and closes well. The
+preferences can turn this off.
+@FIN
 
 
 WHAT IT CAN'T DO

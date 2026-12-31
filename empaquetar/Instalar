@@ -1,0 +1,134 @@
+; Instala Chipnotik con el Installer del sistema (AmigaOS 3.0 a 3.2). No hace falta: arrastrar el cajón vale igual.
+; Pregunta dónde, copia el cajón encima del que haya sin tocar la música ni las listas que tenga dentro, apunta dónde lo ha puesto
+; en ENVARC:Chipnotik.donde, y al final, si el paquete trae Ofrece, propone Hangar (y si lo ha lanzado Hangar, no).
+; Habla español si el sistema está en español, y si no, inglés. Aquí va en UTF-8; paquete.sh lo pasa a ISO-8859-1.
+
+(set @app-name "Chipnotik")
+
+; El Installer de la 3.1 no mira Locale y dice siempre "english": entonces, el idioma de ENV:Language, que pone IPrefs.
+(set #lengua @language)
+(if (= #lengua "english") (set #lengua (getenv "Language")))
+(set #habla 0)
+(if (OR (= #lengua "español") (= #lengua "spanish")) (set #habla 1))
+
+(welcome (select #habla
+    "This installs Chipnotik, a player for the music the Amiga was made for."
+    "Esto instala Chipnotik, un reproductor de la música para la que se hizo el Amiga."))
+
+; --- Lo que está al lado de este guion, se haya abierto desde donde se haya abierto ---
+(set #origen (pathonly @icon))
+(if (<> (exists (tackon #origen "Chipnotik") (noreq)) 1)
+    (abort (select #habla
+        "The Chipnotik program should be next to this installer, and it isn't. Unpack the whole archive and try again."
+        "El programa Chipnotik tendría que estar al lado de este instalador, y no está. Descomprime el paquete entero y vuelve a probar.")))
+
+; --- Lo que falta para que vaya todo. Solo se avisa: tocar desde el Shell no pide nada de esto ---
+(set #falta "")
+(if (< (/ (getversion "exec.library" (resident)) 65536) 39)
+    (set #falta (cat #falta (select #habla
+        "- AmigaOS 3.0 or later.\n"
+        "- AmigaOS 3.0 o posterior.\n"))))
+(if (OR (= (database "cpu") "68000") (= (database "cpu") "68010"))
+    (set #falta (cat #falta (select #habla
+        "- A 68020, for its window. Without one, it plays from the Shell.\n"
+        "- Un 68020, para la ventana. Sin él, toca desde el Shell.\n"))))
+(if (= (exists "LIBS:muimaster.library" (noreq)) 0)
+    (set #falta (cat #falta (select #habla
+        "- MUI, for its window: muidev.de\n"
+        "- MUI, para la ventana: muidev.de\n"))))
+(if (= (exists "AmiSSL:" (noreq)) 0)
+    (set #falta (cat #falta (select #habla
+        "- AmiSSL 5, for the music on the web only. It is on Aminet, in util/libs.\n"
+        "- AmiSSL 5, solo para la música de la web. Está en Aminet, en util/libs.\n"))))
+(if (<> #falta "")
+    (message (cat (select #habla
+        "It can be installed now, but this Amiga is missing:\n\n"
+        "Se puede instalar ya, pero a este Amiga le falta:\n\n") #falta)))
+
+; --- Dónde: junto al que ya haya, y si no hay, en Work: ---
+(set #donde "SYS:Utilities")
+(if (exists "Work:" (noreq)) (set #donde "Work:"))
+(if (= (exists "ENVARC:Chipnotik.donde" (noreq)) 1)
+    (
+        (set #antes (getenv "Chipnotik.donde"))
+        (if (<> #antes "")
+            (if (= (exists (tackon #antes "Chipnotik") (noreq)) 1)
+                (set #donde (pathonly #antes))))))
+(set #donde (askdir
+    (prompt (select #habla
+        "Where should the Chipnotik drawer go?"
+        "¿Dónde pongo el cajón Chipnotik?"))
+    (help (select #habla
+        "A drawer called Chipnotik is made there. If there is one already, it is brought up to date: the music and the lists inside it are left alone."
+        "Ahí se hace un cajón llamado Chipnotik. Si ya hay uno, se pone al día: la música y las listas que tenga dentro no se tocan."))
+    (default #donde)))
+(set #cajon (tackon #donde "Chipnotik"))
+(set @default-dest #cajon)
+
+(if (= (exists #cajon (noreq)) 0)
+    (makedir #cajon))
+
+; Si es el mismo cajón del que se instala, copiar cada fichero sobre sí mismo lo estropearía. Las dos rutas pueden estar escritas de
+; distinta manera, así que se deja una señal en uno y se busca en el otro.
+(set #senal "Chipnotik.aqui")
+(makedir (tackon #cajon #senal))
+(set #mismo (exists (tackon #origen #senal) (noreq)))
+(if (exists (tackon #cajon #senal) (noreq))
+    (delete (tackon #cajon #senal)))
+
+(procedure P_FICHERO
+    (copyfiles
+        (prompt (cat (select #habla "Copying " "Copiando ") #pieza))
+        (help @copyfiles-help)
+        (source (tackon #origen #pieza))
+        (dest #cajon)
+        (infos)
+        (optional "force")))
+(procedure P_CAJON
+    (copyfiles
+        (prompt (cat (select #habla "Copying " "Copiando ") #pieza))
+        (help @copyfiles-help)
+        (source (tackon #origen #pieza))
+        (dest (tackon #cajon #pieza))
+        (all)
+        (optional "force")))
+(if (= #mismo 0)
+    (
+        (set #pieza "Chipnotik")
+        (P_FICHERO)
+        (set #pieza "README")
+        (P_FICHERO)
+        (set #pieza "LEEME")
+        (P_FICHERO)
+        (set #pieza "Catalogs")
+        (P_CAJON)
+        (set #pieza "Licenses")
+        (P_CAJON)
+        ; El icono del cajón está al lado del de origen. Si ya hay uno, se queda el que haya, con su sitio.
+        (if (= (exists (cat #cajon ".info") (noreq)) 0)
+            (if (exists (cat #origen ".info") (noreq))
+                (copyfiles
+                    (source (cat #origen ".info"))
+                    (dest #donde)
+                    (newname "Chipnotik.info"))))))
+
+; Para la próxima vez y para otros instaladores: Ofrece y Hangar miran aquí si Chipnotik ya está. En ENV: también, que es de donde se
+; lee, y ENVARC: solo se copia ahí al arrancar el ordenador.
+(if (exists "ENVARC:" (noreq))
+    (textfile
+        (dest "ENVARC:Chipnotik.donde")
+        (append #cajon)))
+(if (exists "ENV:" (noreq))
+    (textfile
+        (dest "ENV:Chipnotik.donde")
+        (append #cajon)))
+
+; --- Proponer Hangar y los demás programas, aparte, para que si falla no estropee nada ---
+; T:hangar_installer está puesto mientras es Hangar quien instala: entonces no se propone. Ofrece pide un 68020.
+(if (AND (= (exists (tackon #origen "Ofrece") (noreq)) 1)
+         (= (exists "T:hangar_installer" (noreq)) 0)
+         (<> (database "cpu") "68000")
+         (<> (database "cpu") "68010"))
+    (run (cat "Run <NIL: >NIL: \"" (tackon #origen "Ofrece") "\" chipnotik \"" #cajon "\"")))
+
+(exit (cat (select #habla "Chipnotik is in " "Chipnotik está en ") #cajon ".") (quiet))

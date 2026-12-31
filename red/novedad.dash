@@ -1,0 +1,210 @@
+# Entiende lo que se publica con cada versión nueva: el desvío que dice cuál es la última, y la lista firmada de sus ficheros
+# (docs/ACTUALIZAR.md). No toca la red ni el disco, así que se prueba en el PC con listas inventadas (pruebas/respuestas.py).
+#
+#     v = nov_anunciada(desvio)      # "0.7", o "" si esa dirección no es la que tiene que ser
+#     if nov_lee(lista, v)           # la firma ya se ha comprobado; quedan en nov_ficheros
+import "http.dash"
+import "lectura.dash"
+
+const NOV_LISTA_MAX = 2048
+const NOV_FICHERO_MAX = 2097152
+const _FICHEROS_MAX = 8
+const _NOMBRE_MAX = 40
+
+const _PRINCIPIO = "chipnotik m68k-amigaos "
+const NOV_PUBLICADAS = "/FreeMEM/chipnotik-68k/releases/"
+const _DE_LA_ULTIMA = "https://github.com/FreeMEM/chipnotik-68k/releases/tag/v"
+const _ALMACEN = ".githubusercontent.com"
+
+struct Publicado
+    nombre: String
+    largo: Int
+    suma: String
+end
+
+var nov_ficheros: [Publicado] = []
+
+# Los números de "0.7" o "0.7.1", siempre tres; una lista vacía si no es una versión.
+func _numeros(v: String) -> [Int]
+    var nada: [Int] = []
+    if v.length > 11
+        return nada
+    end
+    l = str_split(v, ".")
+    if l.length < 2 or l.length > 3
+        return nada
+    end
+    var r: [Int] = []
+    for t in l
+        n = cab_numero(t)
+        if n < 0 or n > 999 or t != "#{n}"
+            return nada
+        end
+        r.push(n)
+    end
+    if r.length == 2
+        r.push(0)
+    end
+    return r
+end
+
+func nov_version_vale(v: String) -> Bool
+    return _numeros(v).length == 3
+end
+
+# 1 si la primera es mayor, -1 si lo es la segunda, 0 si son la misma. Lo que no es una versión no es mayor que ninguna.
+func nov_compara(a: String, b: String) -> Int
+    x = _numeros(a)
+    y = _numeros(b)
+    if x.length != 3 or y.length != 3
+        return 0
+    end
+    i = 0
+    while i < 3
+        if x[i] > y[i]
+            return 1
+        elif x[i] < y[i]
+            return -1
+        end
+        i = i + 1
+    end
+    return 0
+end
+
+# La versión que anuncia la dirección a la que manda la página de la última.
+func nov_anunciada(desvio: String) -> String
+    if not str_starts(desvio, _DE_LA_ULTIMA)
+        return ""
+    end
+    v = desvio[_DE_LA_ULTIMA.length:]
+    if not nov_version_vale(v)
+        return ""
+    end
+    return v
+end
+
+# De la dirección del almacén de donde se baja un fichero, el servidor y lo que hay que pedirle. Solo https, y solo un servidor
+# de GitHub; `propio` es el de las pruebas, y entonces solo vale ese.
+var nov_servidor: String = ""
+var nov_puerto: Int = 443
+var nov_camino: String = ""
+
+func nov_almacen(desvio: String, propio: String) -> Bool
+    nov_servidor = ""
+    nov_camino = ""
+    nov_puerto = 443
+    if not str_starts(desvio, "https://")
+        return false
+    end
+    p = str_find_from(desvio, "/", 8)
+    if p < 9
+        return false
+    end
+    s = desvio[8:p]
+    if propio != ""
+        if s != propio
+            return false
+        end
+    elif not str_ends(s, _ALMACEN) or s.length <= _ALMACEN.length or str_contains(s, ":")
+        return false
+    end
+    n = lee_servidor(s)
+    if n == ""
+        return false
+    end
+    nov_servidor = n
+    nov_puerto = lee_puerto
+    nov_camino = desvio[p:]
+    return true
+end
+
+# `tope` cifras hexadecimales, en minúsculas.
+func _cifras(t: String, cuantas: Int) -> Bool
+    if t.length != cuantas
+        return false
+    end
+    i = 0
+    while i < cuantas
+        c = str_code(t, i)
+        if not ((c >= 48 and c <= 57) or (c >= 97 and c <= 102))
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# La firma que hay en ese texto, o "".
+func nov_firma(texto: String) -> String
+    f = texto
+    if f.length == 129 and str_code(f, 128) == 10
+        f = f[:128]
+    end
+    if not _cifras(f, 128)
+        return ""
+    end
+    return f
+end
+
+func _nombre_vale(t: String) -> Bool
+    if t.length < 1 or t.length > _NOMBRE_MAX
+        return false
+    end
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        letra = (c >= 65 and c <= 90) or (c >= 97 and c <= 122)
+        if not letra and (i == 0 or not ((c >= 48 and c <= 57) or c == 45 or c == 46 or c == 95))
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# La lista firmada, si es de este programa, de este sistema y de esa versión, y no le sobra ni le falta nada.
+func nov_lee(texto: String, version: String) -> Bool
+    nov_ficheros = []
+    if texto.length > NOV_LISTA_MAX or not str_ends(texto, "\n") or not nov_version_vale(version)
+        return false
+    end
+    lineas = str_split(texto[:texto.length - 1], "\n")
+    if lineas.length < 2 or lineas.length > _FICHEROS_MAX + 1 or not str_starts(lineas[0], _PRINCIPIO)
+        return false
+    end
+    suya = lineas[0][_PRINCIPIO.length:]
+    if not nov_version_vale(suya) or nov_compara(suya, version) != 0
+        return false
+    end
+    var van: [Publicado] = []
+    i = 1
+    while i < lineas.length
+        p = str_split(lineas[i], " ")
+        if p.length != 3 or not _nombre_vale(p[0]) or not _cifras(p[2], 64)
+            return false
+        end
+        n = cab_numero(p[1])
+        if n < 1 or p[1] != "#{n}"
+            return false
+        end
+        for x in van
+            if str_lower(x.nombre) == str_lower(p[0])
+                return false
+            end
+        end
+        van.push(Publicado(p[0], n, p[2]))
+        i = i + 1
+    end
+    nov_ficheros = van
+    return true
+end
+
+# El de ese nombre, o nil.
+func nov_busca(nombre: String) -> Publicado
+    for x in nov_ficheros
+        if x.nombre == nombre
+            return x
+        end
+    end
+    return nil
+end

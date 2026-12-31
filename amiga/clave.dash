@@ -1,0 +1,4 @@
+# La clave pública con la que se comprueba cada versión nueva (docs/ACTUALIZAR.md), en 64 cifras hexadecimales. La privada la
+# tiene solo quien publica, y la crea empaquetar/firma.sh, que también dice qué hay que poner aquí. Vacía, el programa ni se
+# actualiza ni lo ofrece.
+const CLAVE_PUBLICA = ""

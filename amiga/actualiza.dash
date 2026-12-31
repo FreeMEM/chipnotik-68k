@@ -1,0 +1,452 @@
+# Se entera de si hay una versión nueva y, si la persona quiere, la baja, la comprueba y la pone (docs/ACTUALIZAR.md). Sin una
+# firma buena no se pone nada. La idea es de Tachyon.
+#
+#     act_hay()               # si este programa sabe actualizarse: tiene clave
+#     act_mira(true)          # pregunta cuál es la última; false, sin decir nada si no hay red ni versión nueva
+#     act_baja()              # la baja y la pone
+#     act_atiende()           # a menudo: hace lo que toque sin parar el programa; act_apremia(), si hay que volver enseguida
+#
+# No pinta: act_estado dice en qué anda, act_dice lo cuenta, y act_van cambia cuando hay algo que volver a pintar.
+import "ajustes.dash"
+import "aviso.dash"
+import "clave.dash"
+import "web.dash"
+import "../musica/textos.dash"
+import "../red/lectura.dash"
+import "../red/novedad.dash"
+import "../red/sitio.dash"
+
+const ACT_NADA = 0
+const ACT_MIRANDO = 1
+const ACT_NUEVA = 2
+const ACT_BAJANDO = 3
+const ACT_PUESTA = 4
+
+# Cómo se queda el programa de antes. Ni ".old" ni ".antes": Hangar guarda así lo que pisa, y al quitar el programa lo volvería a poner.
+const _DE_ANTES = ".previo"
+const _GITHUB = "github.com"
+const _LISTA = "Chipnotik.version"
+const _FIRMA = "Chipnotik.version.sig"
+const _PROGRAMA = "Chipnotik.gz"
+const _CATALOGO = "Chipnotik-english.catalog"
+const _SITIO_CATALOGO = "PROGDIR:Catalogs/english/Chipnotik.catalog"
+# El programa, ya descomprimido, no puede pasar de esto.
+const _PROGRAMA_MAX = 4194304
+
+var act_estado: Int = ACT_NADA
+# La que hay publicada, si es nueva.
+var act_version: String = ""
+var act_dice: String = ""
+var act_van: Int = 0
+
+var _git: Sitio = Sitio()
+var _almacen: Sitio = Sitio()
+# El servidor de las pruebas, o "".
+var _propio: String = ""
+var _a_mano: Bool = false
+var _que: String = ""
+var _en_almacen: Bool = false
+var _firma: String = ""
+var _tope: Int = 0
+var _tanto: Int = -1
+# Ya ha llegado algo que hay que comprobar, que son muchas cuentas: se hace a la vuelta siguiente, para que antes se vea dicho.
+var _por_mirar: Bool = false
+# Si en esta sesión queda por mirar si hoy ya se ha preguntado.
+var _hoy: Bool = true
+
+func act_hay() -> Bool
+    return CLAVE_PUBLICA.length == 64
+end
+
+# "0.7" de "Chipnotik 0.7", que es lo que dice el programa de sí mismo.
+func act_esta() -> String
+    l = str_split(program_version(), " ")
+    if l.length < 2
+        return ""
+    end
+    return l[1]
+end
+
+# Una de prueba es anterior a la publicada con su mismo número.
+func _es_nueva(v: String) -> Bool
+    c = nov_compara(v, act_esta())
+    return c > 0 or (c == 0 and str_contains(program_version(), "de prueba") and nov_version_vale(v))
+end
+
+func _di(estado: Int, texto: String)
+    act_estado = estado
+    act_dice = texto
+    act_van = act_van + 1
+end
+
+func _suelta()
+    sitio_cierra(_git)
+    sitio_cierra(_almacen)
+    _que = ""
+    _en_almacen = false
+    _por_mirar = false
+end
+
+func act_cierra()
+    _suelta()
+    # El programa de antes ya no hace falta si este ha abierto, ha funcionado y se está cerrando bien.
+    if act_estado != ACT_PUESTA and file_size(program_path() + _DE_ANTES) >= 0
+        file_delete(program_path() + _DE_ANTES)
+    end
+end
+
+func _no_puede(motivo: String)
+    _suelta()
+    if act_estado == ACT_BAJANDO
+        _di(ACT_NUEVA, hueco(tr(380, "No se ha cambiado nada: %1."), motivo))
+    elif _a_mano
+        _di(ACT_NADA, hueco(tr(381, "No se sabe si hay una versión nueva: %1."), motivo))
+    else
+        _di(ACT_NADA, "")
+    end
+end
+
+func _entra() -> Bool
+    if not web_entra()
+        return false
+    end
+    _propio = ""
+    w = lee_servidor(tooltype("NOVEDADES", ""))
+    if w != ""
+        sitio_es(_git, w, lee_puerto)
+        _propio = w + ":#{lee_puerto}"
+    else
+        sitio_es(_git, _GITHUB, 443)
+    end
+    _git.espera_desvio = true
+    return true
+end
+
+# Pregunta cuál es la última. `a_mano`, si lo ha pedido alguien: entonces se le contesta siempre.
+func act_mira(a_mano: Bool)
+    if not act_hay() or act_estado == ACT_BAJANDO or act_estado == ACT_PUESTA
+        return
+    end
+    _a_mano = a_mano
+    if act_estado == ACT_MIRANDO
+        return
+    end
+    if not _entra()
+        _no_puede(web_explica)
+        return
+    end
+    env_set("Chipnotik.mirado", "#{clock_days()}", true)
+    if not sitio_pide(_git, NOV_PUBLICADAS + "latest", NOV_LISTA_MAX, 0)
+        _no_puede(sitio_motivo(_git))
+        return
+    end
+    _di(ACT_MIRANDO, tr(382, "Mirando si hay una versión nueva..."))
+end
+
+func _pide(que: String, tope: Int) -> Bool
+    _que = que
+    _tope = tope
+    _en_almacen = false
+    if not sitio_pide(_git, NOV_PUBLICADAS + "download/v" + act_version + "/" + que, tope, 0)
+        _no_puede(sitio_motivo(_git))
+        return false
+    end
+    return true
+end
+
+func act_baja()
+    if act_estado != ACT_NUEVA or not _entra()
+        return
+    end
+    _tanto = -1
+    _di(ACT_BAJANDO, tr(383, "Pidiendo la versión nueva..."))
+    _pide(_FIRMA, 256)
+end
+
+# Deja de bajarla. Hasta que no está entera y comprobada no se ha tocado nada.
+func act_deja()
+    if act_estado == ACT_BAJANDO or act_estado == ACT_MIRANDO
+        baja = act_estado == ACT_BAJANDO
+        _suelta()
+        if baja
+            _di(ACT_NUEVA, "")
+        else
+            _di(ACT_NADA, "")
+        end
+    end
+end
+
+func _mira_ultima()
+    r = sitio_mira(_git)
+    if r == 0
+        return
+    end
+    v = nov_anunciada(_git.desvio)
+    if r < 0
+        _no_puede(sitio_motivo(_git))
+        return
+    end
+    _suelta()
+    if v == ""
+        _no_puede(hueco(tr(207, "no se entiende a %1"), _git.servidor))
+    elif _es_nueva(v)
+        act_version = v
+        _di(ACT_NUEVA, "")
+        if not _a_mano
+            avisa(hueco(tr(384, "Hay una versión nueva, la %1: está en el menú."), v))
+        end
+    elif _a_mano
+        _di(ACT_NADA, hueco(tr(385, "La %1 es la última: no hay ninguna más nueva."), act_esta()))
+    else
+        _di(ACT_NADA, "")
+    end
+end
+
+# Un fichero de los de la lista, recién llegado: true si es el que se firmó.
+func _es_el_firmado(s: Sitio, x: Publicado) -> Bool
+    return s.van == x.largo and sha256(s.datos, s.van) == x.suma
+end
+
+func _pide_firmado(nombre: String) -> Bool
+    x = nov_busca(nombre)
+    if x == nil or x.largo > NOV_FICHERO_MAX
+        return false
+    end
+    return _pide(nombre, x.largo)
+end
+
+func _llego()
+    s = _almacen
+    if _que == _FIRMA
+        _firma = nov_firma(sitio_texto(s))
+        if _firma == ""
+            _no_puede(tr(386, "no viene firmada"))
+            return
+        end
+        _pide(_LISTA, NOV_LISTA_MAX)
+    elif _que == _LISTA
+        if not ed25519_verify(CLAVE_PUBLICA, _firma, s.datos, s.van)
+            _no_puede(tr(387, "la firma no es buena"))
+            return
+        end
+        if not nov_lee(sitio_texto(s), act_version) or nov_busca(_PROGRAMA) == nil
+            _no_puede(tr(388, "lo publicado no es para este programa"))
+            return
+        end
+        if not _pide_firmado(_PROGRAMA) and act_estado == ACT_BAJANDO
+            _no_puede(tr(388, "lo publicado no es para este programa"))
+        end
+    elif _que == _PROGRAMA
+        if not _es_el_firmado(s, nov_busca(_PROGRAMA))
+            _no_puede(tr(389, "ha llegado mal"))
+            return
+        end
+        motivo = _pon_programa(s.datos, s.van)
+        if motivo != ""
+            _no_puede(motivo)
+            return
+        end
+        # El catálogo es lo último: sin él, el programa nuevo va igual, con algún texto en español.
+        if nov_busca(_CATALOGO) == nil or file_size(_SITIO_CATALOGO) < 0 or not _pide_firmado(_CATALOGO)
+            _acaba()
+        end
+    else
+        if _es_el_firmado(s, nov_busca(_CATALOGO))
+            _escribe(_SITIO_CATALOGO, s.datos, s.van)
+        end
+        _acaba()
+    end
+end
+
+func _acaba()
+    _suelta()
+    _di(ACT_PUESTA, hueco(tr(390, "Ya está puesta la %1. Se usa al cerrar Chipnotik y volver a abrirlo.\nLa de antes queda al lado hasta entonces, por si acaso."), act_version))
+end
+
+func act_apremia() -> Bool
+    return _por_mirar
+end
+
+func _baja_mas()
+    if _por_mirar
+        _por_mirar = false
+        _llego()
+        return
+    end
+    if not _en_almacen
+        r = sitio_mira(_git)
+        if r == 0
+            return
+        end
+        if r > 0 and nov_almacen(_git.desvio, _propio)
+            if _almacen.servidor != nov_servidor or _almacen.puerto != nov_puerto
+                sitio_cierra(_almacen)
+                sitio_es(_almacen, nov_servidor, nov_puerto)
+            end
+            _en_almacen = true
+            if sitio_pide(_almacen, nov_camino, _tope, 0)
+                return
+            end
+            r = -1
+        end
+        if _que == _CATALOGO
+            _acaba()
+        elif _en_almacen
+            _no_puede(sitio_motivo(_almacen))
+        elif r < 0
+            _no_puede(sitio_motivo(_git))
+        else
+            _no_puede(hueco(tr(207, "no se entiende a %1"), _git.servidor))
+        end
+        return
+    end
+    r = sitio_mira(_almacen)
+    if r > 0
+        _en_almacen = false
+        _por_mirar = true
+        if _que == _LISTA or _que == _PROGRAMA
+            _di(ACT_BAJANDO, tr(394, "Comprobando la firma..."))
+        end
+    elif r < 0
+        if _que == _CATALOGO
+            _acaba()
+        else
+            _no_puede(sitio_motivo(_almacen))
+        end
+    elif _que == _PROGRAMA and _almacen.largo > 0
+        t = _almacen.van * 100 / _almacen.largo
+        if t != _tanto
+            _tanto = t
+            _di(ACT_BAJANDO, hueco2(tr(391, "Bajando la %1: %2 %"), act_version, "#{t}"))
+        end
+    end
+end
+
+func act_atiende()
+    if act_estado == ACT_MIRANDO
+        _mira_ultima()
+    elif act_estado == ACT_BAJANDO
+        _baja_mas()
+    elif act_estado == ACT_NADA and act_dice == "" and _hoy and ajuste_novedades and act_hay() and web_tanda > 0 and not web_ocupada()
+        # Ya se ha hablado con la web, y ahora no se está bajando nada.
+        _hoy = false
+        if env_get("Chipnotik.mirado") != "#{clock_days()}"
+            act_mira(false)
+        end
+    end
+end
+
+# Para ARexx: en qué anda, en una palabra, y lo que dice.
+func act_cuenta() -> String
+    t = "NONE"
+    if act_estado == ACT_MIRANDO
+        t = "CHECKING"
+    elif act_estado == ACT_NUEVA
+        t = "NEW " + act_version
+    elif act_estado == ACT_BAJANDO
+        t = "LOADING"
+    elif act_estado == ACT_PUESTA
+        t = "READY " + act_version
+    end
+    return str_trim(t + " " + str_replace(act_dice, "\n", " "))
+end
+
+func act_ocupado() -> Bool
+    return act_estado == ACT_MIRANDO or act_estado == ACT_BAJANDO
+end
+
+# ---- Poner el programa
+
+func _le32(b: Int, i: Int) -> Int
+    return buffer_get_byte(b, i) | buffer_get_byte(b, i + 1) << 8 | buffer_get_byte(b, i + 2) << 16 | buffer_get_byte(b, i + 3) << 24
+end
+
+# Si ese ejecutable dice de sí mismo que es Chipnotik, y esa versión.
+func _se_llama(b: Int, n: Int, version: String) -> Bool
+    # Partido: entero, C:Version creería que es la versión de este.
+    busca = "$" + "VER: Chipnotik " + version
+    i = buffer_find_byte(b, 0, n, 36)
+    while i >= 0 and i + busca.length < n
+        if buffer_equals(b, i, busca.length, busca)
+            c = buffer_get_byte(b, i + busca.length)
+            # Que "0.7" no valga por "0.71" ni por "0.7.1".
+            return c != 46 and (c < 48 or c > 57)
+        end
+        i = buffer_find_byte(b, i + 1, n, 36)
+    end
+    return false
+end
+
+# Deja esos bytes en ese fichero, en lugar de lo que hubiera, que se pierde solo si lo nuevo ha quedado entero.
+func _escribe(ruta: String, b: Int, n: Int) -> Bool
+    nuevo = ruta + ".new"
+    if not _escribe_nuevo(nuevo, b, n)
+        return false
+    end
+    file_delete(ruta)
+    return file_rename(nuevo, ruta)
+end
+
+func _escribe_nuevo(nuevo: String, b: Int, n: Int) -> Bool
+    f = file_open(nuevo, 1006)
+    if f == 0
+        return false
+    end
+    bien = file_write(f, b, n) == n
+    file_close(f)
+    if not bien or file_size(nuevo) != n
+        file_delete(nuevo)
+        return false
+    end
+    return true
+end
+
+# Descomprime el programa, lo comprueba y lo pone en el sitio de este. "" si ha ido bien; si no, el motivo, y todo sigue igual.
+func _pon_programa(gz: Int, n: Int) -> String
+    raro = tr(392, "lo que ha llegado no es Chipnotik")
+    if n < 19 or buffer_get_byte(gz, 0) != 31 or buffer_get_byte(gz, 1) != 139 or buffer_get_byte(gz, 2) != 8
+        return raro
+    end
+    largo = _le32(gz, n - 4)
+    if largo < 64 or largo > _PROGRAMA_MAX
+        return raro
+    end
+    b = buffer_alloc(largo + 64)
+    if b == 0
+        return txt_memoria()
+    end
+    motivo = ""
+    if inflate_auto(gz, n, b, largo + 64) != largo or crc32(b, largo, 0) != _le32(gz, n - 8)
+        motivo = raro
+    elif buffer_get_byte(b, 0) != 0 or buffer_get_byte(b, 1) != 0 or buffer_get_byte(b, 2) != 3 or buffer_get_byte(b, 3) != 243
+        motivo = raro
+    elif not _se_llama(b, largo, act_version)
+        motivo = raro
+    else
+        motivo = _cambia(program_path(), b, largo)
+    end
+    buffer_free(b)
+    return motivo
+end
+
+func _cambia(programa: String, b: Int, n: Int) -> String
+    if programa == "" or file_size(programa) < 0
+        return tr(393, "no se sabe dónde está el programa")
+    end
+    nuevo = programa + ".new"
+    viejo = programa + _DE_ANTES
+    if not _escribe_nuevo(nuevo, b, n)
+        return tr(210, "no se puede escribir en el disco")
+    end
+    file_delete(viejo)
+    if not file_rename(programa, viejo)
+        file_delete(nuevo)
+        return tr(210, "no se puede escribir en el disco")
+    end
+    if not file_rename(nuevo, programa)
+        file_rename(viejo, programa)
+        file_delete(nuevo)
+        return tr(210, "no se puede escribir en el disco")
+    end
+    return ""
+end

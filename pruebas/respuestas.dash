@@ -4,15 +4,17 @@
 #
 # C, una cabecera de HTTP; L, una lista; F, los filtros; T, lo que se cuenta de una canción, y qué nombre le toca; S, el nombre
 # de un servidor; K, el código para conectarse a una cuenta; M, si ya han dicho que sí; Y, de quién es la cuenta y sus listas;
-# N, el código de una lista nueva; D, lo que la web sabe de una canción.
+# N, el código de una lista nueva; D, lo que la web sabe de una canción; V, qué versión anuncia una dirección, si es la de un
+# almacén y si vale como firma; O, dos versiones, cuál es mayor; G, una versión y la lista firmada de sus ficheros.
 import "../red/http.dash"
 import "../red/lectura.dash"
 import "../red/nombres.dash"
+import "../red/novedad.dash"
 
 func cabecera(memoria: Int, n: Int)
     # Llega a trozos: lo que diga con todo tiene que ser lo que diga sin prisa.
     r = cab_lee(memoria, n)
-    Print "C #{r} #{cab_estado} #{cab_largo} #{cab_sigue}"
+    Print "C #{r} #{cab_estado} #{cab_largo} #{cab_sigue} [#{cab_desvio}]"
 end
 
 func lista(t: String)
@@ -74,6 +76,36 @@ func pares(t: String)
     end
 end
 
+func anuncia(t: String)
+    si = nov_almacen(t, "")
+    suyo = nov_servidor + "|#{nov_puerto}|" + nov_camino
+    otro = nov_almacen(t, "localhost:4433")
+    Print "V [" + nov_anunciada(t) + "] #{si} [" + suyo + "] #{otro} [" + nov_firma(t) + "]"
+end
+
+func compara(t: String)
+    l = str_split(t, "\n")
+    b = ""
+    if l.length > 1
+        b = l[1]
+    end
+    Print "O #{nov_compara(l[0], b)} #{nov_compara(b, l[0])}"
+end
+
+func publicado(t: String)
+    p = str_find(t, "\n")
+    v = ""
+    if p >= 0
+        v = t[:p]
+        t = t[p + 1:]
+    end
+    vale = nov_lee(t, v)
+    Print "G #{vale} #{nov_ficheros.length} #{nov_busca("Chipnotik.gz") != nil}"
+    for x in nov_ficheros
+        Print "g #{x.nombre} #{x.largo} #{x.suma}"
+    end
+end
+
 Main
     fichero = file_open(arg(0), 1005)
     if fichero == 0
@@ -113,6 +145,12 @@ Main
                     Print "N [" + lee_codigo_lista(t) + "]"
                 elif que == 68
                     pares(t)
+                elif que == 86
+                    anuncia(t)
+                elif que == 79
+                    compara(t)
+                elif que == 71
+                    publicado(t)
                 elif que == 83
                     s = lee_servidor(t)
                     Print "S [#{s}] #{lee_puerto}"

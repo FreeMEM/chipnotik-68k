@@ -1,8 +1,8 @@
 #!/bin/sh
 # Hace build/Chipnotik.lha, lo que se baja: el cajón con el programa, sus iconos, el catálogo en inglés, los textos en los dos
-# idiomas y las licencias; y al lado, build/Chipnotik.readme, para Aminet.
+# idiomas, las licencias y el instalador; y al lado, build/Chipnotik.readme, para Aminet.
 #
-#     empaquetar/paquete.sh [prueba 0.7]
+#     [OFRECE=fichero] empaquetar/paquete.sh [prueba 0.7]
 #
 # Con "prueba" y el número que tendrá, hace build/Chipnotik-prueba.lha, para enseñarlo antes de publicarlo: va en un cajón con
 # ese nombre, al lado del bueno, y en Acerca de dice que es de prueba y de qué commit sale.
@@ -34,12 +34,26 @@ python3 "$DASH/tools/catalogo.py" cd chipnotik.dash -o build/paquete/Chipnotik.c
 cmp build/paquete/Chipnotik.cd catalogos/Chipnotik.cd || { echo "catalogos/ no está al día: tools/catalogo.py de Dash" >&2; exit 1; }
 rm build/paquete/Chipnotik.cd
 python3 "$DASH/tools/catalogo.py" catalog catalogos/english.ct -o "$B/Catalogs/english/Chipnotik.catalog"
+# Lo de las versiones nuevas solo se cuenta si el programa lleva la clave para comprobarlas (amiga/clave.dash).
+if grep -q '^const CLAVE_PUBLICA = ""$' amiga/clave.dash; then
+    CUENTA='/^@SI_LLEVA_CLAVE$/,/^@FIN$/d'
+else
+    CUENTA='/^@SI_LLEVA_CLAVE$/d; /^@FIN$/d'
+fi
 for t in README LEEME; do
     # MultiView no lee UTF-8.
-    sed "s/@VERSION@/$V/" "empaquetar/$t.txt" | iconv -f UTF-8 -t LATIN1 > "$B/$t"
+    sed "s/@VERSION@/$V/; $CUENTA" "empaquetar/$t.txt" | iconv -f UTF-8 -t LATIN1 > "$B/$t"
 done
-{ sed "s/@VERSION@/$V/" empaquetar/paquete.txt | sed "s/drawer Chipnotik$/drawer $N/; s|Chipnotik/Chipnotik|$N/Chipnotik|"; sed "1,3d; s/@VERSION@/$V/" empaquetar/README.txt; } > "$B/paquete.txt"
+{ sed "s/@VERSION@/$V/" empaquetar/paquete.txt | sed "s/drawer Chipnotik$/drawer $N/; s|Chipnotik/Chipnotik|$N/Chipnotik|"; sed "1,3d; s/@VERSION@/$V/; $CUENTA" empaquetar/README.txt; } > "$B/paquete.txt"
 cp LICENSE-MIT LICENSE-APACHE "$B/Licenses/"
+# El instalador pone el cajón "Chipnotik": el de prueba, que tiene que quedar al lado del bueno, no lo lleva.
+if [ "$N" = Chipnotik ]; then
+    iconv -f UTF-8 -t LATIN1 empaquetar/Instalar > "$B/Instalar"
+    # El programa que propone Hangar al acabar es de Hangar, y no está en este repositorio. Sin él, el instalador no propone nada.
+    if [ -n "$OFRECE" ]; then
+        cp "$OFRECE" "$B/Ofrece"
+    fi
+fi
 python3 empaquetar/iconos.py "$B"
 python3 "$DASH/tools/paquete_aminet.py" "$B" -o build
 /opt/amiga/bin/lha l "build/$N.lha"

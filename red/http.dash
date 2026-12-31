@@ -1,11 +1,12 @@
 # Lee lo que un servidor contesta antes del fichero: el estado, lo que mide y si la conexión puede seguir. No toca la red ni
-# reserva nada, así que se prueba en el PC con respuestas inventadas (pruebas/respuestas.dash).
+# reserva nada, así que se prueba en el PC con respuestas inventadas (pruebas/respuestas.py).
 #
 #     n = cab_lee(memoria, bytes)      # 0, aún no está entera; -1, no vale (cab_error); si no, lo que ocupa
 #     if n > 0 and cab_estado == 200   # detrás van cab_largo bytes
 #
 # Es estricta a propósito. Se pide en HTTP/1.0 y sin comprimir, así que todo lo que venga en trozos, comprimido o sin decir
-# cuánto mide se rechaza: no hay que descomprimir ni adivinar nada que haya escrito otro. Y no se sigue a ningún otro sitio.
+# cuánto mide se rechaza: no hay que descomprimir ni adivinar nada que haya escrito otro. Y no se sigue a ningún otro sitio:
+# si manda a otro lado, queda dicho en cab_desvio, y quien lo espere verá si se fía (red/novedad.dash).
 
 # Lo más que puede ocupar lo de antes del fichero.
 const CABECERA_MAX = 8192
@@ -17,6 +18,9 @@ var cab_largo: Int = -1
 # Si después de esta se puede pedir otra cosa por la misma conexión.
 var cab_sigue: Bool = false
 var cab_error: String = ""
+# A dónde manda, tal como lo dice; "" si no lo dice o si lleva algo que una dirección no puede llevar.
+var cab_desvio: String = ""
+const _DESVIO_MAX = 2000
 
 # Un trozo de esa memoria como texto, sin letras grandes ni espacios alrededor.
 func _llano(memoria: Int, de: Int, a: Int) -> String
@@ -41,6 +45,27 @@ func cab_numero(texto: String) -> Int
     return n
 end
 
+func _direccion(memoria: Int, de: Int, a: Int) -> String
+    while de < a and buffer_get_byte(memoria, de) == 32
+        de = de + 1
+    end
+    while a > de and buffer_get_byte(memoria, a - 1) <= 32
+        a = a - 1
+    end
+    if a - de > _DESVIO_MAX
+        return ""
+    end
+    i = de
+    while i < a
+        c = buffer_get_byte(memoria, i)
+        if c <= 32 or c >= 127
+            return ""
+        end
+        i = i + 1
+    end
+    return str_from_buffer(memoria, de, a - de)
+end
+
 func _mal(motivo: String) -> Int
     cab_error = motivo
     return -1
@@ -51,6 +76,7 @@ func cab_lee(memoria: Int, bytes: Int) -> Int
     cab_largo = -1
     cab_sigue = false
     cab_error = ""
+    cab_desvio = ""
     if bytes < 5
         return 0
     end
@@ -115,6 +141,8 @@ func cab_lee(memoria: Int, bytes: Int) -> Int
                     end
                 elif nombre == "connection"
                     cab_sigue = _llano(memoria, dos + 1, i) == "keep-alive"
+                elif nombre == "location"
+                    cab_desvio = _direccion(memoria, dos + 1, i)
                 end
             end
         else

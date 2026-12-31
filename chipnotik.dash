@@ -61,7 +61,7 @@ Main
         elif a == "MIDE" or a == "MEASURE"
             toca_mide = true
             con_ventana = false
-        elif str_starts(a, "WEB=") or str_starts(a, "ARCHIVO=")
+        elif str_starts(a, "WEB=") or str_starts(a, "ARCHIVO=") or str_starts(a, "NOVEDADES=")
             # Los mira amiga/web.dash.
             con_ventana = con_ventana
         elif a == "?"

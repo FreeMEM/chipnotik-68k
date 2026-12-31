@@ -43,6 +43,9 @@ MAQUINAS = {
     "mui32": ("DASH_KICKSTART_32", "A1200", ""),
     # Con AmiSSL además, y la red del PC.
     "muissl": ("DASH_KICKSTART", "A1200", "bsdsocket_library = 1\n"),
+    # Con AmiSSL y deprisa: para lo que son muchas conexiones y no se mira lo que tardan.
+    "muisslrapido": ("DASH_KICKSTART", "A1200", "cpu = 68040-NOMMU\njit_compiler = 1\nuae_cpu_speed = max\nzorro_iii_memory = 65536\n"
+                                                "bsdsocket_library = 1\n"),
     "muired": ("DASH_KICKSTART", "A1200", "bsdsocket_library = 1\n"),
     "coffin-fsuae": ("DASH_KICKSTART_32", "A1200", emu_run.COFFIN_CONFIG),
 }
@@ -50,7 +53,8 @@ MAQUINAS = {
 
 # De dónde salen los ficheros del sistema, si no es DASH_EMU_SYS, y si arranca el Workbench.
 SISTEMAS = {"mui": ("DASH_EMU_SYS_MUI", False), "mui32": ("DASH_EMU_SYS_32_MUI", True),
-            "muired": ("DASH_EMU_SYS_MUI", False), "muissl": ("DASH_EMU_SYS_MUISSL", False)}
+            "muired": ("DASH_EMU_SYS_MUI", False), "muissl": ("DASH_EMU_SYS_MUISSL", False),
+            "muisslrapido": ("DASH_EMU_SYS_MUISSL", False)}
 
 
 def corre(ordenes, ficheros=(), maquina="a1200", graba=None, tope=60.0, fondo=(), guarda=None, foto=None):

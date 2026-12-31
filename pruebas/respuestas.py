@@ -26,6 +26,7 @@ BUENAS = [
     b"HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
     b"HTTP/1.1 200 OK\r\ncontent-length:26327\r\n\r\n" + bytes(range(256)),
     b"HTTP/1.1 301 Moved Permanently\r\nLocation: http://otro.sitio/\r\nContent-Length: 5\r\n\r\nhola!",
+    b"HTTP/1.1 302 Found\r\nLocation: https://github.com/FreeMEM/chipnotik-68k/releases/tag/v0.6\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n",
 ]
 RARAS = [
     b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhola!\r\n0\r\n\r\n",
@@ -66,6 +67,22 @@ NUEVAS = [b"abc123\n", b"abc123", b"", b"../..\n", b"a b\n", b"abc\r\nX: y\n", b
 DATOS = ["Titulo\nAna\n+\tAño\t1992\n+\tEn la party\tThe Party, 2.º puesto\n".encode(), b"+\t\x1bO[00000004]\t\x1bI[6:22]\n+\ta\r\tb\r\n", b"+\ta\tb\n" * 300, b"+\tuno\n+\n\n\t\t\n-\ta\tb\n",
          b"+\t" + b"n" * 900 + b"\t" + b"v" * 5000 + b"\n", b"", b"+\t\xff\xfe\t\xc3\n"]
 CLAVE = rb"[a-z0-9_-]{1,20}"
+ULTIMA, HEX = b"https://github.com/FreeMEM/chipnotik-68k/releases/tag/v", b"0123456789abcdef"
+DIRECCIONES = [ULTIMA + b"0.6", ULTIMA + b"10.20.300", ULTIMA + b"0.6/../../otro", ULTIMA + b"0.06", ULTIMA + b"1", ULTIMA + b"0.6.1.2", ULTIMA, ULTIMA + b"1000.1",
+    b"http" + ULTIMA[5:] + b"0.6", ULTIMA.replace(b"FreeMEM", b"Otro") + b"0.6", ULTIMA.replace(b".com", b".com.malo.net") + b"0.6",
+    b"https://release-assets.githubusercontent.com/github-production/15?sp=r&sig=a%2Fb", b"http://release-assets.githubusercontent.com/x", b"https://.githubusercontent.com/x",
+    b"https://malogithubusercontent.com/x", b"https://a.githubusercontent.com:444/x", b"https://yo@a.githubusercontent.com/x", b"https://malo.net/.githubusercontent.com/x",
+    b"https://malo.net?.githubusercontent.com/x", b"https://a.githubusercontent.com", b"https://A.GitHubUserContent.com/x", b"https://localhost:4433/x", b"https://localhost:44330/x",
+    HEX * 8, HEX * 8 + b"\n", HEX * 8 + b"\r\n", HEX * 8 + b"\n\n", HEX.upper() * 8, HEX * 7, b""]
+VERSIONES = [b"0.7\n0.7.0", b"0.7\n0.6", b"0.10\n0.9.9", b"1.0\n0.99", b"0.7\n", b"0.7\n0.7.1", b"0.07\n0.6", b"a\nb", b"999.999.999\n1.1", b"0.7 de prueba\n0.6", b"1.2.3.4\n1.2", b"-1.2\n0.1"]
+PUBLICADOS = [b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 209896 " + HEX * 4 + b"\nChipnotik-english.catalog 9430 " + HEX * 4 + b"\n",
+    b"0.7\nchipnotik m68k-amigaos 0.7.0\nChipnotik.gz 1 " + HEX * 4 + b"\n", b"0.8\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4 + b"\n",
+    b"0.7\nchipnotik ppc-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4 + b"\n", b"0.7\nchipnotik m68k-amigaos 0.7\nS:Startup-Sequence 1 " + HEX * 4 + b"\n",
+    b"0.7\nchipnotik m68k-amigaos 0.7\n../Chipnotik.gz 1 " + HEX * 4 + b"\n", b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4,
+    b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4 + b"\nCHIPNOTIK.GZ 2 " + HEX * 4 + b"\n", b"0.7\nchipnotik m68k-amigaos 0.7\n",
+    b"0.7\nchipnotik m68k-amigaos 0.7\n" + b"".join(b"f%d 1 " % i + HEX * 4 + b"\n" for i in range(9)), b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 01 " + HEX * 4 + b"\n",
+    b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 0 " + HEX * 4 + b"\n", b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4 + b"\n\n", b"", b"0.7\n"]
+VERSION = rb"(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){1,2}"
 
 
 def entiende(d: bytes):
@@ -81,11 +98,12 @@ def entiende(d: bytes):
     m = re.match(rb"HTTP/1\.. (\d\d\d)(?![^\x00-\x20])", d[:fin + 2], re.S)
     if not m or int(m[1]) < 100:
         return -1
-    largo, sigue = -1, False
+    largo, sigue, desvio = -1, False, b""
     for x in lineas[1:]:
         nombre, dos, valor = x.partition(b":")
         if not dos or not nombre or len(nombre) > 17:
             continue
+        crudo = valor.lstrip(b" ").rstrip(bytes(range(33)))
         nombre, valor = limpio(nombre), limpio(valor)
         if nombre == b"content-length":
             if not re.fullmatch(rb"\d{1,9}", valor) or largo not in (-1, int(valor)):
@@ -95,9 +113,11 @@ def entiende(d: bytes):
             return -1
         elif nombre == b"connection":
             sigue = valor == b"keep-alive"
+        elif nombre == b"location":
+            desvio = crudo if re.fullmatch(rb"[!-~]{0,2000}", crudo) else b""
     if int(m[1]) == 200 and largo < 0:
         return -1
-    return fin + 4, int(m[1]), largo, sigue
+    return fin + 4, int(m[1]), largo, sigue, desvio.decode()
 
 
 def limpio(b: bytes) -> bytes:
@@ -152,9 +172,10 @@ def main() -> int:
     fichas += SE_QUEDAN
     casos = [(b"C", d) for d in BUENAS + RARAS] + [(b"L", d) for d in LISTAS] + [(b"F", d) for d in FILTROS] + [(b"T", d) for d in fichas] \
         + [(b"S", d) for d in SERVIDORES] + [(b"K", d) for d in CODIGOS] + [(b"M", d) for d in MIRAS] \
-        + [(b"Y", d) for d in YOS] + [(b"N", d) for d in NUEVAS] + [(b"D", d) for d in DATOS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
+        + [(b"Y", d) for d in YOS] + [(b"N", d) for d in NUEVAS] + [(b"D", d) for d in DATOS] \
+        + [(b"V", d) for d in DIRECCIONES] + [(b"O", d) for d in VERSIONES] + [(b"G", d) for d in PUBLICADOS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
     for _ in range(ar.veces):
-        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS), (b"Y", YOS), (b"N", NUEVAS), (b"D", DATOS)])
+        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS), (b"Y", YOS), (b"N", NUEVAS), (b"D", DATOS), (b"V", DIRECCIONES), (b"O", VERSIONES), (b"G", PUBLICADOS)])
         casos.append((que, estropea(z, z.choice(de))))
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "casos"
@@ -174,13 +195,13 @@ def main() -> int:
         cab = sale[i]
         i += 1
         suyas = []
-        while i < len(sale) and sale[i][:2] in ("l ", "f ", "v ", "n ", "e ", "y ", "d "):
+        while i < len(sale) and sale[i][:2] in ("l ", "f ", "v ", "n ", "e ", "y ", "d ", "g "):
             suyas.append(sale[i])
             i += 1
         if q == "C":
             e = entiende(x)
             p = cab.split()
-            mio = int(p[1]) if int(p[1]) <= 0 else (int(p[1]), int(p[2]), int(p[3]), p[4].lower() in ("true", "1"))
+            mio = int(p[1]) if int(p[1]) <= 0 else (int(p[1]), int(p[2]), int(p[3]), p[4].lower() in ("true", "1"), cab.split("[", 1)[1][:-1])
             if mio != e:
                 mal.append(f"{x[:200]!r}: {mio} y no {e}")
         elif q == "L":
@@ -232,6 +253,32 @@ def main() -> int:
             if cab != f"D {len(suyas)} {2 * len(suyas)}" or len(suyas) > 40:
                 mal.append(f"datos: {cab}")
             mal += [f"datos: {s!r}" for s in suyas if not re.fullmatch(r"d [ -~\xa0-\xff]{0,80}\t[ -~\xa0-\xff]{0,200}", s)]
+        elif q == "V":
+            t = x.replace(b"\0", b" ").decode("latin-1")
+            v = re.fullmatch(re.escape(ULTIMA.decode()) + f"({VERSION.decode()})", t)
+            # Las direcciones llegan ya sin espacios ni letras raras: aquí solo se mira a quién se llamaría.
+            a = re.match(r"https://([A-Za-z0-9.-]{1,77}\.githubusercontent\.com)(/.*)", t, re.S)
+            e = f"V [{v[1] if v else ''}] {int(bool(a))} [{a[1].lower() if a else ''}|443|{a[2] if a else ''}] {int(t.startswith('https://localhost:4433/'))} [{t[:128] if re.fullmatch('[0-9a-f]{128}' + chr(10) + '?', t) else ''}]"
+            while i < len(sale) and cab.count("\n") < e.count("\n"):
+                cab += "\n" + sale[i]
+                i += 1
+            if cab.replace("true", "1").replace("false", "0") != e:
+                mal.append(f"dirección {x!r}: {cab!r} y no {e!r}")
+        elif q == "O":
+            p = (x.replace(b"\0", b" ").split(b"\n") + [b""])[:2]
+            n = [tuple(int(k) for k in (y + b".0").split(b".")[:3]) if re.fullmatch(VERSION, y) else None for y in p]
+            c = 0 if None in n else (n[0] > n[1]) - (n[0] < n[1])
+            if cab != f"O {c} {-c}":
+                mal.append(f"versiones {x!r}: {cab}")
+        elif q == "G":
+            v, _, l = x.replace(b"\0", b" ").partition(b"\n")
+            m = re.fullmatch(rb"chipnotik m68k-amigaos (" + VERSION + rb")\n((?:[A-Za-z][A-Za-z0-9._-]{0,39} [1-9]\d{0,8} [0-9a-f]{64}\n){1,8})", l)
+            f = m[2].decode().splitlines() if m else []
+            igual = m and re.fullmatch(VERSION, v) and (v + b".0").split(b".")[:3] == (m[1] + b".0").split(b".")[:3]
+            f = f if igual and len({y.split()[0].lower() for y in f}) == len(f) else []
+            e = f"G {int(bool(f))} {len(f)} {int(any(y.startswith('Chipnotik.gz ') for y in f))}"
+            if cab.replace("true", "1").replace("false", "0") != e or [s[2:] for s in suyas] != f:
+                mal.append(f"publicado {x!r}: {cab} y no {e}")
     # Unas cuantas de las que se sabe lo que tienen que dar.
     print(f"{van} respuestas, {len(mal)} mal")
     for m in mal[:12]:

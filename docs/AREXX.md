@@ -25,6 +25,7 @@ No importan las mayúsculas. El fichero puede ir entre comillas, y conviene que 
 | `GETPOS` | | Cinco números: canción, cuántas hay, posición, cuántas posiciones y fila. Parado, los tres últimos son 0 |
 | `GETERROR` | | Por qué falló la última orden que falló |
 | `GETWEB` | | Lo último que ha dicho la pestaña de la web: por qué no se pudo bajar una canción, por ejemplo |
+| `GETUPDATE` | | Si hay una versión nueva: `NONE`, `CHECKING`, `NEW` y su número, `LOADING` o `READY` y su número, y lo que diga su ventana |
 | `VERSION` | | `Chipnotik` y su versión |
 | `SHOW`, `HIDE` | Pone la ventana delante, o la esconde en un icono. RC 5 si no hay ventana | |
 | `QUIT` | Acaba el programa | |

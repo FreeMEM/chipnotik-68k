@@ -1,5 +1,6 @@
 # El puerto ARexx, CHIPNOTIK: otros programas, y una segunda copia de este, mandan aquí. Las órdenes están contadas en
 # docs/AREXX.md. Lo que llega no es de fiar: lo mira musica/ordenes.dash, y un fichero solo se abre para leerlo.
+import "actualiza.dash"
 import "aviso.dash"
 import "exec.dash"
 import "mete.dash"
@@ -150,6 +151,8 @@ func _hace(orden: String)
         _bien(_error)
     elif verbo == "GETWEB"
         _bien(aviso_web)
+    elif verbo == "GETUPDATE"
+        _bien(act_cuenta())
     elif verbo == "VERSION"
         _bien(program_version())
     elif verbo == "SHOW" or verbo == "HIDE"

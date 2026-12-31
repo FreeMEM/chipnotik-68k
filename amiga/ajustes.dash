@@ -13,6 +13,8 @@ var ajuste_dibujo: Bool = true
 # Por AHI, lo cerca que van los dos lados: 0, como en el Amiga; 1, más juntos; 2, todo en el centro.
 var ajuste_junto: Int = 0
 var ajuste_icono: Bool = false
+# Mirar una vez al día si hay una versión nueva.
+var ajuste_novedades: Bool = true
 
 func _nombre_filtro(n: Int) -> String
     if n == FILTRO_QUITADO
@@ -62,6 +64,7 @@ func ajustes_lee()
     ajuste_escuchas = env_get("Chipnotik.escuchas") != "no"
     ajuste_dibujo = env_get("Chipnotik.dibujo") != "no"
     ajuste_icono = env_get("Chipnotik.icono") == "si"
+    ajuste_novedades = env_get("Chipnotik.novedades") != "no"
 end
 
 func _pon(nombre: String, valor: String, si: Bool, siempre: Bool) -> Bool
@@ -82,6 +85,7 @@ func ajustes_apunta(siempre: Bool) -> Bool
     bien = _pon("junto", "#{ajuste_junto}", ajuste_junto != 0, siempre) and bien
     bien = _pon("sigue", "no", not ajuste_sigue, siempre) and bien
     bien = _pon("escuchas", "no", not ajuste_escuchas, siempre) and bien
+    bien = _pon("novedades", "no", not ajuste_novedades, siempre) and bien
     bien = _pon("dibujo", "no", not ajuste_dibujo, siempre) and bien
     return _pon("icono", "si", ajuste_icono, siempre) and bien
 end

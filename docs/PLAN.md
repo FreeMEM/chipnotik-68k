@@ -127,11 +127,20 @@ Tercera pestaña, "Tus listas": las favoritas y las que cada uno haga, con canci
 - El filtro de agudos es de Paula: por AHI no se nota.
 - **Probado** (`pruebas/ahi.py`, `pruebas/mezcla.dash`) en CoffinOS emulado, con AHI 4: suena, se cambia en marcha, y pausa, volumen y siguiente van. **Sin probar:** en una máquina de verdad, con Bluetooth, y en un 68020 con AHI puesto, que solo se ha medido la mezcla.
 
+**Actualizarse solo** ([ACTUALIZAR.md](ACTUALIZAR.md), `amiga/actualiza.dash`), con la idea de Tachyon: una vez al día, si se usa la web, mira si hay una versión nueva, y con un botón la baja, la comprueba y la pone, dejando la de antes al lado.
+
+- Sin una firma Ed25519 buena no se pone nada. La clave de verdad la crea quien publica (`empaquetar/firma.sh`); mientras no esté en `amiga/clave.dash`, el programa no lo ofrece.
+- `pruebas/novedad.py` lo hace entero contra un GitHub de mentira: la buena se pone y arranca, y 16 malas (sin firma, firmada por otro, vieja, cambiada, cortada, enorme, desviada a otro servidor...) no tocan el disco. Solo se ha probado en el emulador. De GitHub de verdad se ha comprobado, desde el PC, que contesta como se espera.
+
+**Un instalador** (`empaquetar/Instalar`), para el Installer del sistema. No hace falta: arrastrar el cajón vale igual. Dice lo que le falta a ese Amiga, pregunta dónde, pone al día el que haya sin tocar su música ni sus listas, y apunta el sitio en `ENVARC:Chipnotik.donde`.
+
+- Al acabar puede proponer Hangar y otros programas, con las casillas sin marcar. Eso lo hace `Ofrece`, un programa de Hangar que todavía no va en el paquete.
+- `pruebas/instalador.py` pulsa los botones de un Installer 44.10 de verdad, en AmigaOS 3.1 emulado: nuevo, encima de otro, sobre el mismo cajón, lanzado por Hangar, sin AmiSSL, en español y simulando. Sin probar con otros Installer ni en AmigaOS 3.2.
+
 ## Lo que viene
 
-1. Que se actualice solo, comprobando la firma, y un instalador.
-2. Canciones de más de cuatro canales, con la mezcla que ya usa AHI: XM, S3M, IT y los módulos de 6 y 8 canales. Hay que medir en qué procesadores llega.
-3. La vista de los patrones mientras suenan.
+1. Canciones de más de cuatro canales, con la mezcla que ya usa AHI: XM, S3M, IT y los módulos de 6 y 8 canales. Hay que medir en qué procesadores llega.
+2. La vista de los patrones mientras suenan.
 
 **Las demos de Amiga**, estudiadas y sin hacer. La web tiene unas 10.000 de Amiga (OCS/ECS, AGA y PPC), y en la página de casi todas está el enlace para bajarla, de scene.org o de amigascne.org. El vídeo no sirve en un 68k, pero la lista sí: un tercer sitio en la ventana, "Demos", solo con las de Amiga, que con doble clic le pase la página a Tachyon por ARexx o, si no está abierto, enseñe la dirección. Bajarlas y ejecutarlas queda siempre para la persona: son programas de fuera, y en un Amiga no hay nada que los contenga. Haría falta que la web diera el enlace de descarga en la ficha (`d/ID`).
 

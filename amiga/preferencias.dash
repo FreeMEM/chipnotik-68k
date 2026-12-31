@@ -1,5 +1,6 @@
 # La ventana de preferencias, con los tres botones de siempre en el Amiga: Guardar, para siempre; Usar, hasta que se apague; y
 # Cancelar. Qué se guarda y dónde, en ajustes.dash. La pantalla, las letras y los colores se eligen en los ajustes de MUI.
+import "actualiza.dash"
 import "ahi.dash"
 import "ajustes.dash"
 import "aviso.dash"
@@ -25,6 +26,7 @@ var _o_escuchas: Int = 0
 var _o_cajon: Int = 0
 var _o_dibujo: Int = 0
 var _o_icono: Int = 0
+var _o_novedades: Int = 0
 
 # Al abrir otra vez la ventana del programa, la de antes ya no existe.
 func prefs_olvida()
@@ -57,9 +59,13 @@ func _haz()
                 mui_weight(otro, 0)
             mui_group_end()
         mui_group_end()
-        mui_frame_begin(tr(360, "Ventana"), false)
+        mui_frame_begin(tr(360, "Programa"), false)
             _o_dibujo = _casilla(tr(361, "Dibujar lo que suena"))
             _o_icono = _casilla(tr(362, "Abrirse como icono"))
+            _o_novedades = 0
+            if act_hay()
+                _o_novedades = _casilla(tr(373, "Avisar si hay una versión nueva"))
+            end
         mui_group_end()
         mui_hgroup_begin()
             guarda = mui_button(tr(363, "_Guardar"))
@@ -73,6 +79,9 @@ func _haz()
     end
     mui_help(_o_filtro, tr(365, "El del propio Amiga, que va con la luz del piloto. Muchas canciones lo ponen y lo quitan ellas mismas."))
     mui_help(_o_escuchas, tr(366, "Al medio minuto se le dice a la web qué canción suena, y nada más."))
+    if _o_novedades != 0
+        mui_help(_o_novedades, tr(374, "Se le pregunta a GitHub una vez al día, y solo si se ha usado la web."))
+    end
     mui_on_press(otro, ID_PREFS_CAJON)
     mui_on_press(guarda, ID_PREFS_GUARDA)
     mui_on_press(usa, ID_PREFS_USA)
@@ -115,6 +124,9 @@ func prefs_abre()
     mui_set_text(_o_cajon, web_cajon())
     _pon(_o_dibujo, ajuste_dibujo)
     _pon(_o_icono, ajuste_icono)
+    if _o_novedades != 0
+        _pon(_o_novedades, ajuste_novedades)
+    end
     mui_window_open(_win)
     mui_window_activate(_win)
 end
@@ -154,6 +166,9 @@ func prefs_vale(siempre: Bool) -> Bool
     ajuste_escuchas = mui_get_value(_o_escuchas) != 0
     ajuste_dibujo = mui_get_value(_o_dibujo) != 0
     ajuste_icono = mui_get_value(_o_icono) != 0
+    if _o_novedades != 0
+        ajuste_novedades = mui_get_value(_o_novedades) != 0
+    end
     if not ajustes_apunta(siempre) or not bien
         avisa(tr(210, "no se puede escribir en el disco"))
     end

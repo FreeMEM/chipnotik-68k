@@ -254,6 +254,11 @@ func _camino_lista() -> String
     return c
 end
 
+# Con el nombre del servidor puesto.
+func sitio_motivo(s: Sitio) -> String
+    return hueco(_motivo(s), s.servidor)
+end
+
 func _motivo(s: Sitio) -> String
     f = s.falla
     if f == FALLA_AMISSL

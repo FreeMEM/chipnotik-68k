@@ -461,7 +461,7 @@ Que cuenten como escuchadas
 MSG_359 (359//)
 Se guardan en:
 MSG_360 (360//)
-Ventana
+Programa
 MSG_361 (361//)
 Dibujar lo que suena
 MSG_362 (362//)
@@ -486,3 +486,49 @@ MSG_371 (371//)
 Por AHI suena donde digan sus preferencias para esa unidad: una tarjeta de sonido, por ejemplo. Mezclar los canales gasta procesador; por Paula, casi nada.
 MSG_372 (372//)
 Con auriculares, cada canal en un solo oído cansa.
+MSG_373 (373//)
+Avisar si hay una versión nueva
+MSG_374 (374//)
+Se le pregunta a GitHub una vez al día, y solo si se ha usado la web.
+MSG_375 (375//)
+Versión nueva...
+MSG_380 (380//)
+No se ha cambiado nada: %1.
+MSG_381 (381//)
+No se sabe si hay una versión nueva: %1.
+MSG_382 (382//)
+Mirando si hay una versión nueva...
+MSG_383 (383//)
+Pidiendo la versión nueva...
+MSG_384 (384//)
+Hay una versión nueva, la %1: está en el menú.
+MSG_385 (385//)
+La %1 es la última: no hay ninguna más nueva.
+MSG_386 (386//)
+no viene firmada
+MSG_387 (387//)
+la firma no es buena
+MSG_388 (388//)
+lo publicado no es para este programa
+MSG_389 (389//)
+ha llegado mal
+MSG_390 (390//)
+Ya está puesta la %1. Se usa al cerrar Chipnotik y volver a abrirlo.\nLa de antes queda al lado hasta entonces, por si acaso.
+MSG_391 (391//)
+Bajando la %1: %2 %
+MSG_392 (392//)
+lo que ha llegado no es Chipnotik
+MSG_393 (393//)
+no se sabe dónde está el programa
+MSG_394 (394//)
+Comprobando la firma...
+MSG_395 (395//)
+Hay una versión nueva, la %1. Esta es la %2.\nSe baja de GitHub, y solo se pone si viene firmada.
+MSG_396 (396//)
+Si cierras esta ventana, se deja.
+MSG_397 (397//)
+Versión nueva
+MSG_398 (398//)
+_Ponerla
+MSG_399 (399//)
+_Cerrar

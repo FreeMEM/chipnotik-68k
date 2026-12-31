@@ -20,7 +20,7 @@ from ventana import pide
 
 AQUI = Path(__file__).resolve().parent.parent
 DEBE = {"Chipnotik.info", "Chipnotik.readme", "Chipnotik/Chipnotik", "Chipnotik/Chipnotik.info", "Chipnotik/README", "Chipnotik/README.info", "Chipnotik/LEEME",
-        "Chipnotik/LEEME.info", "Chipnotik/Catalogs/english/Chipnotik.catalog", "Chipnotik/Licenses/LICENSE-MIT", "Chipnotik/Licenses/LICENSE-APACHE"}
+        "Chipnotik/LEEME.info", "Chipnotik/Instalar", "Chipnotik/Instalar.info", "Chipnotik/Catalogs/english/Chipnotik.catalog", "Chipnotik/Licenses/LICENSE-MIT", "Chipnotik/Licenses/LICENSE-APACHE"}
 
 
 def main() -> int:

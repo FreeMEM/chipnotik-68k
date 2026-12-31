@@ -3,11 +3,13 @@
 #
 # No lleva la cuenta de lo que pasa: después de cada cosa, ventana_al_dia() mira la lista y el tocador y pinta solo lo que
 # haya cambiado. Así da igual que lo haya pedido un botón, ARexx o el final de una canción.
+import "actualiza.dash"
 import "ajustes.dash"
 import "aviso.dash"
 import "cuenta.dash"
 import "letrero.dash"
 import "mete.dash"
+import "nueva.dash"
 import "paula.dash"
 import "preferencias.dash"
 import "tocador.dash"
@@ -235,6 +237,9 @@ func _haz_menus()
         mui_menu_separator()
         mui_menu_item(tr(121, "Acerca de..."), "?", ID_ACERCA)
         mui_menu_item(tr(122, "Esconder"), "H", ID_ESCONDE)
+        if act_hay()
+            mui_menu_item(tr(375, "Versión nueva..."), "", ID_NUEVA_VERSION)
+        end
         mui_menu_separator()
         mui_menu_item(tr(123, "Salir"), "Q", ID_SALE)
     mui_menu_end()
@@ -514,6 +519,7 @@ func ventana_abre() -> Bool
     _guarda = 0
     _pregunta = 0
     prefs_olvida()
+    nueva_olvida()
     if _win != 0
         _da_tamano()
     end
@@ -534,6 +540,7 @@ func ventana_abre() -> Bool
 end
 
 func ventana_cierra()
+    act_cierra()
     web_cierra()
     if _win != 0
         _win = 0
@@ -1377,7 +1384,7 @@ func ventana_al_dia()
         _le_toca = false
         _espera = visor_late()
     end
-    if (dibuja or toca_estado() == SONANDO or web_ocupada()) and not _hay_reloj
+    if (dibuja or toca_estado() == SONANDO or web_ocupada() or act_ocupado()) and not _hay_reloj
         _hay_reloj = true
         if escondida
             mui_timer(2000, ID_RELOJ)
@@ -1664,6 +1671,12 @@ func _hace(ev: Int)
         mui_window_close(_guarda)
     elif ev >= ID_FILTRO and ev < ID_FILTRO + FILTROS
         _elige_filtro(ev - ID_FILTRO)
+    elif ev == ID_NUEVA_VERSION
+        nueva_abre()
+    elif ev == ID_PON_NUEVA
+        act_baja()
+    elif ev == ID_CIERRA_NUEVA
+        nueva_cierra()
     elif ev == ID_PREFS
         prefs_abre()
     elif ev == ID_PREFS_CAJON
@@ -1695,7 +1708,7 @@ end
 # Espera a que pase algo en la ventana, o a que llegue una de esas señales, y lo hace. false si hay que acabar.
 func ventana_atiende(senales: Int) -> Bool
     ev = 0
-    if _midiendo or cajon_faltan()
+    if _midiendo or cajon_faltan() or act_apremia()
         ev = mui_poll_event()
         _trabaja()
     else
@@ -1710,6 +1723,8 @@ func ventana_atiende(senales: Int) -> Bool
     end
     _hace(ev)
     web_mira()
+    act_atiende()
+    nueva_al_dia()
     _recoge_de_la_web()
     return true
 end
