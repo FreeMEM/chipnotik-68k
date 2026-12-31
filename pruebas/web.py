@@ -52,7 +52,7 @@ def corre(programa, web, archivo, pasos, maquina="muissl", fotos=None, nombre=""
             (d / f).write_bytes(x)
         van = [d / "uno.mod"] + [d / x for x in sorted({f.split("/")[0] for f in lleva or {}})]
         r = amiga.corre(pide("@PUERTO", "@ESPERA 200", *pasos, "QUIT"), van, maquina, tope=tope, fondo=[orden], guarda=d / "disco",
-                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (30, 45, 60, 72) if x < tope - 25] if fotos else None)
+                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (30, 45, 60, 72, 110, 140) if x < tope - 25] if fotos else None)
         hay = {str(f.relative_to(d / "disco")): f.read_bytes() for f in (d / "disco").rglob("*") if f.is_file() and not f.name.endswith(".uaem")}
         sale = "".join(x.output or "" for x in r)
         if any(x.timed_out for x in r):
@@ -104,12 +104,12 @@ def buena(programa, fotos):
 def a_mi_gusto(programa, fotos):
     """Con las dos casillas quitadas en las preferencias, no sigue con la siguiente ni avisa de lo escuchado."""
     s = Servidor().empieza()
-    pasos = ["@MENU 0 1", "@ESPERA 50", "@ENCIMA 25 95", "@ENCIMA 25 115", "@ENCIMA 218 228", *ENTRA, FILAS[1], "@HASTA GETFILE ñandú.mod", "@ESPERA 1700",
-             "GETSTATE", "@HASTA GETSTATE STOPPED", "@ESPERA 200", "GETSTATE", "GETPOS"]
-    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="a_mi_gusto", tope=150, repite=False)
+    pasos = ["@MENU 0 1", "@ESPERA 50", "@ENCIMA 25 95", "@ENCIMA 25 115", "@ENCIMA 218 228", *ENTRA, FILAS[0], "@HASTA GETFILE primera.mod",
+             "@HASTA GETSTATE STOPPED", "@ESPERA 200", "GETSTATE", "GETPOS", FILAS[1], "@HASTA GETFILE ñandú.mod", "@ESPERA 1650", "GETSTATE"]
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="a_mi_gusto", tope=130, repite=False)
     mal = []
-    espera(mal, c, ["PLAYING", "STOPPED", r"^\d+ 2 "], sale)
-    if de_la_web(hay) != ["Modland/Protracker/Íñigo/ñandú.mod"]:
+    espera(mal, c, ["STOPPED", r"^\d+ 2 ", "PLAYING"], sale)
+    if len(de_la_web(hay)) != 2:
         mal.append(f"en el disco: {de_la_web(hay)}")
     if any("/oida/" in p[1] for p in s.pedidos):
         mal.append("avisa de lo escuchado")

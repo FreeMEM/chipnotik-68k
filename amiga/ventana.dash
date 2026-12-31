@@ -509,10 +509,11 @@ func ventana_abre() -> Bool
     # Sin memoria para las cuentas del dibujo, la ventana sirve igual.
     _dibuja = visor_abre() and ajuste_dibujo
     _haz_ventana()
-    _haz_acerca()
-    _haz_guarda()
-    _haz_pregunta()
-    prefs_haz()
+    # Las demás ventanas se hacen la primera vez que se piden: así se abre antes.
+    _acerca = 0
+    _guarda = 0
+    _pregunta = 0
+    prefs_olvida()
     if _win != 0
         _da_tamano()
     end
@@ -897,7 +898,7 @@ func _pinta_listas()
     if listas_van != _v_listas or listas_va != _v_mia
         _v_listas = listas_van
         _pon_opciones(_o_que_lista, _nombres_listas(), listas_va)
-        if mui_window_active(_guarda) != 0
+        if _guarda != 0 and mui_window_active(_guarda) != 0
             _pinta_guarda()
         end
     end
@@ -1011,6 +1012,13 @@ func _guarda_en()
         _elige_antes()
         return
     end
+    if _guarda == 0
+        _haz_guarda()
+    end
+    if _guarda == 0
+        avisa(txt_memoria())
+        return
+    end
     _g_esa = x
     mui_set_text(_o_nueva, "")
     _pinta_guarda()
@@ -1049,6 +1057,13 @@ end
 # ---- Las listas en sí
 
 func _abre_pregunta(para: Int, texto: String, dato: String)
+    if _pregunta == 0
+        _haz_pregunta()
+    end
+    if _pregunta == 0
+        avisa(txt_memoria())
+        return
+    end
     _p_para = para
     _p_lista = listas_va
     mui_set_text(_o_que, "\33c" + texto)
@@ -1666,7 +1681,12 @@ func _hace(ev: Int)
     elif ev == ID_ESCONDE
         ventana_esconde()
     elif ev == ID_ACERCA
-        mui_window_open(_acerca)
+        if _acerca == 0
+            _haz_acerca()
+        end
+        if _acerca != 0
+            mui_window_open(_acerca)
+        end
     elif ev == ID_CIERRA_ACERCA
         mui_window_close(_acerca)
     end

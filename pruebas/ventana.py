@@ -118,7 +118,7 @@ def mira(salida, pasos):
 
 def mandos(programa, maquina, d, fotos):
     tijera = AQUI / "build/corta"
-    ordenes = pide("@PUERTO", "@ESPERA 100", *(o for os_, _ in MANDOS for o in os_))
+    ordenes = pide("@PUERTO", "@VENTANA", "@ESPERA 25", *(o for os_, _ in MANDOS for o in os_))
     r = amiga.corre([*ordenes, str(AQUI / "build/canales"), f"{tijera} 5"], [d / x for x in ("uno.mod", "dos.mod", "tres.mod", "corta.mod")],
                     maquina, tope=110, fondo=[str(programa)], foto=[(30.0, f"{fotos}/{maquina}-mandos.png")] if fotos else None)
     mal = ["no acabó"] if any(x.timed_out for x in r) else []
@@ -131,7 +131,7 @@ def mandos(programa, maquina, d, fotos):
 
 
 def menus(programa, maquina, d, fotos):
-    ordenes = pide("@PUERTO", "@ESPERA 100", *(o for os_, _ in MENUS for o in os_))
+    ordenes = pide("@PUERTO", "@VENTANA", "@ESPERA 25", *(o for os_, _ in MENUS for o in os_))
     r = amiga.corre([*ordenes, f"{programa}", *pide(CIERRA, "@ESPERA 50", "GETSTATE")],
                     [d / x for x in ("uno.mod", "corta.mod", "musica")], maquina, tope=110, fondo=[str(programa)],
                     foto=[(20.0, f"{fotos}/{maquina}-menus.png")] if fotos else None)
@@ -166,9 +166,9 @@ def memoria(programa, maquina, d, fotos):
 
 
 def preferencias(programa, maquina, d, fotos):
-    def pasos(que):
-        return pide("@PUERTO", "@ESPERA 150", *(o for os_, _ in que for o in os_), "QUIT", "@ESPERA 100")
-    uno, otro = pasos(ELIGE), pasos(LUEGO)
+    def pasos(que, *antes):
+        return pide("@PUERTO", *antes, *(o for os_, _ in que for o in os_), "QUIT", "@ESPERA 100")
+    uno, otro = pasos(ELIGE, "@VENTANA"), pasos(LUEGO)
     # Guardar escribe en ENVARC:, que solo está puesto en el sistema de la web.
     r = amiga.corre([*uno, f"{AQUI / 'build/lanza'} {programa.name} uno.mod", *otro], [d / "uno.mod", programa], "muissl", tope=100,
                     fondo=[str(programa)], foto=[(14.0, f"{fotos}/{maquina}-prefs.png")] if fotos else None)
@@ -180,7 +180,7 @@ def preferencias(programa, maquina, d, fotos):
 def icono(programa, maquina, d, fotos):
     """El icono del disco del que arranca, arrastrado hasta la ventana: mete todo lo que lleva, y lo toca."""
     pasos = [(["@ICONO DH0", "@ESPERA 150", "GETSTATE", "GETPOS"], ["[PLAYING]", "^\\[1 4 "])]
-    r = amiga.corre(pide("@PUERTO", "@ESPERA 150", *pasos[0][0], "QUIT"), [d / x for x in ("uno.mod", "musica")], maquina,
+    r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 50", *pasos[0][0], "QUIT"), [d / x for x in ("uno.mod", "musica")], maquina,
                     tope=80, fondo=[str(programa)], foto=[(25.0, f"{fotos}/{maquina}-icono.png")] if fotos else None)
     return mira("".join(x.output or "" for x in r), [*pasos, (["QUIT"], ["[]"])])
 
