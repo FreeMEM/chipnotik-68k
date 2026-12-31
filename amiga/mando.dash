@@ -8,6 +8,7 @@ import "../musica/lista.dash"
 import "../musica/ordenes.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
+import "../musica/textos.dash"
 
 const PUERTO = "CHIPNOTIK"
 
@@ -103,7 +104,7 @@ func _hace(orden: String)
         end
     elif verbo == "PAUSE"
         if toca_estado() == PARADO
-            _mal(5, "no suena nada")
+            _mal(5, tr(70, "no suena nada"))
         else
             toca_pausa()
             _bien("")
@@ -141,13 +142,13 @@ func _hace(orden: String)
             mando_esconde = verbo == "HIDE"
             _bien("")
         else
-            _mal(5, "no hay ventana")
+            _mal(5, tr(71, "no hay ventana"))
         end
     elif verbo == "QUIT"
         mando_adios = true
         _bien("")
     else
-        _mal(10, "no conozco esa orden")
+        _mal(10, tr(72, "no conozco esa orden"))
     end
 end
 
@@ -162,7 +163,7 @@ func mando_atiende()
         orden = rexx_get()
         if orden == ""
             # Una orden vacía también espera respuesta. Si no era una orden, ya se contestó sola.
-            _mal(10, "la orden está vacía")
+            _mal(10, tr(73, "la orden está vacía"))
         else
             _hace(orden)
         end
@@ -186,20 +187,20 @@ func mando_pasa(ficheros: [String]) -> Int
         # La otra copia puede estar en otro cajón: se le da la ruta entera.
         ruta = file_real_path(ficheros[i])
         if ruta == ""
-            avisa("#{ficheros[i]}: no existe")
+            avisa(ficheros[i] + ": " + tr(31, "no existe"))
             return 10
         end
         titulo = rexx_send_wait(PUERTO, verbo + " \"" + ruta + "\"", 30000)
         if rexx_rc() != 0
-            motivo = "no contesta"
+            motivo = tr(74, "no contesta")
             if rexx_rc() > 0
                 motivo = rexx_send_wait(PUERTO, "GETERROR", 5000)
             end
-            avisa("la copia que ya estaba abierta dice: " + motivo)
+            avisa(hueco(tr(75, "la copia que ya estaba abierta dice: %1"), motivo))
             return 10
         end
         if i == 0
-            cuenta("En la copia que ya estaba abierta: " + titulo)
+            cuenta(hueco(tr(76, "En la copia que ya estaba abierta: %1"), titulo))
         end
         i = i + 1
     end

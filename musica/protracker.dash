@@ -11,6 +11,7 @@
 # A esto no se le llama derecho, sino a través de motor.dash, que explica en qué orden.
 import "tablas.dash"
 import "comun.dash"
+import "textos.dash"
 
 const _FILAS = 64
 const _BYTES_PATRON = 1024
@@ -144,35 +145,35 @@ end
 func _mira_cabecera(fichero: Int, cab: Int, largo: Int) -> String
     # Hasta el final del primer patrón: hace falta para reconocer los de 15 muestras.
     if file_read(fichero, cab, 1624) < 1084
-        return "no se puede leer"
+        return txt_no_lee()
     end
     _miradas = _canales_de(cab, com_texto(cab, 1080, 4))
     _con_firma = _miradas > 0
     if not _con_firma
         if not _parece_de_15(cab, largo)
-            return "no es una canción que se sepa tocar"
+            return txt_no_es()
         end
         _miradas = 4
     end
     if _miradas > 4
-        return "tiene #{_miradas} canales, y Paula solo cuatro"
+        return hueco(tr(30, "tiene %1 canales, y Paula solo cuatro"), "#{_miradas}")
     end
     ordenes = buffer_get_byte(cab, 470)
     if _con_firma
         ordenes = buffer_get_byte(cab, 950)
     end
     if ordenes == 0
-        return "está vacío"
+        return txt_vacio()
     end
     return ""
 end
 
 func _mal_tamano(largo: Int) -> String
     if largo < 0
-        return "no existe"
+        return tr(31, "no existe")
     end
     if largo < 1084
-        return "no es una canción que se sepa tocar"
+        return txt_no_es()
     end
     return ""
 end
@@ -186,11 +187,11 @@ func pt_mira(ruta: String) -> String
     end
     fichero = file_open(ruta, 1005)
     if fichero == 0
-        return "no se puede abrir"
+        return txt_no_abre()
     end
     cab = buffer_alloc(1624)
     if cab == 0
-        motivo = "no hay memoria"
+        motivo = txt_memoria()
     else
         motivo = _mira_cabecera(fichero, cab, largo)
         buffer_free(cab)
@@ -266,11 +267,11 @@ func pt_abre(ruta: String) -> Bool
     end
     _fichero = file_open(ruta, 1005)
     if _fichero == 0
-        return _falla("no se puede abrir")
+        return _falla(txt_no_abre())
     end
     _cabecera = buffer_alloc(1624)
     if _cabecera == 0
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     motivo = _mira_cabecera(_fichero, _cabecera, largo)
     if motivo != ""
@@ -282,7 +283,7 @@ func pt_abre(ruta: String) -> Bool
     tabla_ordenes = 950
     empieza = 1084
     if not _con_firma
-        mod_firma = "15 muestras"
+        mod_firma = tr(32, "15 muestras")
         _muestras = 15
         tabla_ordenes = 470
         empieza = 600
@@ -290,7 +291,7 @@ func pt_abre(ruta: String) -> Bool
     mod_titulo = com_texto(_cabecera, 0, 20)
     # Startrekker guarda aparte los sonidos que hacía él, sin muestra.
     if mod_firma == "FLT4" and (file_exists(ruta + ".nt") or file_exists(ruta + ".as"))
-        mod_aviso = "faltan los sonidos sintéticos de Startrekker"
+        mod_aviso = tr(33, "faltan los sonidos sintéticos de Startrekker")
     end
 
     mod_ordenes = buffer_get_byte(_cabecera, tabla_ordenes)
@@ -318,16 +319,16 @@ func pt_abre(ruta: String) -> Bool
     end
     _bytes_patrones = hay
     if not _prepara_tablas()
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     if hay > 0
         _datos_patrones = buffer_alloc(hay)
         if _datos_patrones == 0
-            return _falla("no hay memoria")
+            return _falla(txt_memoria())
         end
         file_seek(_fichero, empieza, -1)
         if file_read(_fichero, _datos_patrones, hay) != hay
-            return _falla("no se puede leer")
+            return _falla(txt_no_lee())
         end
     end
 
@@ -439,7 +440,7 @@ end
 func pt_lee_muestras(memoria: Int) -> Bool
     if mod_bytes_muestras > 0
         if file_read(_fichero, memoria, mod_bytes_muestras) != mod_bytes_muestras
-            return _falla("no se puede leer")
+            return _falla(txt_no_lee())
         end
     end
     file_close(_fichero)

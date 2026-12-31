@@ -2,6 +2,7 @@
 #
 #     orden_verbo("open \"RAM:una canción.mod\"")    # "OPEN"
 #     orden_resto("open \"RAM:una canción.mod\"")    # RAM:una canción.mod
+import "textos.dash"
 
 # Una ruta de AmigaDOS no pasa de 255.
 const ORDEN_MAX = 300
@@ -9,13 +10,13 @@ const ORDEN_MAX = 300
 # Por qué no vale, o "".
 func orden_mala(orden: String) -> String
     if orden.length > ORDEN_MAX
-        return "la orden es demasiado larga"
+        return tr(35, "la orden es demasiado larga")
     end
     i = 0
     while i < orden.length
         c = str_code(orden, i)
         if c < 32 or (c > 126 and c < 160)
-            return "la orden lleva caracteres que no son texto"
+            return tr(36, "la orden lleva caracteres que no son texto")
         end
         i = i + 1
     end

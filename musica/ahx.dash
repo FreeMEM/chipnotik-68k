@@ -13,6 +13,7 @@
 # parecido que haya, y se cambia en cuanto está.
 import "tablas.dash"
 import "comun.dash"
+import "textos.dash"
 
 # Lo que repite Paula por cada voz.
 const AHX_BUFER = 640
@@ -190,15 +191,15 @@ end
 # Mira si lo que hay en `b` es un AHX entero: que quepan sus posiciones, sus pistas y sus instrumentos. Da por qué no.
 func _mira_todo(b: Int, largo: Int) -> String
     if largo < 14 or not buffer_equals(b, 0, 3, "THX")
-        return "no es un AHX"
+        return tr(20, "no es un AHX")
     end
     if buffer_get_byte(b, 3) > 1
-        return "es de una versión de AHX que no se conoce"
+        return tr(21, "es de una versión de AHX que no se conoce")
     end
     posiciones = _palabra(b, largo, 6) & 4095
     filas = _byte(b, largo, 10)
     if posiciones == 0 or filas == 0 or filas > 64
-        return "está vacío o estropeado"
+        return txt_roto()
     end
     p = 14 + _byte(b, largo, 13) * 2 + posiciones * 8
     pistas = _byte(b, largo, 11) + 1
@@ -208,17 +209,17 @@ func _mira_todo(b: Int, largo: Int) -> String
     p = p + pistas * filas * 3
     i = _byte(b, largo, 12)
     if i > 63
-        return "está estropeado"
+        return txt_estropeado()
     end
     while i > 0
         if p + _INSTRUMENTO > largo
-            return "está cortado"
+            return txt_cortado()
         end
         p = p + _INSTRUMENTO + buffer_get_byte(b, p + 21) * 4
         i = i - 1
     end
     if p > largo
-        return "está cortado"
+        return txt_cortado()
     end
     return ""
 end
@@ -227,17 +228,17 @@ end
 func _carga(ruta: String, largo: Int) -> Int
     # El más grande que se puede escribir no llega a esto.
     if largo > 200000
-        mod_error = "no es un AHX: es demasiado grande"
+        mod_error = tr(22, "no es un AHX: es demasiado grande")
         return 0
     end
     b = buffer_alloc(largo)
     if b == 0
-        mod_error = "no hay memoria"
+        mod_error = txt_memoria()
         return 0
     end
     if file_load(ruta, b, largo) != largo
         buffer_free(b)
-        mod_error = "no se puede leer"
+        mod_error = txt_no_lee()
         return 0
     end
     mod_error = _mira_todo(b, largo)
@@ -280,7 +281,7 @@ func ahx_abre(ruta: String) -> Bool
     _periodos = buffer_alloc(61 * 2)
     _seno = buffer_alloc(32)
     if _pista_de == 0 or _instrumento_de == 0 or _vacio == 0 or _periodos == 0 or _seno == 0
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     buffer_fill(_vacio, 0, _PISTA, 0)
     i = 0
@@ -349,7 +350,7 @@ func ahx_lee_muestras(memoria: Int) -> Bool
     _v3.bufer = memoria + AHX_BUFER * 2
     _v4.bufer = memoria + AHX_BUFER * 3
     if not _pide_ondas()
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     return true
 end

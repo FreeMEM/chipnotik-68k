@@ -4,6 +4,7 @@
 # El formato sale de musica/primos.pacto de Chipnotik.
 import "comun.dash"
 import "protracker.dash"
+import "textos.dash"
 
 # Hasta el final de la lista de patrones, en los de 31 muestras: los largos de las muestras, la marca, las fichas de 30
 # bytes y la lista.
@@ -30,12 +31,12 @@ end
 func _mira(b: Int, leidos: Int, largo: Int) -> String
     n = sfx_muestras(b, leidos)
     if n == 0
-        return "no es un SoundFX"
+        return tr(34, "no es un SoundFX")
     end
     empieza = n * 34 + 150
     cuantas = buffer_get_byte(b, empieza - 130)
     if cuantas == 0 or cuantas > 128 or largo < empieza + _BYTES_PATRON
-        return "está vacío o estropeado"
+        return txt_roto()
     end
     return ""
 end
@@ -44,9 +45,9 @@ func sfx_mira(ruta: String) -> String
     largo = file_size(ruta)
     fichero = file_open(ruta, 1005)
     if fichero == 0
-        return "no se puede abrir"
+        return txt_no_abre()
     end
-    motivo = "no hay memoria"
+    motivo = txt_memoria()
     b = buffer_alloc(_CABECERA)
     if b != 0
         motivo = _mira(b, file_read(fichero, b, _CABECERA), largo)
@@ -57,7 +58,7 @@ func sfx_mira(ruta: String) -> String
 end
 
 func sfx_abre(ruta: String) -> Bool
-    mod_error = "no hay memoria"
+    mod_error = txt_memoria()
     largo = file_size(ruta)
     b = buffer_alloc(_CABECERA)
     if b == 0
@@ -76,7 +77,7 @@ end
 func _abre(ruta: String, largo: Int, b: Int) -> Bool
     fichero = file_open(ruta, 1005)
     if fichero == 0
-        mod_error = "no se puede abrir"
+        mod_error = txt_no_abre()
         return false
     end
     buffer_fill(b, 0, _CABECERA, 0)
@@ -138,7 +139,7 @@ func _abre(ruta: String, largo: Int, b: Int) -> Bool
     end
     file_seek(fichero, empieza, -1)
     if file_read(fichero, patrones, hay) != hay
-        mod_error = "no se puede leer"
+        mod_error = txt_no_lee()
         return false
     end
     _traduce(patrones, hay & ~3, b, fichas, n)

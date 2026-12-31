@@ -11,6 +11,7 @@ import "../musica/lista.dash"
 import "../musica/cajones.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
+import "../musica/textos.dash"
 
 const ID_ANTERIOR = 1
 const ID_TOCA = 2
@@ -109,23 +110,28 @@ func _reloj_texto(segundos: Int) -> String
     return "#{segundos / 60}:#{s}"
 end
 
+# "3 de 12"
+func _de(cual: Int, total: Int) -> String
+    return hueco2(tr(155, "%1 de %2"), "#{cual}", "#{total}")
+end
+
 func _haz_menus()
     mui_menu_begin("Chipnotik")
-        mui_menu_item("Añadir...", "A", ID_ANADE)
+        mui_menu_item(tr(120, "Añadir..."), "A", ID_ANADE)
         mui_menu_separator()
-        mui_menu_item("Acerca de...", "?", ID_ACERCA)
-        mui_menu_item("Esconder", "H", ID_ESCONDE)
+        mui_menu_item(tr(121, "Acerca de..."), "?", ID_ACERCA)
+        mui_menu_item(tr(122, "Esconder"), "H", ID_ESCONDE)
         mui_menu_separator()
-        mui_menu_item("Salir", "Q", ID_SALE)
+        mui_menu_item(tr(123, "Salir"), "Q", ID_SALE)
     mui_menu_end()
-    mui_menu_begin("Canciones")
-        mui_menu_item("Tocar o pausar", "P", ID_TOCA)
-        mui_menu_item("Parar", ".", ID_PARA)
-        mui_menu_item("Anterior", "B", ID_ANTERIOR)
-        mui_menu_item("Siguiente", "N", ID_SIGUIENTE)
+    mui_menu_begin(tr(124, "Canciones"))
+        mui_menu_item(tr(125, "Tocar o pausar"), "P", ID_TOCA)
+        mui_menu_item(tr(126, "Parar"), ".", ID_PARA)
+        mui_menu_item(tr(127, "Anterior"), "B", ID_ANTERIOR)
+        mui_menu_item(tr(128, "Siguiente"), "N", ID_SIGUIENTE)
         mui_menu_separator()
-        mui_menu_item("Quitar de la lista", "D", ID_QUITA)
-        mui_menu_item("Vaciar la lista", "", ID_VACIA)
+        mui_menu_item(tr(129, "Quitar de la lista"), "D", ID_QUITA)
+        mui_menu_item(tr(130, "Vaciar la lista"), "", ID_VACIA)
     mui_menu_end()
 end
 
@@ -142,18 +148,18 @@ func _haz_ventana()
             mui_group_end()
         mui_group_end()
         mui_hgroup_begin()
-            _o_anterior = mui_button("A_nterior")
-            _o_toca = mui_button("_Tocar")
-            _o_para = mui_button("_Parar")
-            _o_siguiente = mui_button("_Siguiente")
+            _o_anterior = mui_button(tr(131, "A_nterior"))
+            _o_toca = mui_button(tr(132, "_Tocar"))
+            _o_para = mui_button(tr(133, "_Parar"))
+            _o_siguiente = mui_button(tr(134, "_Siguiente"))
         mui_group_end()
         _o_lista = mui_list()
         mui_hgroup_begin()
-            anade = mui_button("_Añadir...")
-            quita = mui_button("_Quitar")
-            vacia = mui_button("_Vaciar")
+            anade = mui_button(tr(135, "_Añadir..."))
+            quita = mui_button(tr(136, "_Quitar"))
+            vacia = mui_button(tr(137, "_Vaciar"))
             mui_space()
-            mui_label("Repetir")
+            mui_label(tr(138, "Repetir"))
             _o_repite = mui_checkbox(toca_repite)
         mui_group_end()
         _o_dice = mui_text("")
@@ -171,14 +177,14 @@ func _haz_ventana()
     mui_on_change(_o_repite, ID_REPITE)
     mui_on_double(_o_lista, ID_ELIGE)
     mui_on_drop(_win, ID_SUELTAN)
-    mui_help(_o_lista, "Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos.")
+    mui_help(_o_lista, tr(139, "Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos."))
 end
 
 # Una ventana y no una pregunta: una pregunta pararía el programa hasta que la contestaran.
 func _haz_acerca()
-    _acerca = mui_window_begin("Acerca de Chipnotik", 0)
-        mui_text("\33c\33b" + program_version() + "\33n\n\nMúsica de chip para AmigaOS 3.x\nEscrito en Dash por FreeMEM\n\ngithub.com/FreeMEM/chipnotik-68k")
-        vale = mui_button("_Vale")
+    _acerca = mui_window_begin(tr(140, "Acerca de Chipnotik"), 0)
+        mui_text("\33c\33b" + program_version() + "\33n\n\n" + tr(141, "Música de chip para AmigaOS 3.x\nEscrito en Dash por FreeMEM") + "\n\nchipnotik.freemem.space\ngithub.com/FreeMEM/chipnotik-68k")
+        vale = mui_button(tr(142, "_Vale"))
     mui_window_end()
     mui_on_press(vale, ID_CIERRA_ACERCA)
     mui_on_close(_acerca, ID_CIERRA_ACERCA)
@@ -219,9 +225,9 @@ end
 func _pinta_cancion()
     if toca_estado() == PARADO
         mui_set_text(_o_titulo, "\33bChipnotik")
-        dice = "Suelta aquí tus canciones"
+        dice = tr(143, "Suelta aquí tus canciones")
         if lista_total() > 0
-            dice = "Parado"
+            dice = tr(144, "Parado")
         end
         mui_set_text(_o_donde, dice)
         mui_set_text(_o_tiempo, "0:00")
@@ -237,11 +243,11 @@ func _pinta_cancion()
 end
 
 func _pinta_estado()
-    texto = "Tocar"
+    texto = tr(145, "Tocar")
     if toca_estado() == SONANDO
-        texto = "Pausa"
+        texto = tr(146, "Pausa")
     elif toca_estado() == EN_PAUSA
-        texto = "Seguir"
+        texto = tr(147, "Seguir")
     end
     mui_set_text(_o_toca, texto)
     mui_set_enabled(_o_para, toca_estado() != PARADO)
@@ -360,7 +366,7 @@ func ventana_al_dia()
         end
         if mod_orden != _v_orden
             _v_orden = mod_orden
-            mui_set_text(_o_donde, "Posición #{_v_orden + 1} de #{mod_ordenes}, canción #{lista_va()} de #{lista_total()}")
+            mui_set_text(_o_donde, hueco2(tr(148, "Posición %1, canción %2"), _de(_v_orden + 1, mod_ordenes), _de(lista_va(), lista_total())))
         end
     end
     if aviso_van != _v_avisos
@@ -389,7 +395,7 @@ func _anade(ruta: String)
         if vacia
             _toca_al_hallar = true
         end
-        avisa("Buscando canciones...")
+        avisa(tr(149, "Buscando canciones..."))
         return
     end
     if not mete(ruta, false)
@@ -416,12 +422,12 @@ func _trabaja()
         end
         if not caben
             cajon_olvida()
-            avisa("Solo caben #{LISTA_MAX} canciones")
+            avisa(hueco(tr(150, "Solo caben %1 canciones"), "#{LISTA_MAX}"))
         elif not cajon_faltan()
             if lista_total() == 0
-                avisa("No hay ninguna canción que se sepa tocar en ese cajón")
+                avisa(tr(151, "No hay ninguna canción que se sepa tocar en ese cajón"))
             else
-                avisa("#{lista_total()} canciones en la lista")
+                avisa(hueco(tr(152, "%1 canciones en la lista"), "#{lista_total()}"))
             end
         end
     end
@@ -438,7 +444,7 @@ end
 func _quita_elegida()
     n = mui_get_value(_o_lista)
     if n < 0
-        avisa("Elige antes una canción de la lista")
+        avisa(tr(153, "Elige antes una canción de la lista"))
     else
         toca_quita(n + 1)
     end
@@ -465,7 +471,7 @@ func _hace(ev: Int)
         end
     elif ev == ID_ANADE
         # Con un cajón abierto y sin nombre, da el cajón entero.
-        if file_open_dialog("Elige una canción, o un cajón entero", "#?")
+        if file_open_dialog(tr(154, "Elige una canción, o un cajón entero"), "#?")
             _anade(file_fullpath())
         end
     elif ev == ID_SUELTAN

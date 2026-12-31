@@ -18,6 +18,7 @@
 import "exec.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
+import "../musica/textos.dash"
 
 const DMACON = 0xDFF096
 const ADKCON = 0xDFF09E
@@ -349,13 +350,13 @@ func paula_abre() -> Bool
     paula_error = ""
     _puerto = exec_crea_puerto()
     if _puerto == 0
-        return _no_puede("no hay memoria")
+        return _no_puede(txt_memoria())
     end
     _peticion = exec_crea_peticion(_puerto, TAM_IOAUDIO)
     _apunte = buffer_alloc(2)
     _servidor = buffer_alloc(22)
     if _peticion == 0 or _apunte == 0 or _servidor == 0
-        return _no_puede("no hay memoria")
+        return _no_puede(txt_memoria())
     end
     # Un solo reparto que sirve: los cuatro.
     buffer_set_byte(_apunte, 0, LOS_CUATRO)
@@ -363,13 +364,13 @@ func paula_abre() -> Bool
     poke_long(_peticion + IO_DATOS, _apunte)
     poke_long(_peticion + IO_LARGO, 1)
     if exec_abre_dispositivo("audio.device", 0, _peticion) != 0
-        return _no_puede("otro programa tiene los canales de sonido")
+        return _no_puede(tr(81, "otro programa tiene los canales de sonido"))
     end
     _abierto = true
 
     _cia = exec_abre_recurso("ciab.resource")
     if _cia == 0
-        return _no_puede("no hay ciab.resource")
+        return _no_puede(tr(82, "no hay ciab.resource"))
     end
     # struct Interrupt: su clase (2, NT_INTERRUPT), el nombre y el código.
     poke_byte(_servidor + 8, 2)
@@ -384,7 +385,7 @@ func paula_abre() -> Bool
         i = i + 1
     end
     if _reloj < 0
-        return _no_puede("otro programa tiene los relojes de la CIA")
+        return _no_puede(tr(83, "otro programa tiene los relojes de la CIA"))
     end
     _bajo = 0xBFD400 + _reloj * 0x200
     _alto = _bajo + 0x100

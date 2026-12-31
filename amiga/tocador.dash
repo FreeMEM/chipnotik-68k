@@ -7,6 +7,7 @@ import "ondas.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
 import "../musica/lista.dash"
+import "../musica/textos.dash"
 
 const PARADO = 0
 const SONANDO = 1
@@ -35,12 +36,12 @@ func toca_estado() -> Int
 end
 
 func _cuenta_medidas()
-    cuenta("#{_tardo} ms en abrirla")
+    cuenta(hueco(tr(90, "%1 ms en abrirla"), "#{_tardo}"))
     ms = time_ms() - _empezo
     if ms > 0 and paula_tics > 0
         # 709 pulsos por milésima de segundo.
-        cuenta("#{paula_tics} tics en #{ms} ms; calcular se lleva el #{paula_suma / 7 / ms}.#{paula_suma * 10 / 7 / ms % 10} % del tiempo")
-        cuenta("un cálculo, #{paula_suma / paula_tics * 1000 / 709} us de media y #{paula_calculo * 1000 / 709} el peor; la interrupción más tardía, #{paula_tarde * 1000 / 709} us")
+        cuenta(hueco2(tr(91, "%1 tics en %2 ms"), "#{paula_tics}", "#{ms}") + "; " + hueco(tr(94, "calcular se lleva el %1 % del tiempo"), "#{paula_suma / 7 / ms}.#{paula_suma * 10 / 7 / ms % 10}"))
+        cuenta(hueco2(tr(95, "un cálculo, %1 us de media y %2 el peor"), "#{paula_suma / paula_tics * 1000 / 709}", "#{paula_calculo * 1000 / 709}") + "; " + hueco(tr(96, "la interrupción más tardía, %1 us"), "#{paula_tarde * 1000 / 709}"))
     end
 end
 
@@ -93,7 +94,7 @@ func toca_esta() -> Bool
     toca_error = ""
     ruta = lista_ruta()
     if ruta == ""
-        toca_error = "no hay ninguna canción"
+        toca_error = tr(84, "no hay ninguna canción")
         return false
     end
     motivo = mod_mira(ruta)
@@ -110,14 +111,14 @@ func toca_esta() -> Bool
     _chip_bytes = mod_bytes_muestras + 2
     _chip = exec_pide_memoria(_chip_bytes, MEMF_CHIP | MEMF_CLEAR)
     if _chip == 0
-        return _no_suena("#{ruta}: no caben las muestras: hacen falta #{_chip_bytes >> 10} KB de memoria chip seguidos")
+        return _no_suena(ruta + ": " + hueco(tr(85, "no caben las muestras: hacen falta %1 KB de memoria chip seguidos"), "#{_chip_bytes >> 10}"))
     end
     if not mod_lee_muestras(_chip)
         return _no_suena(ruta + ": " + mod_error)
     end
     toca_prepara(PREPARA_ANTES)
     if not paula_abierta() and not paula_abre()
-        return _no_suena("no puede sonar: " + paula_error)
+        return _no_suena(hueco(tr(86, "no puede sonar: %1"), paula_error))
     end
     toca_mira_repite()
     paula_toca()
@@ -125,9 +126,9 @@ func toca_esta() -> Bool
     _tardo = _empezo - _tardo
     _estado = SONANDO
     toca_van = toca_van + 1
-    cuenta("#{mod_titulo} (#{mod_firma}, #{mod_ordenes} posiciones)")
+    cuenta(mod_titulo + " (" + mod_firma + ", " + hueco(tr(92, "%1 posiciones"), "#{mod_ordenes}") + ")")
     if mod_aviso != ""
-        avisa("aviso: " + mod_aviso)
+        avisa(hueco(tr(93, "aviso: %1"), mod_aviso))
     end
     return true
 end
@@ -151,7 +152,7 @@ end
 func toca_otra(hacia: Int) -> Bool
     estaba = lista_va()
     if not lista_mueve(hacia)
-        toca_error = "no hay más canciones"
+        toca_error = tr(87, "no hay más canciones")
         return false
     end
     if toca_desde_aqui(hacia)
@@ -165,7 +166,7 @@ end
 func toca_a(n: Int) -> Bool
     estaba = lista_va()
     if not lista_mueve(n - estaba)
-        toca_error = "no hay ninguna canción en ese sitio"
+        toca_error = tr(88, "no hay ninguna canción en ese sitio")
         return false
     end
     if toca_esta()
@@ -219,7 +220,7 @@ end
 # La canción ha acabado sola: la siguiente, o el principio si se repite. false si ya no queda nada, y entonces está parado.
 func toca_acabo() -> Bool
     if paula_ahogada
-        avisa("#{lista_ruta()}: este ordenador no llega a tocarla")
+        avisa(lista_ruta() + ": " + tr(89, "este ordenador no llega a tocarla"))
         if lista_total() == 1
             toca_para()
             return false

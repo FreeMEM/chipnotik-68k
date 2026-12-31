@@ -1,0 +1,46 @@
+# Los textos que ve la persona. Van en español en el programa, cada uno con su número, y en los demás idiomas salen de un
+# catálogo (catalogos/). Los números: 1 a 69, la música; 70 a 119, lo que se dice desde el Shell y por ARexx; 120 a 199, la
+# ventana; 200 en adelante, la web. Un texto que cambia de sentido estrena número.
+@catalog "Chipnotik.catalog" 1 "español"
+
+# Una frase con huecos, para no partirla: cada idioma los pone donde le toca.
+func hueco(texto: String, a: String) -> String
+    return str_replace(texto, "%1", a)
+end
+
+func hueco2(texto: String, a: String, b: String) -> String
+    return str_replace(str_replace(texto, "%1", a), "%2", b)
+end
+
+# Los que dicen todos los lectores.
+func txt_memoria() -> String
+    return tr(1, "no hay memoria")
+end
+
+func txt_no_abre() -> String
+    return tr(2, "no se puede abrir")
+end
+
+func txt_no_lee() -> String
+    return tr(3, "no se puede leer")
+end
+
+func txt_roto() -> String
+    return tr(4, "está vacío o estropeado")
+end
+
+func txt_estropeado() -> String
+    return tr(5, "está estropeado")
+end
+
+func txt_vacio() -> String
+    return tr(6, "está vacío")
+end
+
+func txt_cortado() -> String
+    return tr(7, "está cortado")
+end
+
+func txt_no_es() -> String
+    return tr(8, "no es una canción que se sepa tocar")
+end

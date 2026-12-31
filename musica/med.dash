@@ -7,6 +7,7 @@
 # del fichero se lee como ceros.
 import "comun.dash"
 import "filas.dash"
+import "textos.dash"
 
 # Dónde queda cada cosa en _b: la cabecera del fichero, la de la canción y la ampliación.
 const _CANCION = 64
@@ -163,23 +164,23 @@ func _prepara(fichero: Int, largo: Int) -> String
     _posiciones = buffer_alloc(_MAX_POSICIONES * 2)
     _patrones = buffer_alloc(_MAX_PATRONES * _PATRON)
     if _b == 0 or _posiciones == 0 or _patrones == 0
-        return "no hay memoria"
+        return txt_memoria()
     end
     buffer_fill(_b, 0, _TAM_B, 0)
     com_lee(fichero, largo, 0, _b, 52)
     if not buffer_equals(_b, 0, 3, "MMD") or _version() < 0 or _version() > 3
         if buffer_equals(_b, 0, 4, "MMDC")
-            return "es un OctaMED comprimido (MMDC), y esos no se leen"
+            return tr(24, "es un OctaMED comprimido (MMDC), y esos no se leen")
         end
-        return "no es un módulo de OctaMED que se conozca"
+        return tr(25, "no es un módulo de OctaMED que se conozca")
     end
     cancion = buffer_get_long(_b, 8)
     if cancion <= 0 or cancion > largo - _TAM_CANCION or buffer_get_long(_b, 16) <= 0
-        return "está estropeado"
+        return txt_estropeado()
     end
     com_lee(fichero, largo, cancion, _b + _CANCION, _TAM_CANCION)
     if _marcas() & 64 != 0
-        return "usa más de cuatro canales, y Paula solo tiene cuatro"
+        return tr(26, "usa más de cuatro canales, y Paula solo tiene cuatro")
     end
     _numero = buffer_get_word(_b, _CANCION + 504)
     if _numero > _MAX_PATRONES
@@ -188,11 +189,11 @@ func _prepara(fichero: Int, largo: Int) -> String
     _lee_patrones(fichero, largo)
     # Sin la marca de los ocho canales ni la del mezclador, las pistas de más son para MIDI.
     if _pistas > 4 and _marcas2() & 128 != 0
-        return "mezcla #{_pistas} canales, y Paula solo tiene cuatro"
+        return hueco(tr(27, "mezcla %1 canales, y Paula solo tiene cuatro"), "#{_pistas}")
     end
     _lee_posiciones(fichero, largo)
     if _cuantas == 0
-        return "está vacío"
+        return txt_vacio()
     end
     return ""
 end
@@ -201,7 +202,7 @@ func med_mira(ruta: String) -> String
     largo = file_size(ruta)
     fichero = file_open(ruta, 1005)
     if fichero == 0
-        return "no se puede abrir"
+        return txt_no_abre()
     end
     motivo = _prepara(fichero, largo)
     _suelta_apuntes()
@@ -670,7 +671,7 @@ func _lee_instrumentos() -> Bool
     end
     buffer_free(t)
     if sinteticos
-        mod_aviso = "faltan los sonidos hechos con el sintetizador de OctaMED"
+        mod_aviso = tr(28, "faltan los sonidos hechos con el sintetizador de OctaMED")
     end
     return true
 end
@@ -687,14 +688,14 @@ func med_abre(ruta: String) -> Bool
     _largo = file_size(ruta)
     _fichero = file_open(ruta, 1005)
     if _fichero == 0
-        return _falla("no se puede abrir")
+        return _falla(txt_no_abre())
     end
     motivo = _prepara(_fichero, _largo)
     if motivo != ""
         return _falla(motivo)
     end
     if not fil_prepara(_numero, _cuantas)
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     amplia = buffer_get_long(_b, 32)
     mod_titulo = ""
@@ -712,7 +713,7 @@ func med_abre(ruta: String) -> Bool
     mod_patrones = _numero
     mod_ordenes = _cuantas
     if not _traduce()
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     i = 0
     while i < _cuantas
@@ -720,7 +721,7 @@ func med_abre(ruta: String) -> Bool
         i = i + 1
     end
     if not fil_reparte()
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
 
     _pon_tempos()
@@ -736,10 +737,10 @@ func med_abre(ruta: String) -> Bool
     fil_periodo_min = 452
     _lee_volumenes()
     if not _lee_instrumentos()
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     if _marcas2() & 128 != 0
-        mod_aviso = "está hecho para el mezclador de OctaMED: puede sonar distinto"
+        mod_aviso = tr(29, "está hecho para el mezclador de OctaMED: puede sonar distinto")
         # El mezclador llega una octava más arriba.
         fil_techo = 83
         fil_periodo_min = 1
@@ -779,14 +780,14 @@ end
 func med_lee_muestras(memoria: Int) -> Bool
     t = buffer_alloc(_TROZO)
     if t == 0
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     i = 0
     while i < _van
         k = _cargas + i * _CARGA
         if not _carga(k, memoria + buffer_get_long(k, 8), t)
             buffer_free(t)
-            return _falla("no se puede leer")
+            return _falla(txt_no_lee())
         end
         i = i + 1
     end

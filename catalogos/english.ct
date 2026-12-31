@@ -1,0 +1,286 @@
+## version $VER: Chipnotik.catalog 1.0 (31.12.2026)
+## language english
+## codeset 0
+;
+MSG_1
+out of memory
+; no hay memoria
+MSG_2
+can't be opened
+; no se puede abrir
+MSG_3
+can't be read
+; no se puede leer
+MSG_4
+is empty or damaged
+; está vacío o estropeado
+MSG_5
+is damaged
+; está estropeado
+MSG_6
+is empty
+; está vacío
+MSG_7
+is cut short
+; está cortado
+MSG_8
+isn't a song Chipnotik can play
+; no es una canción que se sepa tocar
+MSG_20
+isn't an AHX tune
+; no es un AHX
+MSG_21
+was made with an unknown version of AHX
+; es de una versión de AHX que no se conoce
+MSG_22
+isn't an AHX tune: it is too big
+; no es un AHX: es demasiado grande
+MSG_23
+isn't a Future Composer tune
+; no es de Future Composer
+MSG_24
+is a packed OctaMED module (MMDC), which can't be read
+; es un OctaMED comprimido (MMDC), y esos no se leen
+MSG_25
+isn't a known kind of OctaMED module
+; no es un módulo de OctaMED que se conozca
+MSG_26
+uses more than four channels, and Paula only has four
+; usa más de cuatro canales, y Paula solo tiene cuatro
+MSG_27
+mixes %1 channels, and Paula only has four
+; mezcla %1 canales, y Paula solo tiene cuatro
+MSG_28
+the sounds made with OctaMED's synthesizer are missing
+; faltan los sonidos hechos con el sintetizador de OctaMED
+MSG_29
+made for OctaMED's mixer: it may sound different
+; está hecho para el mezclador de OctaMED: puede sonar distinto
+MSG_30
+has %1 channels, and Paula only has four
+; tiene %1 canales, y Paula solo cuatro
+MSG_31
+doesn't exist
+; no existe
+MSG_32
+15 samples
+; 15 muestras
+MSG_33
+Startrekker's synthetic sounds are missing
+; faltan los sonidos sintéticos de Startrekker
+MSG_34
+isn't a SoundFX module
+; no es un SoundFX
+MSG_35
+the command is too long
+; la orden es demasiado larga
+MSG_36
+the command has characters that aren't text
+; la orden lleva caracteres que no son texto
+MSG_70
+nothing is playing
+; no suena nada
+MSG_71
+there is no window
+; no hay ventana
+MSG_72
+unknown command
+; no conozco esa orden
+MSG_73
+the command is empty
+; la orden está vacía
+MSG_74
+no answer
+; no contesta
+MSG_75
+the copy already running says: %1
+; la copia que ya estaba abierta dice: %1
+MSG_76
+In the copy already running: %1
+; En la copia que ya estaba abierta: %1
+MSG_77
+no file was given
+; falta el fichero
+MSG_78
+there is no song here that Chipnotik can play
+; no hay ninguna canción que se sepa tocar
+MSG_79
+only %1 songs fit
+; solo caben %1 canciones
+MSG_80
+the list is full
+; la lista está llena
+MSG_81
+another program has the sound channels
+; otro programa tiene los canales de sonido
+MSG_82
+there is no ciab.resource
+; no hay ciab.resource
+MSG_83
+another program has the CIA timers
+; otro programa tiene los relojes de la CIA
+MSG_84
+there are no songs
+; no hay ninguna canción
+MSG_85
+the samples don't fit: %1 KB of chip memory in one piece are needed
+; no caben las muestras: hacen falta %1 KB de memoria chip seguidos
+MSG_86
+can't play: %1
+; no puede sonar: %1
+MSG_87
+there are no more songs
+; no hay más canciones
+MSG_88
+there is no song in that place
+; no hay ninguna canción en ese sitio
+MSG_89
+this computer isn't fast enough to play it
+; este ordenador no llega a tocarla
+MSG_90
+%1 ms to open it
+; %1 ms en abrirla
+MSG_91
+%1 ticks in %2 ms
+; %1 tics en %2 ms
+MSG_92
+%1 positions
+; %1 posiciones
+MSG_93
+note: %1
+; aviso: %1
+MSG_94
+the sums take %1 % of the time
+; calcular se lleva el %1 % del tiempo
+MSG_95
+one tick's sums, %1 us on average and %2 at worst
+; un cálculo, %1 us de media y %2 el peor
+MSG_96
+the latest interrupt, %1 us
+; la interrupción más tardía, %1 us
+MSG_100
+already running
+; ya está abierto
+MSG_101
+no signals left
+; no quedan señales
+MSG_102
+Chipnotik: the window needs MUI and a 68020. Without them, use it from the Shell.
+; Chipnotik: la ventana necesita MUI y un 68020. Sin ellos, úsalo desde el Shell.
+MSG_103
+can't take commands without rexxsyslib.library
+; sin rexxsyslib.library no puede recibir órdenes
+MSG_104
+usage: Chipnotik [song.mod | drawer ...] [REPEAT] [NOWINDOW] [MEASURE]
+; uso: Chipnotik [cancion.mod | cajón ...] [REPITE] [SINVENTANA] [MIDE]
+MSG_105
+Chipnotik is waiting for commands at port %1. Ctrl-C to quit.
+; Chipnotik espera órdenes en el puerto %1. Ctrl-C para acabar.
+MSG_120
+Add...
+; Añadir...
+MSG_121
+About...
+; Acerca de...
+MSG_122
+Hide
+; Esconder
+MSG_123
+Quit
+; Salir
+MSG_124
+Songs
+; Canciones
+MSG_125
+Play or pause
+; Tocar o pausar
+MSG_126
+Stop
+; Parar
+MSG_127
+Previous
+; Anterior
+MSG_128
+Next
+; Siguiente
+MSG_129
+Remove from the list
+; Quitar de la lista
+MSG_130
+Clear the list
+; Vaciar la lista
+MSG_131
+P_revious
+; A_nterior
+MSG_132
+_Play
+; _Tocar
+MSG_133
+_Stop
+; _Parar
+MSG_134
+_Next
+; _Siguiente
+MSG_135
+_Add...
+; _Añadir...
+MSG_136
+Re_move
+; _Quitar
+MSG_137
+_Clear
+; _Vaciar
+MSG_138
+Repeat
+; Repetir
+MSG_139
+Double-click to play a song. Drop files or drawers here to add them.
+; Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos.
+MSG_140
+About Chipnotik
+; Acerca de Chipnotik
+MSG_141
+Chip music for AmigaOS 3.x\nWritten in Dash by FreeMEM
+; Música de chip para AmigaOS 3.x\nEscrito en Dash por FreeMEM
+MSG_142
+_OK
+; _Vale
+MSG_143
+Drop your songs here
+; Suelta aquí tus canciones
+MSG_144
+Stopped
+; Parado
+MSG_145
+Play
+; Tocar
+MSG_146
+Pause
+; Pausa
+MSG_147
+Resume
+; Seguir
+MSG_148
+Position %1, song %2
+; Posición %1, canción %2
+MSG_149
+Looking for songs...
+; Buscando canciones...
+MSG_150
+Only %1 songs fit
+; Solo caben %1 canciones
+MSG_151
+There is no song in that drawer that Chipnotik can play
+; No hay ninguna canción que se sepa tocar en ese cajón
+MSG_152
+%1 songs in the list
+; %1 canciones en la lista
+MSG_153
+First choose a song from the list
+; Elige antes una canción de la lista
+MSG_154
+Choose a song, or a whole drawer
+; Elige una canción, o un cajón entero
+MSG_155
+%1 of %2
+; %1 de %2

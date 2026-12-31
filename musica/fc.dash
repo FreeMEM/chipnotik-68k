@@ -5,6 +5,7 @@
 #
 # Desde fc_tic() hacia dentro corre en una interrupción: valen las reglas de protracker.dash.
 import "comun.dash"
+import "textos.dash"
 
 # Lo que mide una fila de la partitura: patrón, transporte y sonido de cada voz, y la velocidad.
 const _FILA = 13
@@ -100,10 +101,10 @@ end
 
 func _mira(b: Int, leidos: Int, largo: Int) -> String
     if leidos < _TABLA or not (buffer_equals(b, 0, 4, "FC14") or buffer_equals(b, 0, 4, "SMOD"))
-        return "no es de Future Composer"
+        return tr(23, "no es de Future Composer")
     end
     if _sitio(b, 4, largo) < _FILA or _sitio(b, 20, largo) < 64 or _sitio(b, 28, largo) < 64
-        return "está vacío o estropeado"
+        return txt_roto()
     end
     return ""
 end
@@ -111,9 +112,9 @@ end
 func fc_mira(ruta: String) -> String
     fichero = file_open(ruta, 1005)
     if fichero == 0
-        return "no se puede abrir"
+        return txt_no_abre()
     end
-    motivo = "no hay memoria"
+    motivo = txt_memoria()
     b = buffer_alloc(_TABLA)
     if b != 0
         motivo = _mira(b, file_read(fichero, b, _TABLA), file_size(ruta))
@@ -134,11 +135,11 @@ func fc_abre(ruta: String) -> Bool
     _largo = file_size(ruta)
     _fichero = file_open(ruta, 1005)
     if _fichero == 0
-        return _falla("no se puede abrir")
+        return _falla(txt_no_abre())
     end
     b = buffer_alloc(_TABLA)
     if b == 0
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     motivo = _mira(b, file_read(_fichero, b, _TABLA), _largo)
     if motivo == ""
@@ -152,15 +153,15 @@ func fc_abre(ruta: String) -> Bool
     _ondas = buffer_alloc(_ONDAS * _ONDA)
     _periodos = buffer_alloc(256)
     if _d == 0 or _ondas == 0 or _periodos == 0
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     file_seek(_fichero, 0, -1)
     if file_read(_fichero, _d, _tope) != _tope
-        return _falla("no se puede leer")
+        return _falla(txt_no_lee())
     end
     _pon_periodos()
     if not _apunta_ondas()
-        return _falla("no hay memoria")
+        return _falla(txt_memoria())
     end
     mod_bytes_muestras = _muestras_n + _ondas_n
     mod_canales = 4
@@ -330,11 +331,11 @@ end
 
 func fc_lee_muestras(memoria: Int) -> Bool
     if not _lee_trozo(memoria, _muestras_en, _muestras_n)
-        return _falla("no se puede leer")
+        return _falla(txt_no_lee())
     end
     if _nueva
         if not _lee_trozo(memoria + _muestras_n, _ondas_en, _ondas_n)
-            return _falla("no se puede leer")
+            return _falla(txt_no_lee())
         end
     else
         _dibuja(memoria + _muestras_n)

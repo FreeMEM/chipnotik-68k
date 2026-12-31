@@ -1,0 +1,190 @@
+; Texts of chipnotik.dash (tools/catalogo.py)
+;
+MSG_1 (1//)
+no hay memoria
+MSG_2 (2//)
+no se puede abrir
+MSG_3 (3//)
+no se puede leer
+MSG_4 (4//)
+está vacío o estropeado
+MSG_5 (5//)
+está estropeado
+MSG_6 (6//)
+está vacío
+MSG_7 (7//)
+está cortado
+MSG_8 (8//)
+no es una canción que se sepa tocar
+MSG_20 (20//)
+no es un AHX
+MSG_21 (21//)
+es de una versión de AHX que no se conoce
+MSG_22 (22//)
+no es un AHX: es demasiado grande
+MSG_23 (23//)
+no es de Future Composer
+MSG_24 (24//)
+es un OctaMED comprimido (MMDC), y esos no se leen
+MSG_25 (25//)
+no es un módulo de OctaMED que se conozca
+MSG_26 (26//)
+usa más de cuatro canales, y Paula solo tiene cuatro
+MSG_27 (27//)
+mezcla %1 canales, y Paula solo tiene cuatro
+MSG_28 (28//)
+faltan los sonidos hechos con el sintetizador de OctaMED
+MSG_29 (29//)
+está hecho para el mezclador de OctaMED: puede sonar distinto
+MSG_30 (30//)
+tiene %1 canales, y Paula solo cuatro
+MSG_31 (31//)
+no existe
+MSG_32 (32//)
+15 muestras
+MSG_33 (33//)
+faltan los sonidos sintéticos de Startrekker
+MSG_34 (34//)
+no es un SoundFX
+MSG_35 (35//)
+la orden es demasiado larga
+MSG_36 (36//)
+la orden lleva caracteres que no son texto
+MSG_70 (70//)
+no suena nada
+MSG_71 (71//)
+no hay ventana
+MSG_72 (72//)
+no conozco esa orden
+MSG_73 (73//)
+la orden está vacía
+MSG_74 (74//)
+no contesta
+MSG_75 (75//)
+la copia que ya estaba abierta dice: %1
+MSG_76 (76//)
+En la copia que ya estaba abierta: %1
+MSG_77 (77//)
+falta el fichero
+MSG_78 (78//)
+no hay ninguna canción que se sepa tocar
+MSG_79 (79//)
+solo caben %1 canciones
+MSG_80 (80//)
+la lista está llena
+MSG_81 (81//)
+otro programa tiene los canales de sonido
+MSG_82 (82//)
+no hay ciab.resource
+MSG_83 (83//)
+otro programa tiene los relojes de la CIA
+MSG_84 (84//)
+no hay ninguna canción
+MSG_85 (85//)
+no caben las muestras: hacen falta %1 KB de memoria chip seguidos
+MSG_86 (86//)
+no puede sonar: %1
+MSG_87 (87//)
+no hay más canciones
+MSG_88 (88//)
+no hay ninguna canción en ese sitio
+MSG_89 (89//)
+este ordenador no llega a tocarla
+MSG_90 (90//)
+%1 ms en abrirla
+MSG_91 (91//)
+%1 tics en %2 ms
+MSG_92 (92//)
+%1 posiciones
+MSG_93 (93//)
+aviso: %1
+MSG_94 (94//)
+calcular se lleva el %1 % del tiempo
+MSG_95 (95//)
+un cálculo, %1 us de media y %2 el peor
+MSG_96 (96//)
+la interrupción más tardía, %1 us
+MSG_100 (100//)
+ya está abierto
+MSG_101 (101//)
+no quedan señales
+MSG_102 (102//)
+Chipnotik: la ventana necesita MUI y un 68020. Sin ellos, úsalo desde el Shell.
+MSG_103 (103//)
+sin rexxsyslib.library no puede recibir órdenes
+MSG_104 (104//)
+uso: Chipnotik [cancion.mod | cajón ...] [REPITE] [SINVENTANA] [MIDE]
+MSG_105 (105//)
+Chipnotik espera órdenes en el puerto %1. Ctrl-C para acabar.
+MSG_120 (120//)
+Añadir...
+MSG_121 (121//)
+Acerca de...
+MSG_122 (122//)
+Esconder
+MSG_123 (123//)
+Salir
+MSG_124 (124//)
+Canciones
+MSG_125 (125//)
+Tocar o pausar
+MSG_126 (126//)
+Parar
+MSG_127 (127//)
+Anterior
+MSG_128 (128//)
+Siguiente
+MSG_129 (129//)
+Quitar de la lista
+MSG_130 (130//)
+Vaciar la lista
+MSG_131 (131//)
+A_nterior
+MSG_132 (132//)
+_Tocar
+MSG_133 (133//)
+_Parar
+MSG_134 (134//)
+_Siguiente
+MSG_135 (135//)
+_Añadir...
+MSG_136 (136//)
+_Quitar
+MSG_137 (137//)
+_Vaciar
+MSG_138 (138//)
+Repetir
+MSG_139 (139//)
+Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos.
+MSG_140 (140//)
+Acerca de Chipnotik
+MSG_141 (141//)
+Música de chip para AmigaOS 3.x\nEscrito en Dash por FreeMEM
+MSG_142 (142//)
+_Vale
+MSG_143 (143//)
+Suelta aquí tus canciones
+MSG_144 (144//)
+Parado
+MSG_145 (145//)
+Tocar
+MSG_146 (146//)
+Pausa
+MSG_147 (147//)
+Seguir
+MSG_148 (148//)
+Posición %1, canción %2
+MSG_149 (149//)
+Buscando canciones...
+MSG_150 (150//)
+Solo caben %1 canciones
+MSG_151 (151//)
+No hay ninguna canción que se sepa tocar en ese cajón
+MSG_152 (152//)
+%1 canciones en la lista
+MSG_153 (153//)
+Elige antes una canción de la lista
+MSG_154 (154//)
+Elige una canción, o un cajón entero
+MSG_155 (155//)
+%1 de %2

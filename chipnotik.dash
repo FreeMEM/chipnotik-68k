@@ -4,7 +4,8 @@
 #
 # Abre su ventana si hay MUI y un 68020. Sin ella, porque no se puede o con SINVENTANA, toca las canciones y acaba; si no se
 # le da ninguna, se queda esperando órdenes en el puerto CHIPNOTIK (docs/AREXX.md). Con REPITE vuelve a empezar al acabar la
-# lista. Con MIDE, sin ventana, dice cuánto trabajo ha dado cada canción. Ctrl-C para todo.
+# lista. Con MIDE, sin ventana, dice cuánto trabajo ha dado cada canción. Ctrl-C para todo. En inglés, REPEAT, NOWINDOW y
+# MEASURE.
 #
 # Solo hay una copia abierta: la segunda le pasa los ficheros a la primera y se va; sin ficheros, le hace enseñar su ventana.
 @version "Chipnotik 0.4"
@@ -12,6 +13,7 @@
 @workbench_output "CON:0/20/600/80/Chipnotik/AUTO/CLOSE/WAIT"
 
 import "musica/lista.dash"
+import "musica/textos.dash"
 import "amiga/aviso.dash"
 import "amiga/exec.dash"
 import "amiga/mete.dash"
@@ -35,7 +37,7 @@ func acaba(codigo: Int)
 end
 
 func uso()
-    Print "uso: Chipnotik [cancion.mod | cajón ...] [REPITE] [SINVENTANA] [MIDE]"
+    Print tr(104, "uso: Chipnotik [cancion.mod | cajón ...] [REPITE] [SINVENTANA] [MIDE]")
 end
 
 # Si arrancó desde su icono: un proceso sin Shell (pr_CLI, en struct Process).
@@ -49,11 +51,11 @@ Main
     i = 0
     while i < arg_count()
         a = str_upper(arg(i))
-        if a == "REPITE"
+        if a == "REPITE" or a == "REPEAT"
             toca_repite = true
-        elif a == "SINVENTANA"
+        elif a == "SINVENTANA" or a == "NOWINDOW"
             con_ventana = false
-        elif a == "MIDE"
+        elif a == "MIDE" or a == "MEASURE"
             toca_mide = true
             con_ventana = false
         elif a == "?"
@@ -77,14 +79,14 @@ Main
         if mando_llama()
             acaba(0)
         end
-        avisa("ya está abierto")
+        avisa(tr(100, "ya está abierto"))
         acaba(5)
     end
 
     # La interrupción avisa con esta señal cuando acaba una canción.
     senal = exec_pide_senal()
     if senal < 0
-        avisa("no quedan señales")
+        avisa(tr(101, "no quedan señales"))
         acaba(20)
     end
     paula_tarea = exec_yo()
@@ -96,15 +98,15 @@ Main
     se_queda = ficheros.length == 0 or ventana_hay()
     if not ventana_hay() and ficheros.length == 0
         if icono
-            Print "Chipnotik: la ventana necesita MUI y un 68020. Sin ellos, úsalo desde el Shell."
+            Print tr(102, "Chipnotik: la ventana necesita MUI y un 68020. Sin ellos, úsalo desde el Shell.")
             acaba(10)
         end
         if not puerto
-            avisa("sin rexxsyslib.library no puede recibir órdenes")
+            avisa(tr(103, "sin rexxsyslib.library no puede recibir órdenes"))
             uso()
             acaba(10)
         end
-        Print "Chipnotik espera órdenes en el puerto " + PUERTO + ". Ctrl-C para acabar."
+        Print hueco(tr(105, "Chipnotik espera órdenes en el puerto %1. Ctrl-C para acabar."), PUERTO)
     end
     i = 0
     while i < ficheros.length

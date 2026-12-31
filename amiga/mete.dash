@@ -4,6 +4,7 @@ import "../musica/lista.dash"
 import "../musica/cajones.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
+import "../musica/textos.dash"
 
 var mete_error: String = ""
 
@@ -29,7 +30,7 @@ end
 func mete(ruta: String, nueva: Bool) -> Bool
     mete_error = ""
     if ruta == ""
-        return _no("falta el fichero")
+        return _no(tr(77, "falta el fichero"))
     end
     if cajon_es(ruta)
         if nueva
@@ -40,17 +41,17 @@ func mete(ruta: String, nueva: Bool) -> Bool
             cajon_sigue()
         end
         if cajon_halladas.length == 0
-            return _no(ruta + ": no hay ninguna canción que se sepa tocar")
+            return _no(ruta + ": " + tr(78, "no hay ninguna canción que se sepa tocar"))
         end
         if nueva
             lista_vacia()
         end
         habia = lista_total()
         if not mete_halladas()
-            avisa("solo caben #{LISTA_MAX} canciones")
+            avisa(hueco(tr(79, "solo caben %1 canciones"), "#{LISTA_MAX}"))
         end
         if lista_total() == habia
-            return _no("la lista está llena")
+            return _no(tr(80, "la lista está llena"))
         end
         return true
     end
@@ -63,7 +64,7 @@ func mete(ruta: String, nueva: Bool) -> Bool
         lista_vacia()
     end
     if not lista_anade(ruta)
-        return _no("la lista está llena")
+        return _no(tr(80, "la lista está llena"))
     end
     return true
 end
