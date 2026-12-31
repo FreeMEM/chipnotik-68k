@@ -64,6 +64,14 @@ dónde se guardan las canciones, si se dibuja lo que suena y si el programa se
 abre como icono. La pantalla, las letras y los colores se eligen en los ajustes
 de MUI.
 
+Si tienes AHI (versión 4 o posterior), ahí se elige también por dónde suena:
+Paula, como siempre, o una de las cuatro unidades de AHI, con los canales más o
+menos separados. Sale por donde digan las preferencias de AHI para esa unidad.
+Para eso hay que mezclar los canales con el procesador: el programa mide lo que
+da el tuyo y elige 44100, 22050 o 11025 muestras por segundo. Un 68020 se queda
+en 11025 y suena más apagado que por Paula. Si la unidad no suena, lo dice y
+sigue por Paula.
+
 La primera conexión tarda, porque comprobar que el otro es quien dice ser
 lleva muchas cuentas. En un A1200 emulado, medio minuto con la web y otro tanto
 con la primera canción. Después, una canción de 100 KB tarda unos cinco
@@ -77,8 +85,9 @@ Con SINVENTANA toca sin abrir la ventana. Con MIDE dice cuánto trabajo da cada
 canción.
 
 Otros programas pueden mandarle por su puerto ARexx, CHIPNOTIK. Las órdenes son
-OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME, GETSTATE, GETTITLE,
-GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE y QUIT, y se explican en
+OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME, GETOUTPUT,
+GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE y
+QUIT, y se explican en
 https://github.com/FreeMEM/chipnotik-68k
 
 
@@ -86,10 +95,10 @@ QUÉ MANDA, Y A QUIÉN
 
 Nada, hasta que abres la pestaña "En la web" o conectas tu cuenta. Desde
 entonces habla con chipnotik.freemem.space (las listas) y con modland.com (las
-canciones), siempre por https y comprobando su certificado; si no se puede comprobar, no
-se conecta. Manda lo que buscas y, cuando llevas medio minuto escuchando una
-canción de la web, su número, para que cuente como escuchada; eso se puede
-quitar en las preferencias. No manda ningún nombre.
+canciones), siempre por https y comprobando su certificado; si no se puede
+comprobar, no se conecta. Manda lo que buscas y, cuando llevas medio minuto
+escuchando una canción de la web, su número, para que cuente como escuchada; eso
+se puede quitar en las preferencias. No manda ningún nombre.
 
 Con tu cuenta conectada manda además tus favoritas y tus listas, pero no las
 canciones de tu disco. Aquí nunca se escribe tu contraseña: lo que se guarda es

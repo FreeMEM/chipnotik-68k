@@ -18,6 +18,7 @@ No importan las mayúsculas. El fichero puede ir entre comillas, y conviene que 
 | `NEXT`, `PREV` | La siguiente o la anterior | El título |
 | `VOLUME n` | El volumen, de 0 a 64. Se recuerda para la próxima vez | |
 | `GETVOLUME` | | El volumen, de 0 a 64 |
+| `GETOUTPUT` | | Por dónde suena: `PAULA`, o `AHI`, la unidad y las muestras por segundo |
 | `GETSTATE` | | `PLAYING`, `PAUSED` o `STOPPED` |
 | `GETTITLE` | | El título de lo que suena, que puede estar vacío |
 | `GETFILE` | | El fichero de la canción de ahora |

@@ -1,12 +1,17 @@
 # Lo que cada uno elige en las preferencias. Va en ENV:, cada cosa en su fichero, como los demás ajustes del programa; lo que
 # no está puesto se queda en lo de siempre. La ventana para cambiarlo está en preferencias.dash.
+import "ahi.dash"
 import "paula.dash"
+import "salida.dash"
+import "../musica/ordenes.dash"
 
 # Al acabar una canción de la web, seguir con la siguiente.
 var ajuste_sigue: Bool = true
 # Avisar a la web de lo escuchado.
 var ajuste_escuchas: Bool = true
 var ajuste_dibujo: Bool = true
+# Por AHI, lo cerca que van los dos lados: 0, como en el Amiga; 1, más juntos; 2, todo en el centro.
+var ajuste_junto: Int = 0
 var ajuste_icono: Bool = false
 
 func _nombre_filtro(n: Int) -> String
@@ -18,7 +23,29 @@ func _nombre_filtro(n: Int) -> String
     return ""
 end
 
+func ajustes_junta(n: Int)
+    ajuste_junto = n
+    ahi_lejos = 64
+    if n == 1
+        ahi_lejos = 28
+    elif n == 2
+        ahi_lejos = 0
+    end
+end
+
+func _nombre_salida(n: Int) -> String
+    if n >= 0
+        return "ahi#{n}"
+    end
+    return ""
+end
+
 func ajustes_lee()
+    salida_quiere = POR_PAULA
+    s = env_get("Chipnotik.salida")
+    if s.length == 4 and s[:3] == "ahi"
+        salida_quiere = orden_numero(s[3:], UNIDADES - 1)
+    end
     paula_filtro = FILTRO_CANCION
     f = env_get("Chipnotik.filtro")
     if f == _nombre_filtro(FILTRO_QUITADO)
@@ -26,6 +53,11 @@ func ajustes_lee()
     elif f == _nombre_filtro(FILTRO_PUESTO)
         paula_filtro = FILTRO_PUESTO
     end
+    n = orden_numero(env_get("Chipnotik.junto"), 2)
+    if n < 0
+        n = 0
+    end
+    ajustes_junta(n)
     ajuste_sigue = env_get("Chipnotik.sigue") != "no"
     ajuste_escuchas = env_get("Chipnotik.escuchas") != "no"
     ajuste_dibujo = env_get("Chipnotik.dibujo") != "no"
@@ -46,6 +78,8 @@ end
 # Los apunta. Sin "siempre" valen hasta que se apague el ordenador. false si no se ha podido escribir alguno.
 func ajustes_apunta(siempre: Bool) -> Bool
     bien = _pon("filtro", _nombre_filtro(paula_filtro), true, siempre)
+    bien = _pon("salida", _nombre_salida(salida_quiere), true, siempre) and bien
+    bien = _pon("junto", "#{ajuste_junto}", ajuste_junto != 0, siempre) and bien
     bien = _pon("sigue", "no", not ajuste_sigue, siempre) and bien
     bien = _pon("escuchas", "no", not ajuste_escuchas, siempre) and bien
     bien = _pon("dibujo", "no", not ajuste_dibujo, siempre) and bien

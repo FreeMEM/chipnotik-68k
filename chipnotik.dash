@@ -155,6 +155,7 @@ Main
                 end
             end
         end
+        toca_mira_salida()
         mando_atiende()
         if mando_ensena
             mando_ensena = false

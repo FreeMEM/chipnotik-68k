@@ -1,0 +1,500 @@
+# Suena por AHI en vez de por Paula: por la unidad de ahi.device que se elija, sea la que sea lo que haya detrás (una tarjeta de
+# sonido, unos altavoces Bluetooth...). Lo que toca lo sigue decidiendo musica/motor.dash, y la cuenta de los tics la lleva
+# paula.dash; aquí se mezclan los cuatro canales por programa (mezclas.dash) y se mandan.
+#
+# Lo hace una tarea aparte, con más prioridad que el programa: así no se corta mientras él lee el disco o abre una conexión.
+# Tiene las mismas reglas que la interrupción de Paula: solo cuentas, nada de textos, listas ni memoria. Un cerrojo hace que
+# el programa no cambie la canción mientras la tarea la está leyendo.
+#
+# Se le dan dos encargos encadenados, uno sonando y otro esperando. Con más, AHI pierde la cadena (lo encontró chipnotik-ppc).
+#
+# Que una unidad se abra no quiere decir que suene: las que no tienen nada elegido en las preferencias de AHI se abren y luego
+# rechazan el sonido. Por eso antes se le manda un trocito de silencio.
+import "exec.dash"
+import "mezclas.dash"
+import "paula.dash"
+import "../musica/comun.dash"
+import "../musica/mezcla.dash"
+import "../musica/motor.dash"
+import "../musica/textos.dash"
+
+# struct AHIRequest (devices/ahi.h).
+const _TAM = 80
+const _RESPONDE = 14
+const _ORDEN = 28
+const _LARGO = 36
+const _DATOS = 40
+const _DESDE = 44
+const _VERSION = 48
+const _TIPO = 60
+const _RITMO = 64
+const _VOLUMEN = 68
+const _SITIO = 72
+const _DETRAS = 76
+const _ESCRIBE = 3
+# 16 bits con signo, izquierda y derecha.
+const _S16 = 3
+# struct Task, y lo que necesita.
+const _TAM_TAREA = 92
+const _PILA = 8192
+const _PRIORIDAD = 10
+# Lo que dura cada encargo es esto dividido por el ritmo: 46 milésimas a cualquiera de los tres.
+const _POR_ENCARGO = 512
+const _DURA_MS = 46
+const _LENTO = 11025
+# Los encargos que casi no llegan a tiempo, menos los que sí.
+const _AHOGO_MAX = 40
+
+# Si se ha dejado de poder mandar sonido, y por eso está callado: que el programa ponga otra salida.
+var ahi_roto: Bool = false
+var ahi_error: String = ""
+# Muestras por segundo a las que se mezcla.
+var ahi_ritmo: Int = 0
+# Lo que se separan los dos lados: 64, como en el Amiga; 0, todo en el centro.
+var ahi_lejos: Int = 64
+# Veces que se ha llegado tarde: lo de antes ya había acabado.
+var ahi_tarde: Int = 0
+
+var _puerto: Int = 0
+var _p1: Int = 0
+var _p2: Int = 0
+var _abierto: Bool = false
+var _tabla: Int = 0
+var _izq: Int = 0
+var _der: Int = 0
+var _b1: Int = 0
+var _b2: Int = 0
+var _cerrojo: Int = 0
+var _tarea: Int = 0
+var _trozo: Int = 0
+var _por_periodo: Int = 0
+var _nombre: Int = 0
+
+# Lo que se dicen el programa y la tarea.
+var _anda: Bool = false
+var _muerta: Bool = true
+var _fuera: Bool = false
+var _suena: Bool = false
+
+# Las cuatro voces, y las muestras que le quedan al tic de ahora.
+var _m1: VozMez = VozMez()
+var _m2: VozMez = VozMez()
+var _m3: VozMez = VozMez()
+var _m4: VozMez = VozMez()
+var _quedan: Int = 0
+# Lo que falta por dar del tic que no llega a una muestra, en pulsos por 256.
+var _resto: Int = 0
+var _pulsos_muestra: Int = 0
+var _ahogo: Int = 0
+# Lo que se ha tardado en hacer los encargos de la canción, y cuántos han sido.
+var _suma: Int = 0
+var _hechos: Int = 0
+
+func ahi_hay() -> Bool
+    return file_exists("DEVS:ahi.device")
+end
+
+# --- En la tarea ---
+
+func _pon_ritmo(ritmo: Int)
+    ahi_ritmo = ritmo
+    _trozo = _POR_ENCARGO * (ritmo / _LENTO)
+    # Los pulsos que dura una muestra, por 256.
+    _pulsos_muestra = (paula_segundo() << 8) / ritmo
+    _por_periodo = mez_por_periodo(paula_segundo() * 5, ritmo)
+    _quedan = 0
+end
+
+# Lo que se ha tardado en hacer un encargo. Si casi siempre es casi todo lo que dura, se mezcla más basto; y si ya no puede
+# ser, se para la canción: seguir sería dejar el ordenador colgado.
+func _mira_ahogo(ms: Int)
+    _suma = _suma + ms
+    _hechos = _hechos + 1
+    if ms * 4 > _DURA_MS * 3
+        _ahogo = _ahogo + 1
+        if _ahogo > _AHOGO_MAX
+            _ahogo = 0
+            if ahi_ritmo > _LENTO
+                _pon_ritmo(ahi_ritmo / 2)
+            else
+                paula_ahoga()
+            end
+        end
+    elif _ahogo > 0
+        _ahogo = _ahogo - 1
+    end
+end
+
+# Lo que en Paula se le escribe a un canal.
+func _toma(c: Canal, v: Voz, m: VozMez)
+    if c.p_nota != 0
+        mez_nota(m, c.p_dir, c.p_largo << 1)
+        v.dir = c.p_dir
+        v.largo = c.p_largo << 1
+        v.bdir = c.p_dir
+        v.blargo = c.p_largo << 1
+        v.tic = paula_tics
+        c.p_nota = 0
+    end
+    if c.p_sigue != 0
+        m.bdir = c.p_bdir
+        m.blargo = c.p_blargo << 1
+        v.bdir = c.p_bdir
+        v.blargo = c.p_blargo << 1
+        c.p_sigue = 0
+    end
+end
+
+func _afina(c: Canal, v: Voz, m: VozMez)
+    # Lo que Paula no puede leer tan deprisa suena allí una octava más abajo: aquí, igual.
+    p = c.p_periodo
+    while p > 0 and p < 108
+        p = p << 1
+    end
+    m.paso = mez_paso(_por_periodo, p)
+    m.vol = (c.p_vol * paula_volumen) >> 6
+    v.periodo = p
+    v.vol = c.p_vol
+end
+
+func _un_tic()
+    pulsos = (paula_tic_dura() << 8) + _resto
+    _quedan = pulsos / _pulsos_muestra
+    _resto = pulsos - _quedan * _pulsos_muestra
+    _toma(mod_c1, paula_v1, _m1)
+    _toma(mod_c2, paula_v2, _m2)
+    _toma(mod_c3, paula_v3, _m3)
+    _toma(mod_c4, paula_v4, _m4)
+    if mod_ondas
+        mod_pon_ondas()
+    end
+    _afina(mod_c1, paula_v1, _m1)
+    _afina(mod_c2, paula_v2, _m2)
+    _afina(mod_c3, paula_v3, _m3)
+    _afina(mod_c4, paula_v4, _m4)
+    paula_tics = paula_tics + 1
+    paula_calcula()
+end
+
+# Hace las muestras de un encargo. Las voces le llegan como parámetros: si las cogiera de las variables globales, Dash las
+# prestaría a cada función pidiendo memoria, y la tarea no puede pedirla. Lo vigila pruebas/interrupcion.py.
+func _llena(sale: Int, m1: VozMez, m2: VozMez, m3: VozMez, m4: VozMez)
+    buffer_fill(_izq, 0, _trozo * 2, 0)
+    buffer_fill(_der, 0, _trozo * 2, 0)
+    if _suena and not paula_pausa
+        en = 0
+        while en < _trozo and not paula_callada()
+            if _quedan <= 0
+                _un_tic()
+            end
+            n = _trozo - en
+            if n > _quedan
+                n = _quedan
+            end
+            if n > 0
+                mezclas_voz(m1, _tabla, _izq + en * 2, n)
+                mezclas_voz(m4, _tabla, _izq + en * 2, n)
+                mezclas_voz(m2, _tabla, _der + en * 2, n)
+                mezclas_voz(m3, _tabla, _der + en * 2, n)
+            end
+            _quedan = _quedan - n
+            en = en + n
+        end
+    end
+    mezclas_junta(_izq, _der, sale, _trozo, ahi_lejos)
+end
+
+func _prepara(p: Int, datos: Int, n: Int, ritmo: Int, detras: Int)
+    poke_word(p + _ORDEN, _ESCRIBE)
+    poke_long(p + _LARGO, n * 4)
+    poke_long(p + _DATOS, datos)
+    poke_long(p + _DESDE, 0)
+    poke_long(p + _TIPO, _S16)
+    poke_long(p + _RITMO, ritmo)
+    poke_long(p + _VOLUMEN, 0x10000)
+    poke_long(p + _SITIO, 0x8000)
+    poke_long(p + _DETRAS, detras)
+end
+
+func ahi_tarea()
+    puerto = exec_crea_puerto()
+    if puerto == 0
+        ahi_roto = true
+        exec_avisa(paula_tarea, paula_senales)
+        return
+    end
+    poke_long(_p1 + _RESPONDE, puerto)
+    poke_long(_p2 + _RESPONDE, puerto)
+    _anda = true
+    m1 = _m1
+    m2 = _m2
+    m3 = _m3
+    m4 = _m4
+    este = _p1
+    otro = _p2
+    va_este = false
+    va_otro = false
+    # Si vuelven sin haber dado tiempo a sonar, es que nadie los toca: sin esto, la tarea no dejaría correr a nadie más.
+    empieza = time_ms()
+    mandados = 0
+    while not _fuera
+        if va_este
+            va_este = false
+            if exec_espera_encargo(este) != 0
+                break
+            end
+        end
+        mandados = mandados + 1
+        if mandados == 64
+            if time_ms() - empieza < 1000
+                break
+            end
+            empieza = time_ms()
+            mandados = 0
+        end
+        datos = _b1
+        if este == _p2
+            datos = _b2
+        end
+        exec_cierra_cerrojo(_cerrojo)
+        antes = time_ms()
+        n = _trozo
+        ritmo = ahi_ritmo
+        _llena(datos, m1, m2, m3, m4)
+        _mira_ahogo(time_ms() - antes)
+        exec_abre_cerrojo(_cerrojo)
+        detras = 0
+        if va_otro
+            if exec_acabado(otro) == 0
+                detras = otro
+            else
+                ahi_tarde = ahi_tarde + 1
+            end
+        end
+        _prepara(este, datos, n, ritmo, detras)
+        exec_manda(este)
+        va_este = va_otro
+        va_otro = true
+        t = este
+        este = otro
+        otro = t
+    end
+    if va_este
+        exec_corta(este)
+        exec_espera_encargo(este)
+    end
+    if va_otro
+        exec_corta(otro)
+        exec_espera_encargo(otro)
+    end
+    if not _fuera
+        ahi_roto = true
+        exec_avisa(paula_tarea, paula_senales)
+    end
+    exec_borra_puerto(puerto)
+end
+
+func ahi_se_va()
+    _muerta = true
+end
+
+# Lo que corre la tarea nueva. Al final no deja que nadie más corra hasta haberse quitado: el programa borra su pila.
+asm func ahi_entrada()
+    jsr     ahi_tarea
+    move.l  SysBase,a6
+    jsr     -132(a6)            ; Forbid
+    jsr     ahi_se_va
+    move.l  SysBase,a6
+    suba.l  a1,a1
+    jsr     -288(a6)            ; RemTask
+end
+
+asm func _dir_entrada() -> Int
+    move.l  #ahi_entrada,d0
+end
+
+# --- Desde el programa ---
+
+func _no_puede(motivo: String) -> Bool
+    ahi_error = motivo
+    ahi_cierra()
+    return false
+end
+
+# La mezcla más fina que esta máquina hace sin ahogarse: mezcla de verdad unas muestras y mira lo que tarda. 0 si ninguna.
+func _que_ritmo() -> Int
+    mez_nota(_m1, _tabla, 4096)
+    _m1.paso = mez_paso(mez_por_periodo(MEZ_RELOJ, 22050), 214)
+    _m1.vol = 40
+    antes = time_ms()
+    hechas = 0
+    while hechas < 200 and time_ms() - antes < 60
+        mezclas_voz(_m1, _tabla, _izq, 512)
+        mezclas_voz(_m1, _tabla, _izq, 512)
+        mezclas_voz(_m1, _tabla, _der, 512)
+        mezclas_voz(_m1, _tabla, _der, 512)
+        mezclas_junta(_izq, _der, _b1, 512, ahi_lejos)
+        hechas = hechas + 1
+    end
+    ms = time_ms() - antes + 1
+    mez_calla(_m1)
+    # El tanto por ciento del procesador que se llevaría a 11025; al doble de ritmo, el doble. Falta lo que gaste AHI.
+    tanto = ms * _LENTO / hechas / 5120
+    if tanto <= 6
+        return _LENTO * 4
+    elif tanto <= 14
+        return _LENTO * 2
+    elif tanto <= 35
+        return _LENTO
+    end
+    return 0
+end
+
+# El tanto por ciento del procesador que se lleva, sin contar lo que gaste AHI.
+func ahi_carga() -> Int
+    if _hechos == 0
+        return 0
+    end
+    return _suma * 100 / (_hechos * _DURA_MS)
+end
+
+func ahi_abierta() -> Bool
+    return _abierto
+end
+
+# Abre esa unidad y pone en marcha la tarea. Si no puede, false, y el motivo en ahi_error.
+func ahi_abre(unidad: Int) -> Bool
+    ahi_error = ""
+    ahi_roto = false
+    ahi_tarde = 0
+    _puerto = exec_crea_puerto()
+    if _puerto != 0
+        _p1 = exec_crea_peticion(_puerto, _TAM)
+        _p2 = exec_crea_peticion(_puerto, _TAM)
+    end
+    _tabla = buffer_alloc(MEZ_TABLA)
+    _izq = buffer_alloc(MEZ_TROZO * 2)
+    _der = buffer_alloc(MEZ_TROZO * 2)
+    _b1 = buffer_alloc(MEZ_TROZO * 4)
+    _b2 = buffer_alloc(MEZ_TROZO * 4)
+    _cerrojo = buffer_alloc(46)
+    _tarea = buffer_alloc(_TAM_TAREA + _PILA)
+    _nombre = buffer_alloc(16)
+    if _p1 == 0 or _p2 == 0 or _tabla == 0 or _izq == 0 or _der == 0 or _b1 == 0 or _b2 == 0 or _cerrojo == 0 or _tarea == 0 or _nombre == 0
+        return _no_puede(txt_memoria())
+    end
+    mez_haz_tabla(_tabla)
+    ahi_ritmo = _que_ritmo()
+    if ahi_ritmo == 0
+        return _no_puede(tr(110, "este procesador no llega a mezclar el sonido"))
+    end
+    poke_word(_p1 + _VERSION, 4)
+    if exec_abre_dispositivo("ahi.device", unidad, _p1) != 0
+        return _no_puede(tr(111, "no se abre"))
+    end
+    _abierto = true
+    paula_mira_reloj()
+    _pon_ritmo(ahi_ritmo)
+    buffer_fill(_b1, 0, MEZ_TROZO * 4, 0)
+    _prepara(_p1, _b1, _trozo, ahi_ritmo, 0)
+    antes = time_ms()
+    if exec_encarga(_p1) != 0
+        return _no_puede(tr(112, "no tiene ninguna salida elegida en las preferencias de AHI, o la usa otro programa"))
+    end
+    if time_ms() - antes < 10
+        return _no_puede(tr(113, "se traga el sonido sin tocarlo"))
+    end
+    # El otro encargo va al mismo sitio: su dispositivo, su unidad y su versión.
+    poke_long(_p2 + 20, peek_long(_p1 + 20))
+    poke_long(_p2 + 24, peek_long(_p1 + 24))
+    poke_word(_p2 + _VERSION, 4)
+    _suena = false
+    _ahogo = 0
+    buffer_fill(_cerrojo, 0, 46, 0)
+    exec_haz_cerrojo(_cerrojo)
+    buffer_fill(_tarea, 0, _TAM_TAREA, 0)
+    str_to_buffer("Chipnotik AHI", _nombre, 0)
+    poke_byte(_tarea + 8, 1)
+    poke_byte(_tarea + 9, _PRIORIDAD)
+    poke_long(_tarea + 10, _nombre)
+    pila = _tarea + _TAM_TAREA
+    poke_long(_tarea + 54, pila + _PILA)
+    poke_long(_tarea + 58, pila)
+    poke_long(_tarea + 62, pila + _PILA)
+    # Su lista de memoria, vacía: la que usa la suelta el programa.
+    poke_long(_tarea + 74, _tarea + 78)
+    poke_long(_tarea + 82, _tarea + 74)
+    _anda = false
+    _fuera = false
+    _muerta = false
+    exec_lanza_tarea(_tarea, _dir_entrada())
+    return true
+end
+
+# Calla, pero sigue abierta: para cambiar de canción. Al volver, la tarea ya no la está leyendo.
+func ahi_para()
+    if _abierto and not _muerta
+        exec_cierra_cerrojo(_cerrojo)
+        _suena = false
+        exec_abre_cerrojo(_cerrojo)
+    end
+end
+
+# Suena desde el tic que esté calculado.
+func ahi_sigue()
+    exec_cierra_cerrojo(_cerrojo)
+    mez_calla(_m1)
+    mez_calla(_m2)
+    mez_calla(_m3)
+    mez_calla(_m4)
+    _quedan = 0
+    _resto = 0
+    _suma = 0
+    _hechos = 0
+    ahi_tarde = 0
+    _suena = true
+    exec_abre_cerrojo(_cerrojo)
+end
+
+func ahi_cierra()
+    if not _muerta
+        _fuera = true
+        i = 0
+        while not _muerta and i < 250
+            time_delay(1)
+            i = i + 1
+        end
+        if not _muerta
+            # No contesta: soltar lo que usa colgaría el ordenador. Se queda como está.
+            _abierto = false
+            _p1 = 0
+            _p2 = 0
+            return
+        end
+    end
+    if _abierto
+        poke_long(_p1 + _RESPONDE, _puerto)
+        exec_cierra_dispositivo(_p1)
+        _abierto = false
+    end
+    if _p1 != 0
+        exec_borra_peticion(_p1)
+        _p1 = 0
+    end
+    if _p2 != 0
+        exec_borra_peticion(_p2)
+        _p2 = 0
+    end
+    if _puerto != 0
+        exec_borra_puerto(_puerto)
+        _puerto = 0
+    end
+    _tabla = com_suelta(_tabla)
+    _izq = com_suelta(_izq)
+    _der = com_suelta(_der)
+    _b1 = com_suelta(_b1)
+    _b2 = com_suelta(_b2)
+    _cerrojo = com_suelta(_cerrojo)
+    _tarea = com_suelta(_tarea)
+    _nombre = com_suelta(_nombre)
+end

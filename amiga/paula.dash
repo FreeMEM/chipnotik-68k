@@ -234,8 +234,8 @@ func _avisa_del_final()
     end
 end
 
-# Calcula el tic que viene. Si la canción ha acabado, ya no suena.
-func _calcula()
+# Calcula el tic que viene. Si la canción ha acabado, ya no suena. Lo llama la interrupción o, si suena por AHI, su tarea.
+func paula_calcula()
     mod_tic()
     if mod_acabada
         if paula_repite
@@ -338,7 +338,7 @@ func paula_fase()
         _pon_tono(mod_c4, paula_v4, CANAL_4)
     end
     paula_tics = paula_tics + 1
-    _calcula()
+    paula_calcula()
     ha_tardado = resto - _quedan()
     paula_suma = paula_suma + ha_tardado
     if ha_tardado > paula_calculo
@@ -347,12 +347,19 @@ func paula_fase()
     if ha_tardado > resto - (resto >> 2)
         _ahogo = _ahogo + 1
         if _ahogo > AHOGO_MAX and not _callada
-            _callada = true
-            paula_ahogada = true
-            _avisa_del_final()
+            paula_ahoga()
         end
     elif _ahogo > 0
         _ahogo = _ahogo - 1
+    end
+end
+
+# Calcular la canción se lleva casi todo el procesador: se para y lo dice.
+func paula_ahoga()
+    if not _callada
+        _callada = true
+        paula_ahogada = true
+        _avisa_del_final()
     end
 end
 
@@ -409,6 +416,28 @@ func paula_abierta() -> Bool
     return _reloj >= 0
 end
 
+# Lo que va el reloj. Lo que dura un tic, en pulsos, es esto dividido por el tempo, que viene por 256: dos tics y medio por
+# pulso y segundo.
+func paula_mira_reloj()
+    _segundo = peek_long(peek_long(4) + 568)
+    _pulsos = _segundo * 640
+end
+
+# Los pulsos que hay en un segundo; en PAL, 709379. Paula va cinco veces más deprisa.
+func paula_segundo() -> Int
+    return _segundo
+end
+
+# Lo que dura, en pulsos, el tic que se acaba de calcular.
+func paula_tic_dura() -> Int
+    return _tic_dura
+end
+
+# Si la canción ha acabado y ya no tiene que oírse nada.
+func paula_callada() -> Bool
+    return _callada
+end
+
 # Pide los canales y el reloj. Si algo lo tiene otro programa, da false y deja el motivo en paula_error.
 func paula_abre() -> Bool
     paula_error = ""
@@ -454,10 +483,7 @@ func paula_abre() -> Bool
     _bajo = 0xBFD400 + _reloj * 0x200
     _alto = _bajo + 0x100
     _mando = 0xBFDE00 + _reloj * 0x100
-    # Lo que dura un tic, en pulsos, es esto dividido por el tempo, que viene por 256: dos tics y medio por pulso y
-    # segundo.
-    _segundo = peek_long(peek_long(4) + 568)
-    _pulsos = _segundo * 640
+    paula_mira_reloj()
     _filtro_antes = peek_byte(0xBFE001) & 2 == 0
     _filtro = _filtro_antes
     _adkcon_antes = peek_word(ADKCONR) & 255
@@ -484,13 +510,16 @@ end
 # Empieza a tocar desde el principio el módulo abierto.
 func paula_toca()
     paula_para()
+    paula_a_cero()
+    paula_sigue()
+end
+
+# Deja la canción lista desde el principio, con su primer tic calculado, sin que suene todavía.
+func paula_a_cero()
     _limpia_voz(paula_v1)
     _limpia_voz(paula_v2)
     _limpia_voz(paula_v3)
     _limpia_voz(paula_v4)
-    # Ningún canal modula a otro.
-    poke_word(ADKCON, 255)
-    _pon_filtro(false)
     mod_empieza()
     paula_acabada = false
     paula_ahogada = false
@@ -504,9 +533,16 @@ func paula_toca()
     paula_calculo = 0
     paula_tarde = 0
     _callada = false
-    _paso = 0
     _pulso_visto = 0
-    _calcula()
+    paula_calcula()
+end
+
+# Echa a andar el reloj desde el tic que esté calculado: al empezar, o al volver a Paula a media canción.
+func paula_sigue()
+    # Ningún canal modula a otro.
+    poke_word(ADKCON, 255)
+    _pon_filtro(false)
+    _paso = 0
     _luego(CALLAN)
     _olvida(_cia, 1 << _reloj)
     # Continuo, cargando ya lo que se le acaba de poner.

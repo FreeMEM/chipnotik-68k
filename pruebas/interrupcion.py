@@ -3,6 +3,8 @@
 
     pruebas/interrupcion.py [programa.dash] [función]
 
+Con ahi_tarea como función, mira la tarea que alimenta a AHI.
+
 Saca el C que genera Dash y sigue todas las llamadas desde paula_fase(). Falla si alguna pide memoria, escribe texto o
 llama al sistema: en una interrupción, eso cuelga el Amiga. DASH dice dónde está el repositorio de Dash.
 """
@@ -24,7 +26,12 @@ VALE = {"_DASH_MUL", "_DASH_DIV", "_DASH_MOD", "_DASH_NN", "_DASH_NNW", "__typeo
         "_dash_buffer_get_byte", "_dash_buffer_get_word", "_dash_buffer_get_long",
         "_dash_buffer_copy",  # CopyMem() se puede llamar desde una interrupción.
         "_dash_buffer_set_byte", "_dash_buffer_set_word", "_dash_buffer_set_long"}
-DE_C = {"if", "while", "for", "switch", "return", "sizeof", "volatile"}
+# Y lo que además puede hacer la tarea que alimenta a AHI, que no corre en una interrupción pero tampoco es el programa.
+DE_LA_TAREA = {"_dash_time_ms", "_dash_buffer_fill"}
+# Y solo en la función con la que empieza: apuntarse las cuatro voces, que no toca nadie más, y soltarlas al final.
+AL_EMPEZAR = {"_dash_obj_set", "_dash_release"}
+# Las tres primeras son de las instrucciones en ensamblador: move.w (a0).
+DE_C = {"w", "l", "b", "if", "while", "for", "switch", "return", "sizeof", "volatile"}
 
 
 def main() -> int:
@@ -39,13 +46,14 @@ def main() -> int:
     if primera not in funciones:
         print(f"no encuentro {primera}")
         return 2
+    vale = VALE | (DE_LA_TAREA if primera == "ahi_tarea" else set())
     pendientes, vistas, mal = [primera], set(), []
     while pendientes:
         f = pendientes.pop()
         if f in vistas:
             continue
         vistas.add(f)
-        for otra in sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", funciones[f])) - DE_C - VALE):
+        for otra in sorted(set(re.findall(r"\b([A-Za-z_]\w*)\s*\(", funciones[f])) - DE_C - vale - (AL_EMPEZAR if f == primera == "ahi_tarea" else set())):
             # Las funciones de Dash, no las de su runtime, se siguen por dentro.
             if otra in funciones and not otra.startswith("_dash_"):
                 pendientes.append(otra)

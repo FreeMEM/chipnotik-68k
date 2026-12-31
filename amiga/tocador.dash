@@ -1,8 +1,10 @@
 # Toca la lista: carga cada canción en memoria chip, la pone a sonar y pasa a la siguiente. Todo esto es del programa; lo
 # que corre en la interrupción está en paula.dash.
+import "ahi.dash"
 import "aviso.dash"
 import "exec.dash"
 import "paula.dash"
+import "salida.dash"
 import "ondas.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
@@ -73,7 +75,9 @@ end
 func _cuenta_medidas()
     cuenta(hueco(tr(90, "%1 ms en abrirla"), "#{_tardo}"))
     ms = time_ms() - _empezo
-    if ms > 0 and paula_tics > 0
+    if ahi_abierta()
+        cuenta(hueco2(tr(116, "por AHI a %1 muestras por segundo, y %2 veces tarde"), "#{ahi_ritmo}", "#{ahi_tarde}") + "; " + hueco(tr(94, "calcular se lleva el %1 % del tiempo"), "#{ahi_carga()}"))
+    elif ms > 0 and paula_tics > 0
         # 709 pulsos por milésima de segundo.
         cuenta(hueco2(tr(91, "%1 tics en %2 ms"), "#{paula_tics}", "#{ms}") + "; " + hueco(tr(94, "calcular se lleva el %1 % del tiempo"), "#{paula_suma / 7 / ms}.#{paula_suma * 10 / 7 / ms % 10}"))
         cuenta(hueco2(tr(95, "un cálculo, %1 us de media y %2 el peor"), "#{paula_suma / paula_tics * 1000 / 709}", "#{paula_calculo * 1000 / 709}") + "; " + hueco(tr(96, "la interrupción más tardía, %1 us"), "#{paula_tarde * 1000 / 709}"))
@@ -82,7 +86,7 @@ end
 
 # Calla y suelta la canción, pero no los canales.
 func _suelta_cancion()
-    paula_para()
+    salida_para()
     if _estado != PARADO and toca_mide
         _cuenta_medidas()
     end
@@ -98,7 +102,7 @@ end
 func toca_para()
     _suelta_cancion()
     mod_olvida()
-    paula_cierra()
+    salida_cierra()
 end
 
 func _no_suena(motivo: String) -> Bool
@@ -116,6 +120,34 @@ func toca_prepara(ms: Int) -> Bool
         end
     end
     return false
+end
+
+func _dice_salida()
+    if salida_aviso != ""
+        avisa(salida_aviso)
+        salida_aviso = ""
+    end
+end
+
+# Cambia por dónde suena, a media canción si hace falta: POR_PAULA o una unidad de AHI.
+func toca_cambia_salida(quiere: Int)
+    if salida_es(quiere)
+        return
+    end
+    if not salida_cambia(quiere)
+        _no_suena(hueco(tr(86, "no puede sonar: %1"), paula_error))
+        avisa(toca_error)
+    end
+    _dice_salida()
+end
+
+# Por si la salida ha dejado de funcionar.
+func toca_mira_salida()
+    if not salida_mira()
+        _no_suena(hueco(tr(86, "no puede sonar: %1"), paula_error))
+        avisa(toca_error)
+    end
+    _dice_salida()
 end
 
 # Con una sola canción, la vuelta la da la interrupción y no se nota.
@@ -160,11 +192,12 @@ func toca_esta() -> Bool
         return _no_suena(ruta + ": " + mod_error)
     end
     toca_prepara(PREPARA_ANTES)
-    if not paula_abierta() and not paula_abre()
+    if not salida_abierta() and not salida_abre()
         return _no_suena(hueco(tr(86, "no puede sonar: %1"), paula_error))
     end
     toca_mira_repite()
-    paula_toca()
+    salida_toca()
+    _dice_salida()
     _empezo = time_ms()
     _tardo = _empezo - _tardo
     _estado = SONANDO

@@ -179,6 +179,27 @@ usage: Chipnotik [song.mod | drawer ...] [REPEAT] [NOWINDOW] [MEASURE]
 MSG_105
 Chipnotik is waiting for commands at port %1. Ctrl-C to quit.
 ; Chipnotik espera órdenes en el puerto %1. Ctrl-C para acabar.
+MSG_110
+this processor can't keep up with mixing the sound
+; este procesador no llega a mezclar el sonido
+MSG_111
+it won't open
+; no se abre
+MSG_112
+it has no output chosen in the AHI preferences, or another program is using it
+; no tiene ninguna salida elegida en las preferencias de AHI, o la usa otro programa
+MSG_113
+it swallows the sound without playing it
+; se traga el sonido sin tocarlo
+MSG_114
+Back to Paula. AHI unit %1 doesn't play: %2
+; Sigue por Paula. La unidad %1 de AHI no suena: %2
+MSG_115
+it has stopped taking sound
+; ha dejado de aceptar sonido
+MSG_116
+through AHI at %1 samples per second, and late %2 times
+; por AHI a %1 muestras por segundo, y %2 veces tarde
 MSG_120
 Add...
 ; Añadir...
@@ -692,3 +713,21 @@ The Amiga's own filter, the one tied to the power light. Many songs switch it on
 MSG_366
 After half a minute the web is told which song is playing, and nothing else.
 ; Al medio minuto se le dice a la web qué canción suena, y nada más.
+MSG_367
+Play through:
+; Suena por:
+MSG_368
+Paula, as always|AHI, unit 0|AHI, unit 1|AHI, unit 2|AHI, unit 3
+; Paula, como siempre|AHI, unidad 0|AHI, unidad 1|AHI, unidad 2|AHI, unidad 3
+MSG_369
+Stereo on AHI:
+; EstÃ©reo en AHI:
+MSG_370
+Each channel on its side|Closer together|All in the centre
+; Cada canal en su lado|MÃ¡s juntos|Todo en el centro
+MSG_371
+AHI plays wherever its preferences say for that unit: a sound card, for example. Mixing the channels takes processor time; through Paula, hardly any.
+; Por AHI suena donde digan sus preferencias para esa unidad: una tarjeta de sonido, por ejemplo. Mezclar los canales gasta procesador; por Paula, casi nada.
+MSG_372
+On headphones, each channel in just one ear is tiring.
+; Con auriculares, cada canal en un solo oÃ­do cansa.

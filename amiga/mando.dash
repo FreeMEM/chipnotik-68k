@@ -4,6 +4,7 @@ import "aviso.dash"
 import "exec.dash"
 import "mete.dash"
 import "paula.dash"
+import "salida.dash"
 import "tocador.dash"
 import "../musica/lista.dash"
 import "../musica/ordenes.dash"
@@ -125,6 +126,8 @@ func _hace(orden: String)
             toca_pon_volumen(n)
             _bien("")
         end
+    elif verbo == "GETOUTPUT"
+        _bien(salida_nombre())
     elif verbo == "GETVOLUME"
         _bien("#{paula_volumen}")
     elif verbo == "GETSTATE"

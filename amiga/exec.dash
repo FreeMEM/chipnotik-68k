@@ -91,3 +91,60 @@ asm func exec_espera(senales: Int) -> Int in d0 = senales uses d1/a0/a1/a6
     move.l  SysBase,a6
     jsr     -318(a6)            ; Wait
 end
+
+# Manda un encargo y espera a que acabe. Da su error, o 0.
+asm func exec_encarga(peticion: Int) -> Int in a1 = peticion uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -456(a6)            ; DoIO
+    ext.w   d0
+    ext.l   d0
+end
+
+# Lo manda y no espera.
+asm func exec_manda(peticion: Int) in a1 = peticion uses d0/d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -462(a6)            ; SendIO
+end
+
+# Espera a que acabe uno ya mandado. Da su error, o 0.
+asm func exec_espera_encargo(peticion: Int) -> Int in a1 = peticion uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -474(a6)            ; WaitIO
+    ext.w   d0
+    ext.l   d0
+end
+
+# Que acabe ya, a medias. Después hay que esperarlo.
+asm func exec_corta(peticion: Int) in a1 = peticion uses d0/d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -480(a6)            ; AbortIO
+end
+
+# Si un encargo ya ha acabado, sin esperar. No recoge su aviso: eso lo hace exec_espera_encargo().
+asm func exec_acabado(peticion: Int) -> Int in a1 = peticion uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -468(a6)            ; CheckIO
+end
+
+# Un cerrojo entre tareas (struct SignalSemaphore, 46 bytes a cero).
+asm func exec_haz_cerrojo(cerrojo: Int) in a0 = cerrojo uses d0/d1/a1/a6
+    move.l  SysBase,a6
+    jsr     -558(a6)            ; InitSemaphore
+end
+
+asm func exec_cierra_cerrojo(cerrojo: Int) in a0 = cerrojo uses d0/d1/a1/a6
+    move.l  SysBase,a6
+    jsr     -564(a6)            ; ObtainSemaphore
+end
+
+asm func exec_abre_cerrojo(cerrojo: Int) in a0 = cerrojo uses d0/d1/a1/a6
+    move.l  SysBase,a6
+    jsr     -570(a6)            ; ReleaseSemaphore
+end
+
+# Echa a andar una tarea ya preparada (struct Task) en ese código.
+asm func exec_lanza_tarea(tarea: Int, codigo: Int) in a1 = tarea, a2 = codigo uses d0/d1/a0/a3/a6
+    suba.l  a3,a3
+    move.l  SysBase,a6
+    jsr     -282(a6)            ; AddTask
+end

@@ -1,8 +1,11 @@
 # La ventana de preferencias, con los tres botones de siempre en el Amiga: Guardar, para siempre; Usar, hasta que se apague; y
 # Cancelar. Qué se guarda y dónde, en ajustes.dash. La pantalla, las letras y los colores se eligen en los ajustes de MUI.
+import "ahi.dash"
 import "ajustes.dash"
 import "aviso.dash"
 import "paula.dash"
+import "salida.dash"
+import "tocador.dash"
 import "web.dash"
 import "../musica/cajones.dash"
 import "../musica/textos.dash"
@@ -14,6 +17,8 @@ const ID_PREFS_CANCELA = 63
 const ID_PREFS_CAJON = 64
 
 var _win: Int = 0
+var _o_salida: Int = 0
+var _o_junto: Int = 0
 var _o_filtro: Int = 0
 var _o_sigue: Int = 0
 var _o_escuchas: Int = 0
@@ -21,11 +26,26 @@ var _o_cajon: Int = 0
 var _o_dibujo: Int = 0
 var _o_icono: Int = 0
 
-func prefs_haz()
+# Al abrir otra vez la ventana del programa, la de antes ya no existe.
+func prefs_olvida()
+    _win = 0
+end
+
+func _haz()
     _win = mui_window_begin(tr(352, "Preferencias de Chipnotik"), 4)
-        mui_frame_begin(tr(353, "Sonido"), true)
-            mui_label(tr(354, "Filtro de agudos:"))
-            _o_filtro = mui_cycle(tr(355, "Como diga la canción|Siempre quitado|Siempre puesto"))
+        mui_frame_begin(tr(353, "Sonido"), false)
+            mui_columns_begin(2)
+                _o_salida = 0
+                _o_junto = 0
+                if ahi_hay()
+                    mui_label(tr(367, "Suena por:"))
+                    _o_salida = mui_cycle(tr(368, "Paula, como siempre|AHI, unidad 0|AHI, unidad 1|AHI, unidad 2|AHI, unidad 3"))
+                    mui_label(tr(369, "Estéreo en AHI:"))
+                    _o_junto = mui_cycle(tr(370, "Cada canal en su lado|Más juntos|Todo en el centro"))
+                end
+                mui_label(tr(354, "Filtro de agudos:"))
+                _o_filtro = mui_cycle(tr(355, "Como diga la canción|Siempre quitado|Siempre puesto"))
+            mui_group_end()
         mui_group_end()
         mui_frame_begin(tr(356, "Canciones de la web"), false)
             _o_sigue = _casilla(tr(357, "Al acabar una, seguir con la siguiente"))
@@ -47,6 +67,10 @@ func prefs_haz()
             cancela = mui_button(tr(181, "_Cancelar"))
         mui_group_end()
     mui_window_end()
+    if _o_salida != 0
+        mui_help(_o_salida, tr(371, "Por AHI suena donde digan sus preferencias para esa unidad: una tarjeta de sonido, por ejemplo. Mezclar los canales gasta procesador; por Paula, casi nada."))
+        mui_help(_o_junto, tr(372, "Con auriculares, cada canal en un solo oído cansa."))
+    end
     mui_help(_o_filtro, tr(365, "El del propio Amiga, que va con la luz del piloto. Muchas canciones lo ponen y lo quitan ellas mismas."))
     mui_help(_o_escuchas, tr(366, "Al medio minuto se le dice a la web qué canción suena, y nada más."))
     mui_on_press(otro, ID_PREFS_CAJON)
@@ -74,6 +98,17 @@ func _pon(o: Int, si: Bool)
 end
 
 func prefs_abre()
+    if _win == 0
+        _haz()
+    end
+    if _win == 0
+        avisa(txt_memoria())
+        return
+    end
+    if _o_salida != 0
+        mui_set_value(_o_salida, salida_quiere + 1)
+        mui_set_value(_o_junto, ajuste_junto)
+    end
     mui_set_value(_o_filtro, paula_filtro)
     _pon(_o_sigue, ajuste_sigue)
     _pon(_o_escuchas, ajuste_escuchas)
@@ -85,7 +120,9 @@ func prefs_abre()
 end
 
 func prefs_cierra()
-    mui_window_close(_win)
+    if _win != 0
+        mui_window_close(_win)
+    end
 end
 
 func prefs_pide_cajon()
@@ -107,6 +144,10 @@ func prefs_vale(siempre: Bool) -> Bool
     bien = true
     if siempre or c != web_cajon()
         bien = web_pon_cajon(c, siempre)
+    end
+    if _o_salida != 0
+        ajustes_junta(mui_get_value(_o_junto))
+        toca_cambia_salida(mui_get_value(_o_salida) - 1)
     end
     paula_filtro = mui_get_value(_o_filtro)
     ajuste_sigue = mui_get_value(_o_sigue) != 0

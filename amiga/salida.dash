@@ -1,0 +1,112 @@
+# Por dónde suena: por Paula, como siempre, o por una unidad de AHI. El tocador habla con esto y no sabe cuál es.
+#
+# Si AHI no puede, suena por Paula y se dice: nunca se queda callado sin más.
+import "ahi.dash"
+import "paula.dash"
+import "../musica/textos.dash"
+
+const POR_PAULA = -1
+const UNIDADES = 4
+
+# Lo elegido: POR_PAULA, o la unidad de AHI.
+var salida_quiere: Int = -1
+# Por qué no suena por donde se eligió, para decirlo una vez. "" si no hay nada que decir.
+var salida_aviso: String = ""
+
+var _por_ahi: Bool = false
+
+func salida_abierta() -> Bool
+    return ahi_abierta() or paula_abierta()
+end
+
+# Cómo se llama por donde suena ahora, para el puerto ARexx: PAULA, o AHI, la unidad y a cuántas muestras por segundo.
+func salida_nombre() -> String
+    if _por_ahi
+        return "AHI #{salida_quiere} #{ahi_ritmo}"
+    end
+    return "PAULA"
+end
+
+# Si ya suena por ahí. No, si se eligió AHI y se ha tenido que seguir por Paula.
+func salida_es(quiere: Int) -> Bool
+    return quiere == salida_quiere and (quiere == POR_PAULA or _por_ahi or not salida_abierta())
+end
+
+func _no_por_ahi(motivo: String)
+    salida_aviso = hueco2(tr(114, "Sigue por Paula. La unidad %1 de AHI no suena: %2"), "#{salida_quiere}", motivo)
+end
+
+# false si no se puede de ninguna manera, con el motivo en paula_error.
+func salida_abre() -> Bool
+    _por_ahi = false
+    if salida_quiere >= 0
+        if ahi_abre(salida_quiere)
+            _por_ahi = true
+            return true
+        end
+        _no_por_ahi(ahi_error)
+    end
+    return paula_abre()
+end
+
+func salida_para()
+    if _por_ahi
+        ahi_para()
+    else
+        paula_para()
+    end
+end
+
+# Empieza a tocar desde el principio el módulo abierto.
+func salida_toca()
+    if _por_ahi
+        ahi_para()
+        paula_a_cero()
+        ahi_sigue()
+    else
+        paula_toca()
+    end
+end
+
+func salida_cierra()
+    if _por_ahi
+        ahi_cierra()
+        _por_ahi = false
+    else
+        paula_cierra()
+    end
+end
+
+# Pasa lo que esté sonando a otra salida, sin perder el sitio: las notas que ya sonaban no siguen, entran las siguientes.
+# false si no hay ninguna que valga.
+func salida_cambia(quiere: Int) -> Bool
+    if not salida_abierta()
+        salida_quiere = quiere
+        return true
+    end
+    salida_para()
+    salida_cierra()
+    salida_quiere = quiere
+    if not salida_abre()
+        return false
+    end
+    if _por_ahi
+        ahi_sigue()
+    else
+        paula_sigue()
+    end
+    return true
+end
+
+# Si AHI ha dejado de aceptar sonido a media canción, sigue por Paula. false si tampoco puede.
+func salida_mira() -> Bool
+    if not _por_ahi or not ahi_roto
+        return true
+    end
+    quiere = salida_quiere
+    _no_por_ahi(tr(115, "ha dejado de aceptar sonido"))
+    vale = salida_cambia(POR_PAULA)
+    # Lo elegido no cambia: la próxima vez que se empiece a tocar se vuelve a intentar.
+    salida_quiere = quiere
+    return vale
+end

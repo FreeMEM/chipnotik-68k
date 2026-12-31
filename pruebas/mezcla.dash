@@ -1,0 +1,140 @@
+# Mira, en el Amiga, que el ensamblador de amiga/mezclas.dash dé lo mismo que Dash, y qué parte del procesador se llevaría
+# mezclar los cuatro canales a cada ritmo.
+import "../musica/mezcla.dash"
+import "../amiga/mezclas.dash"
+
+const MUESTRAS = 9000
+const SALEN = 777
+
+var _azar: Int = 12345
+
+func _otro(tope: Int) -> Int
+    _azar = _azar * 75 % 65537
+    return _azar % tope
+end
+
+func _iguales(a: Int, b: Int, bytes: Int) -> Bool
+    i = 0
+    while i < bytes
+        if buffer_get_word(a, i) != buffer_get_word(b, i)
+            return false
+        end
+        i = i + 2
+    end
+    return true
+end
+
+func _copia(de: VozMez, a: VozMez)
+    a.dir = de.dir
+    a.largo = de.largo
+    a.bdir = de.bdir
+    a.blargo = de.blargo
+    a.en = de.en
+    a.parte = de.parte
+    a.paso = de.paso
+    a.vol = de.vol
+end
+
+Main
+    tabla = buffer_alloc(MEZ_TABLA)
+    son = buffer_alloc(MUESTRAS)
+    a = buffer_alloc(MEZ_TROZO * 2)
+    b = buffer_alloc(MEZ_TROZO * 2)
+    c = buffer_alloc(SALEN * 4)
+    d = buffer_alloc(SALEN * 4)
+    mez_haz_tabla(tabla)
+    i = 0
+    while i < MUESTRAS
+        buffer_set_byte(son, i, _otro(256))
+        i = i + 1
+    end
+    v = VozMez()
+    w = VozMez()
+    mal = 0
+    ronda = 0
+    while ronda < 60
+        por = mez_por_periodo(MEZ_RELOJ, 11025 << (ronda % 3))
+        largo = 2 + _otro(MUESTRAS / 2) * 2
+        if ronda % 4 == 0
+            largo = 2 + _otro(20) * 2
+        end
+        mez_nota(v, son + _otro((MUESTRAS - largo) / 2 + 1) * 2, largo)
+        if ronda % 3 != 0
+            v.blargo = 2 + _otro(largo / 2) * 2
+            v.bdir = son
+        end
+        v.paso = mez_paso(por, 108 + _otro(900))
+        v.vol = _otro(65)
+        _copia(v, w)
+        buffer_fill(a, 0, MEZ_TROZO * 2, 0)
+        buffer_fill(b, 0, MEZ_TROZO * 2, 0)
+        k = 0
+        while k < 4
+            n = 1 + _otro(MEZ_TROZO)
+            mez_voz(v, tabla, a, n)
+            mezclas_voz(w, tabla, b, n)
+            if v.en != w.en or v.parte != w.parte or v.largo != w.largo
+                mal = mal + 1
+                Print "ronda #{ronda}: no van por el mismo sitio, #{v.en} y #{w.en}"
+            end
+            k = k + 1
+        end
+        if not _iguales(a, b, MEZ_TROZO * 2)
+            mal = mal + 1
+            Print "ronda #{ronda}: la suma no es igual"
+        end
+        lejos = 64
+        if ronda % 2 == 1
+            lejos = _otro(65)
+        end
+        mez_junta(a, b, c, SALEN, lejos)
+        mezclas_junta(a, b, d, SALEN, lejos)
+        if not _iguales(c, d, SALEN * 4)
+            mal = mal + 1
+            Print "ronda #{ronda}: los dos lados no se juntan igual"
+        end
+        ronda = ronda + 1
+    end
+    Print "60 rondas, #{mal} mal"
+    # Cuatro voces y juntarlas, a cada ritmo.
+    r = 11025
+    while r <= 44100
+        por = mez_por_periodo(MEZ_RELOJ, r)
+        mez_nota(v, son, MUESTRAS)
+        v.paso = mez_paso(por, 214)
+        v.vol = 40
+        hechas = 0
+        antes = time_ms()
+        while hechas < 30 * 512
+            buffer_fill(a, 0, 1024, 0)
+            buffer_fill(b, 0, 1024, 0)
+            k = 0
+            while k < 2
+                mezclas_voz(v, tabla, a, 512)
+                mezclas_voz(v, tabla, b, 512)
+                k = k + 1
+            end
+            mezclas_junta(a, b, c, 512, 64)
+            hechas = hechas + 512
+        end
+        ms = time_ms() - antes
+        if ms < 1
+            ms = 1
+        end
+        cerca = time_ms()
+        k = 0
+        while k < 30
+            mezclas_junta(a, b, c, 512, 20)
+            k = k + 1
+        end
+        cerca = time_ms() - cerca
+        Print "a #{r}: #{ms} ms para #{hechas} muestras, el #{ms * r / hechas / 10} % del procesador; con los lados juntos, #{cerca} ms más"
+        r = r * 2
+    end
+    buffer_free(tabla)
+    buffer_free(son)
+    buffer_free(a)
+    buffer_free(b)
+    buffer_free(c)
+    buffer_free(d)
+end

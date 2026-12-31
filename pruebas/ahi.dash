@@ -1,0 +1,46 @@
+# Si este ordenador tiene AHI, qué unidades se abren y si aceptan sonido: en cada una, un segundo de un tono de 441 Hz, solo
+# por la izquierda.
+import "../amiga/exec.dash"
+
+const RITMO = 22050
+
+Main
+    dos_requesters(false)
+    Print "ahi.device: #{file_exists("DEVS:ahi.device")}, modos: #{file_exists("DEVS:AudioModes")}, preferencias: #{file_exists("ENV:Sys/ahi.prefs")} #{file_exists("ENVARC:Sys/ahi.prefs")}"
+    tono = buffer_alloc(RITMO * 4)
+    i = 0
+    while i < RITMO
+        v = (i % 50) * 400 - 9800
+        buffer_set_word(tono, i * 4, v & 0xFFFF)
+        buffer_set_word(tono, i * 4 + 2, 0)
+        i = i + 1
+    end
+    u = 0
+    while u < 4
+        puerto = exec_crea_puerto()
+        p = exec_crea_peticion(puerto, 80)
+        poke_word(p + 48, 4)
+        r = exec_abre_dispositivo("ahi.device", u, p)
+        dice = "unidad #{u}: abrirla da #{r}"
+        if r == 0
+            poke_word(p + 28, 3)
+            poke_long(p + 36, RITMO * 4)
+            poke_long(p + 40, tono)
+            poke_long(p + 44, 0)
+            poke_long(p + 60, 3)
+            poke_long(p + 64, RITMO)
+            poke_long(p + 68, 0x10000)
+            poke_long(p + 72, 0x8000)
+            poke_long(p + 76, 0)
+            antes = time_ms()
+            r = exec_encarga(p)
+            dice = dice + ", tocar da #{r} en #{time_ms() - antes} ms, versión #{peek_word(peek_long(p + 20) + 20)}"
+            exec_cierra_dispositivo(p)
+        end
+        Print dice
+        exec_borra_peticion(p)
+        exec_borra_puerto(puerto)
+        u = u + 1
+    end
+    buffer_free(tono)
+end

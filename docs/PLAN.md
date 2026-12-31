@@ -110,14 +110,28 @@ Tercera pestaña, "Tus listas": las favoritas y las que cada uno haga, con canci
 
 **Los datos** (`musica/datos.dash`), en la quinta pestaña: formato, duración, tamaños y los nombres de los instrumentos, que es donde se ponían los saludos. Si la canción vino de la web y hay conexión, también lo que sabe la web. 1200 copias rotas sin leer nada fuera de su sitio.
 
-**Las preferencias** (`amiga/ajustes.dash` y `amiga/preferencias.dash`), con Guardar, Usar y Cancelar: el filtro de agudos, seguir con la siguiente de la web, contar lo escuchado, el cajón de las canciones, el dibujo y abrirse como icono. La pantalla y las letras las lleva MUI. La separación estéreo no está: Paula tiene dos canales a cada lado, y solo se podría mezclando por programa.
+**Las preferencias** (`amiga/ajustes.dash` y `amiga/preferencias.dash`), con Guardar, Usar y Cancelar: el filtro de agudos, seguir con la siguiente de la web, contar lo escuchado, el cajón de las canciones, el dibujo y abrirse como icono. La pantalla y las letras las lleva MUI. Por Paula no hay separación estéreo que elegir: tiene dos canales a cada lado.
+
+**Sonar por AHI** (`amiga/ahi.dash`, `musica/mezcla.dash`), pedido por Ferrán García para oírlo por los altavoces Bluetooth de Harald y BoingTooth, que se presentan como una unidad de AHI. En las preferencias se elige Paula, que sigue siendo lo normal, o la unidad 0, 1, 2 o 3, y se puede cambiar a media canción.
+
+- El motor es el mismo. Una tarea aparte hace cada tic, mezcla los cuatro canales como los suena Paula y manda a AHI dos trozos de 46 milésimas, uno detrás de otro. Como la interrupción, no pide memoria.
+- Al abrir se mide lo que tarda la mezcla y se elige el ritmo. Si aun así va tarde, baja solo; si no llega ni al más bajo, vuelve a Paula. En el emulador, sin contar lo que gaste AHI:
+
+| Máquina | a 11025 | a 22050 | a 44100 | Se queda en |
+|---|---|---|---|---|
+| A1200 tal cual | 24 % | 48 % | 96 % | 11025 |
+| A1200 con memoria rápida | 18 % | 37 % | 73 % | 11025 |
+| CoffinOS | menos del 1 % | menos del 1 % | menos del 1 % | 44100 |
+
+- Una unidad puede abrirse y luego no aceptar sonido: en CoffinOS les pasa a la 0, la 1 y la 2, que no tienen salida elegida. Por eso se prueba antes con un trozo en silencio, y si no suena se dice y se sigue por Paula.
+- El filtro de agudos es de Paula: por AHI no se nota.
+- **Probado** (`pruebas/ahi.py`, `pruebas/mezcla.dash`) en CoffinOS emulado, con AHI 4: suena, se cambia en marcha, y pausa, volumen y siguiente van. **Sin probar:** en una máquina de verdad, con Bluetooth, y en un 68020 con AHI puesto, que solo se ha medido la mezcla.
 
 ## Lo que viene
 
-1. Sonar por AHI, con la unidad a elegir, para oírlo por Bluetooth. Lo pidió Ferrán García.
-2. Que se actualice solo, comprobando la firma, y un instalador.
-3. Canciones de más de cuatro canales, mezclándolas por programa: XM, S3M, IT y los módulos de 6 y 8 canales. Hay que medir en qué procesadores llega.
-4. La vista de los patrones mientras suenan.
+1. Que se actualice solo, comprobando la firma, y un instalador.
+2. Canciones de más de cuatro canales, con la mezcla que ya usa AHI: XM, S3M, IT y los módulos de 6 y 8 canales. Hay que medir en qué procesadores llega.
+3. La vista de los patrones mientras suenan.
 
 **Las demos de Amiga**, estudiadas y sin hacer. La web tiene unas 10.000 de Amiga (OCS/ECS, AGA y PPC), y en la página de casi todas está el enlace para bajarla, de scene.org o de amigascne.org. El vídeo no sirve en un 68k, pero la lista sí: un tercer sitio en la ventana, "Demos", solo con las de Amiga, que con doble clic le pase la página a Tachyon por ARexx o, si no está abierto, enseñe la dirección. Bajarlas y ejecutarlas queda siempre para la persona: son programas de fuera, y en un Amiga no hay nada que los contenga. Haría falta que la web diera el enlace de descarga en la ficha (`d/ID`).
 

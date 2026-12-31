@@ -1,0 +1,75 @@
+# El bucle de dentro de la mezcla, en ensamblador para 68000. Da lo mismo que mez_suma y mez_junta (musica/mezcla.dash).
+import "../musica/mezcla.dash"
+
+# Unos 36 ciclos por muestra en un 68020.
+asm func _suma(desde: Int, parte: Int, entero: Int, valen: Int, lado: Int, n: Int, resto: Int) in a0 = desde, d1 = parte, d3 = entero, a2 = valen, a1 = lado, d6 = n, d2 = resto uses d0/d4/d5
+    moveq   #0,d0
+    subq.w  #1,d6
+.una:
+    moveq   #0,d4
+    move.b  (a0,d0.l),d4
+    add.w   d4,d4
+    move.w  (a2,d4.w),d5
+    add.w   d5,(a1)+
+    add.w   d2,d1
+    addx.l  d3,d0
+    dbra    d6,.una
+end
+
+# Cada canal en su altavoz: basta con doblar.
+asm func _junta_lejos(izq: Int, der: Int, sale: Int, n: Int) in a0 = izq, a1 = der, a2 = sale, d2 = n uses d0/d1
+    subq.w  #1,d2
+.una:
+    move.w  (a0)+,d0
+    add.w   d0,d0
+    move.w  d0,(a2)+
+    move.w  (a1)+,d1
+    add.w   d1,d1
+    move.w  d1,(a2)+
+    dbra    d2,.una
+end
+
+asm func _junta_cerca(izq: Int, der: Int, sale: Int, n: Int, mas: Int, cerca: Int) in a0 = izq, a1 = der, a2 = sale, d6 = n, d4 = mas, d5 = cerca uses d0/d1/d2/d3
+    subq.w  #1,d6
+.una:
+    move.w  (a0)+,d0
+    move.w  (a1)+,d1
+    move.w  d0,d2
+    move.w  d1,d3
+    muls    d4,d0
+    muls    d5,d3
+    add.l   d3,d0
+    asr.l   #6,d0
+    move.w  d0,(a2)+
+    muls    d4,d1
+    muls    d5,d2
+    add.l   d2,d1
+    asr.l   #6,d1
+    move.w  d1,(a2)+
+    dbra    d6,.una
+end
+
+func mezclas_voz(v: VozMez, tabla: Int, lado: Int, n: Int)
+    if v.vol <= 0 or v.paso <= 0
+        mez_voz(v, tabla, lado, n)
+        return
+    end
+    while n > 0 and v.largo > 0
+        k = mez_cabe(v, n)
+        if k <= 0
+            return
+        end
+        _suma(v.dir + v.en, v.parte, v.paso >> 16, tabla + (v.vol << 9), lado, k, v.paso & 65535)
+        mez_avanza(v, k)
+        lado = lado + k * 2
+        n = n - k
+    end
+end
+
+func mezclas_junta(izq: Int, der: Int, sale: Int, n: Int, lejos: Int)
+    if lejos >= 64
+        _junta_lejos(izq, der, sale, n)
+    else
+        _junta_cerca(izq, der, sale, n, 64 + lejos, 64 - lejos)
+    end
+end

@@ -1,0 +1,177 @@
+# Mezcla por programa: hace en memoria lo que haría Paula con sus cuatro canales, para poder dárselo a otra salida de sonido.
+#
+# Una VozMez es un canal de Paula: lee un trozo de muestras de 8 bits a su paso, y al acabarlo coge el que se le haya dejado
+# detrás. Cada voz se suma a uno de los dos lados, y al final se juntan los lados en 16 bits.
+#
+# No toca la máquina. El bucle de dentro, el que gasta, está aquí en Dash y en amiga/mezclas.dash en ensamblador: tienen que
+# dar lo mismo (pruebas/mezcla.dash). Todo son cuentas con memoria pedida de antes: puede correr en una tarea aparte.
+
+# Las muestras que se hacen de una vez, como mucho.
+const MEZ_TROZO = 2048
+# Por cada volumen de 0 a 64, lo que vale cada byte: la tabla ahorra una multiplicación por muestra.
+const MEZ_TABLA = 33280
+# El reloj de Paula en PAL.
+const MEZ_RELOJ = 3546895
+
+struct VozMez
+    # El trozo que suena y el que viene detrás, en bytes. Con largo 0, calla.
+    dir: Int = 0
+    largo: Int = 0
+    bdir: Int = 0
+    blargo: Int = 0
+    # Por dónde va: el byte, y la parte de byte por 65536.
+    en: Int = 0
+    parte: Int = 0
+    # Lo que avanza en cada muestra que sale, por 65536.
+    paso: Int = 0
+    vol: Int = 0
+end
+
+func mez_calla(v: VozMez)
+    v.dir = 0
+    v.largo = 0
+    v.bdir = 0
+    v.blargo = 0
+    v.en = 0
+    v.parte = 0
+    v.paso = 0
+    v.vol = 0
+end
+
+func mez_haz_tabla(tabla: Int)
+    vol = 0
+    while vol <= 64
+        i = 0
+        while i < 256
+            s = i
+            if s > 127
+                s = s - 256
+            end
+            buffer_set_word(tabla, (vol << 9) + i * 2, (s * vol) & 0xFFFF)
+            i = i + 1
+        end
+        vol = vol + 1
+    end
+end
+
+# Lo que hay que dividir por el periodo para tener el paso, con ese ritmo de salida. Va por 4096: ver mez_paso().
+func mez_por_periodo(reloj: Int, ritmo: Int) -> Int
+    return reloj / ritmo * 4096 + reloj % ritmo * 4096 / ritmo
+end
+
+func mez_paso(por_periodo: Int, periodo: Int) -> Int
+    p = periodo
+    if p < 1
+        # Para Paula, el 0 es lo más grave que hay.
+        p = 65536
+    end
+    return por_periodo / p << 4
+end
+
+# Una nota nueva: empieza ese trozo desde el principio, y si no le mandan otra cosa lo repite.
+func mez_nota(v: VozMez, dir: Int, largo: Int)
+    v.dir = dir
+    v.largo = largo
+    v.bdir = dir
+    v.blargo = largo
+    v.en = 0
+    v.parte = 0
+end
+
+# Cuántas muestras se pueden sacar seguidas, hasta n, sin llegar al final del trozo. Pasa al de detrás si ya se ha acabado.
+func mez_cabe(v: VozMez, n: Int) -> Int
+    if v.en >= v.largo
+        v.en = v.en - v.largo
+        v.dir = v.bdir
+        v.largo = v.blargo
+        if v.largo <= 0
+            return 0
+        end
+        if v.en >= v.largo
+            v.en = v.en % v.largo
+        end
+    end
+    quedan = v.largo - v.en
+    if quedan > (v.paso >> 16) * n + n
+        return n
+    end
+    # Aquí quedan pocos: con un paso de menos de 8 bytes, no se sale de 32 bits.
+    k = ((quedan << 16) - v.parte + v.paso - 1) / v.paso
+    if k > n
+        return n
+    end
+    return k
+end
+
+# Ya se han sacado n.
+func mez_avanza(v: VozMez, n: Int)
+    parte = v.parte + (v.paso & 65535) * n
+    v.en = v.en + (v.paso >> 16) * n + (parte >> 16)
+    v.parte = parte & 65535
+end
+
+# Suma n muestras de un canal a las palabras que hay en `lado`. valen es la parte de la tabla de su volumen.
+func mez_suma(desde: Int, parte: Int, paso: Int, valen: Int, lado: Int, n: Int)
+    i = 0
+    en = 0
+    va = parte
+    entero = paso >> 16
+    resto = paso & 65535
+    while i < n
+        x = buffer_get_word(lado, i * 2) + buffer_get_word(valen, buffer_get_byte(desde, en) * 2)
+        buffer_set_word(lado, i * 2, x & 0xFFFF)
+        va = va + resto
+        en = en + entero + (va >> 16)
+        va = va & 65535
+        i = i + 1
+    end
+end
+
+# n muestras de una voz, a su lado.
+func mez_voz(v: VozMez, tabla: Int, lado: Int, n: Int)
+    if v.vol <= 0 or v.paso <= 0
+        # Callada, pero sigue corriendo: al volver el volumen tiene que ir por donde iría.
+        while n > 0 and v.largo > 0
+            k = mez_cabe(v, n)
+            if k <= 0
+                return
+            end
+            mez_avanza(v, k)
+            n = n - k
+        end
+        return
+    end
+    while n > 0 and v.largo > 0
+        k = mez_cabe(v, n)
+        if k <= 0
+            return
+        end
+        mez_suma(v.dir + v.en, v.parte, v.paso, tabla + (v.vol << 9), lado, k)
+        mez_avanza(v, k)
+        lado = lado + k * 2
+        n = n - k
+    end
+end
+
+func _corto(x: Int) -> Int
+    if x > 32767
+        return x - 65536
+    end
+    return x
+end
+
+# Junta los dos lados en pares de 16 bits, izquierda y derecha. lejos dice cuánto se separan: 64, como en el Amiga, cada
+# canal en su altavoz; 0, todo en el centro.
+func mez_junta(izq: Int, der: Int, sale: Int, n: Int, lejos: Int)
+    cerca = 64 - lejos
+    mas = 64 + lejos
+    i = 0
+    while i < n
+        a = _corto(buffer_get_word(izq, i * 2))
+        b = _corto(buffer_get_word(der, i * 2))
+        # Dos canales por lado llegan a 16384: esto no se sale de los 16 bits.
+        buffer_set_word(sale, i * 4, (a * mas + b * cerca >> 6) & 0xFFFF)
+        buffer_set_word(sale, i * 4 + 2, (b * mas + a * cerca >> 6) & 0xFFFF)
+        i = i + 1
+    end
+end

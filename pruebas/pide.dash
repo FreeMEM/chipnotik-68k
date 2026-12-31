@@ -25,6 +25,11 @@
 
 import "../amiga/exec.dash"
 
+asm func exec_busca_tarea(nombre: String) -> Int in a1 = nombre uses d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -294(a6)            ; FindTask
+end
+
 func en_hexa(n: Int) -> String
     s = ""
     i = 28
@@ -169,6 +174,27 @@ func a_mano(orden: String, puerto: String) -> Bool
     end
     if str_starts(orden, "@HAY ")
         Print "#{orden} -> #{window_find(orden[5:]) != 0}"
+        return true
+    end
+    if orden == "@VENTANA" or orden == "@CUANTO"
+        # Espera a que la ventana esté abierta. CUANTO lo dice, en milésimas.
+        antes = time_ms()
+        k = 0
+        while k < 400 and window_find("Chipnotik") == 0
+            time_delay(5)
+            k = k + 1
+        end
+        if orden == "@CUANTO"
+            Print "@CUANTO -> #{time_ms() - antes}"
+        elif k == 400
+            Print "no se abre la ventana"
+        end
+        time_delay(25)
+        return true
+    end
+    if orden == "@TAREA"
+        # Si está en marcha la tarea que alimenta a AHI.
+        Print "@TAREA -> #{exec_busca_tarea("Chipnotik AHI") != 0}"
         return true
     end
     if orden == "@FILTRO"

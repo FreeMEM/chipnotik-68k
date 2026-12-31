@@ -66,6 +66,14 @@ whether the next song from the web follows, whether what you listen to counts
 there, where songs are kept, whether what is playing is drawn, and whether the
 program opens as an icon. The screen, fonts and colours are set in MUI.
 
+If you have AHI (version 4 or later), that is also where you choose the output:
+Paula, as always, or one of the four AHI units, with the channels more or less
+apart. It plays through whatever the AHI preferences say for that unit. That
+means mixing the channels with the processor: the program measures yours and
+picks 44100, 22050 or 11025 samples per second. A 68020 stays at 11025 and
+sounds duller than Paula. If the unit does not play, it says so and carries on
+through Paula.
+
 The first connection takes a while, because checking that the other end is who
 it says it is means a lot of sums. On an emulated A1200 it takes half a minute
 to reach the web, and as long again for the first song. After that, a 100 KB
@@ -79,8 +87,8 @@ NOWINDOW plays without a window. MEASURE tells how much work each song is.
 
 Other programs can control it through its ARexx port, CHIPNOTIK. The
 commands are OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME,
-GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE and
-QUIT. They are explained at https://github.com/FreeMEM/chipnotik-68k
+GETOUTPUT, GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW,
+HIDE and QUIT. They are explained at https://github.com/FreeMEM/chipnotik-68k
 
 
 WHAT IT SENDS, AND TO WHOM
