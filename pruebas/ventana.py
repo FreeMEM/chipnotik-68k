@@ -21,8 +21,8 @@ from hace_mod import azar
 from mando import corta
 
 AQUI = Path(__file__).resolve().parent.parent
-ANTERIOR, TOCA, PARA, SIGUIENTE = "@CLIC 66 79", "@CLIC 181 79", "@CLIC 296 79", "@CLIC 411 79"
-ANADE, QUITA, VACIA, REPITE = "@CLIC 69 207", "@CLIC 161 207", "@CLIC 243 207", "@CLIC 450 207"
+ANTERIOR, TOCA, PARA, SIGUIENTE = "@CLIC 59 79", "@CLIC 158 79", "@CLIC 257 79", "@CLIC 357 79"
+ANADE, QUITA, VACIA, REPITE = "@CLIC 69 207", "@CLIC 156 207", "@MENU 1 6", "@CLIC 489 207"
 CIERRA = "@CLIC 7 5"
 
 

@@ -205,6 +205,22 @@ func lee_codigo_lista(texto: String) -> String
     return ""
 end
 
+# Lo que se sabe de una canción: líneas con un + delante, un nombre y un valor. Deja los pares en lee_datos, y da cuántos hay.
+var lee_datos: [String] = []
+const _DATOS_MAX = 40
+
+func lee_pares(texto: String) -> Int
+    lee_datos.clear()
+    for linea in str_split(texto, "\n")
+        p = str_split(linea, "\t")
+        if p.length >= 3 and p[0] == "+" and lee_datos.length < _DATOS_MAX * 2
+            lee_datos.push(utf8_to_latin1(p[1][:80]))
+            lee_datos.push(utf8_to_latin1(p[2][:200]))
+        end
+    end
+    return lee_datos.length / 2
+end
+
 # De quién es la cuenta (en lee_nombre) y sus listas: código, título y cuántas llevan, a la par. false si no se entiende.
 var lee_codigos: [String] = []
 var lee_titulos: [String] = []

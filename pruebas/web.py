@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """La pestaña de la web, en un Amiga emulado, contra una web y un Modland de mentira (pruebas/web_falsa.py), por https.
 
-    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena sin_llave sin_conexion buena mala rara cortada listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
+    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena sin_llave sin_conexion buena mala rara cortada filtros listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
 
 Se maneja la ventana con el ratón y se mira qué suena, qué dice, qué se le ha pedido a la web y qué ha quedado en el disco. Lo
 que manda mal la de mentira no puede acabar ni sonando ni en el disco, y a quien no demuestra quién es no se le pide nada.
@@ -23,13 +23,13 @@ from web_falsa import LLAVE, SECRETO, Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
-PESTANA, LISTAS, BUSCA, MAS = "@CLIC 182 99", "@CLIC 295 99", "@CLIC 200 120", "@CLIC 440 120"
-CONECTA, CANCELA, QUITA = "@CLIC 397 207", "@CLIC 238 207", "@CLIC 55 207"
+PESTANA, LISTAS, BUSCA, MAS = "@CLIC 160 99", "@CLIC 258 99", "@CLIC 110 120", "@CLIC 303 120"
+CONECTA, CANCELA, QUITA = "@CLIC 437 207", "@CLIC 258 207", "@CLIC 53 207"
 # El primer desplegable, y su segunda y su primera línea.
-GANADORAS, TODAS = [["@CLIC 252 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
+GANADORAS, TODAS = [["@CLIC 273 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
 def ABRE_LISTA(n):
     """Elige la lista que está en ese sitio del desplegable, en la pestaña de las listas; las favoritas son la 0."""
-    return ["@CLIC 180 120", "@ESPERA 30", f"@PANTALLA 180 {141 + 13 * n}", "@ESPERA 30"]
+    return ["@CLIC 200 120", "@ESPERA 30", f"@PANTALLA 180 {141 + 13 * n}", "@ESPERA 30"]
 
 
 FILAS = ["@DOBLE 60 166", "@DOBLE 60 179", "@DOBLE 60 192", "@DOBLE 60 205"]
@@ -133,15 +133,25 @@ def cortada(programa, fotos):
     return _malas(programa, fotos, [("se corta", "se ha cortado", "corta.mod")], "cortada")
 
 
-def listas(programa, fotos):
-    """Más canciones, un filtro, y listas estropeadas: lo dice, y la siguiente búsqueda va bien."""
+def filtros(programa, fotos):
+    """Más canciones, y un filtro."""
     s = Servidor().empieza()
     pasos = [*ENTRA, MAS, "@HASTA GETWEB 15 de 15 canciones", *GANADORAS, "@HASTA GETWEB 2 de 2 canciones", *TODAS, "@HASTA GETWEB 8 de 15 canciones"]
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="filtros", tope=90)
+    mal = []
+    espera(mal, c, [], sale)
+    return mal
+
+
+def listas(programa, fotos):
+    """Listas estropeadas: lo dice, y la siguiente búsqueda va bien."""
+    s = Servidor().empieza()
+    pasos = [*ENTRA]
     for t, dice in (("basura", "No hay ninguna"), ("enorme", "manda demasiado"), ("ninguna asi", "No hay ninguna"), ("cuelga", "no contesta"),
                     ("primera", "2 de 2 canciones"), ("otro formato", "1 de 1 canciones")):
         pasos += [*busca(t), f"@HASTA GETWEB {dice}"]
     pasos += [FILAS[0], "GETWEB", "GETFILE"]
-    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="listas", tope=150)
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="listas", tope=100)
     mal = []
     espera(mal, c, ["aún no sabe tocar las de Digital Mugician", r"^uno\.mod$"], sale)
     if de_la_web(hay):
@@ -274,7 +284,7 @@ def llave_rara(programa, fotos):
 def cambia(programa, fotos):
     """Desde la lista de la web: hacer una favorita, y guardarla en una lista nueva."""
     s, cuenta = _con_cuenta()
-    pasos = [cuenta, *ENTRA, "@CLIC 60 179", "@MENU 2 0", "@MENU 2 1", "@ESPERA 50", "@ESCRIBE Nueva", "@RAW 68", "@ESPERA 500"]
+    pasos = [cuenta, *ENTRA, "@CLIC 60 179", "@MENU 2 0", "@MENU 2 1", "@ESPERA 50", "@ESCRIBE Nueva", "@RAW 68", "@ESPERA 50", "@VACIO DH0:Listas/pendiente"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="cambia", tope=90)
     mal = []
     espera(mal, c, [], sale)
@@ -295,7 +305,7 @@ def ordena(programa, fotos):
              "Listas/2": b"103\tU\tA\tProtracker\t\n"}
     pasos = [cuenta, LISTAS, "@ESPERA 50", "@CLIC 60 146", QUITA, "@ESPERA 50",
              *ABRE_LISTA(1), "@CLIC 60 146", "@MENU 2 8", "@MENU 2 4", "@ESPERA 50", "@ESCRIBE XX", "@RAW 68", "@ESPERA 50",
-             *ABRE_LISTA(2), "@MENU 2 5", "@ESPERA 50", "@RAW 52", "@ESPERA 400"]
+             *ABRE_LISTA(2), "@MENU 2 5", "@ESPERA 50", "@RAW 52", "@ESPERA 50", "@VACIO DH0:Listas/pendiente"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="ordena", tope=90, lleva=lleva)
     mal = []
     espera(mal, c, [], sale)
@@ -340,13 +350,16 @@ def sin_conexion(programa, fotos):
 
 
 def main() -> int:
-    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, sin_llave, sin_conexion, buena, mala, rara, cortada, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
+    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, sin_llave, sin_conexion, buena, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("programa")
     ap.add_argument("--fotos")
     ap.add_argument("--solo", nargs="*", default=[p.__name__ for p in pruebas])
     ar = ap.parse_args()
-    subprocess.run([Path(os.environ["DASH"]) / "dash", AQUI / "pruebas/pide.dash", "-o", AQUI / "build/pide"], check=True)
+    # Solo si hace falta: puede haber otra prueba usándolo.
+    fuente, pide_ya = AQUI / "pruebas/pide.dash", AQUI / "build/pide"
+    if not pide_ya.exists() or pide_ya.stat().st_mtime < fuente.stat().st_mtime:
+        subprocess.run([Path(os.environ["DASH"]) / "dash", fuente, "-o", pide_ya], check=True)
     fallos = 0
     for p in pruebas:
         if p.__name__ in ar.solo:

@@ -1,0 +1,167 @@
+# Lo que se puede contar de una canción mirando su fichero: el formato y con qué se hizo, y sus instrumentos, que en los módulos
+# suelen llevar la firma y los saludos del autor.
+#
+# Vuelve a leer el fichero, y solo lo que hace falta: sirve con la canción sonando y sin tocar lo suyo. Lo que no se lee del
+# fichero, como la duración, está en comun.dash.
+#
+# Los nombres los ha escrito cualquiera y las direcciones pueden mentir: se lee siempre con com_lee, que lo que no esté en el
+# fichero lo da como ceros. Los textos salen ya sin nada raro.
+#
+# Los sitios de cada cosa son los de cada formato: los de ProTracker y SoundFX, de protracker.dash y soundfx.dash; los de AHX, de
+# ahx.dash; y los de OctaMED, de la descripción que hizo Teijo Kinnunen (MMD0exp y MMDInstrInfo).
+import "comun.dash"
+import "soundfx.dash"
+import "textos.dash"
+
+var datos_formato: String = ""
+var datos_bytes: Int = 0
+# De cada instrumento, su nombre, y lo que ocupa su muestra; -1 si no se sabe.
+var datos_instrumentos: [String] = []
+var datos_ocupan: [Int] = []
+
+const _TAM = 1204
+const _INSTRUMENTOS_MAX = 63
+const _NOMBRE_MAX = 40
+# Los nombres de un AHX van seguidos, cada uno acabado en cero.
+const _TEXTOS = 4096
+
+func datos_lee(ruta: String) -> Bool
+    datos_formato = ""
+    datos_instrumentos.clear()
+    datos_ocupan.clear()
+    datos_bytes = file_size(ruta)
+    if datos_bytes < 64
+        return false
+    end
+    fichero = file_open(ruta, 1005)
+    if fichero == 0
+        return false
+    end
+    b = buffer_alloc(_TAM)
+    if b != 0
+        com_lee(fichero, datos_bytes, 0, b, _TAM)
+        if buffer_equals(b, 0, 3, "MMD")
+            _octamed(fichero, b)
+        elif buffer_equals(b, 0, 3, "THX")
+            _ahx(fichero, b)
+        elif buffer_equals(b, 0, 4, "FC14")
+            datos_formato = "Future Composer 1.4"
+        elif buffer_equals(b, 0, 4, "SMOD")
+            datos_formato = "Future Composer 1.0-1.3"
+        elif sfx_muestras(b, datos_bytes) > 0
+            n = sfx_muestras(b, datos_bytes)
+            datos_formato = "SoundFX 1.3"
+            if n > 15
+                datos_formato = "SoundFX 2.0"
+            end
+            _de_treinta(b, n * 4 + 20, n)
+        else
+            _protracker(b)
+        end
+        buffer_free(b)
+    end
+    file_close(fichero)
+    return true
+end
+
+func _pon(nombre: String, ocupa: Int)
+    datos_instrumentos.push(str_trim(nombre))
+    datos_ocupan.push(ocupa)
+end
+
+# Fichas de 30 bytes: 22 de nombre y el largo en palabras.
+func _de_treinta(b: Int, desde: Int, n: Int)
+    i = 0
+    while i < n
+        en = desde + i * 30
+        _pon(com_texto(b, en, 22), buffer_get_word(b, en + 22) * 2)
+        i = i + 1
+    end
+end
+
+func _protracker(b: Int)
+    firma = com_texto(b, 1080, 4)
+    n = 31
+    if firma == "M.K." or firma == "M!K!"
+        datos_formato = "ProTracker"
+    elif firma == "FLT4" or firma == "EXO4"
+        datos_formato = "StarTrekker"
+    elif firma == "M&K!" or firma == "N.T."
+        datos_formato = "NoiseTracker"
+    elif buffer_equals(b, 1081, 3, "CHN")
+        datos_formato = "FastTracker"
+    else
+        # Los primeros, sin firma: quince muestras.
+        datos_formato = "Ultimate Soundtracker"
+        firma = ""
+        n = 15
+    end
+    if firma != ""
+        datos_formato = datos_formato + " (" + firma + ")"
+    end
+    _de_treinta(b, 20, n)
+end
+
+func _ahx(fichero: Int, b: Int)
+    datos_formato = "AHX"
+    if buffer_get_byte(b, 3) == 0
+        datos_formato = "THX"
+    end
+    nombres = buffer_get_word(b, 4)
+    n = buffer_get_byte(b, 12)
+    t = buffer_alloc(_TEXTOS)
+    if t == 0 or n > _INSTRUMENTOS_MAX
+        com_suelta(t)
+        return
+    end
+    com_lee(fichero, datos_bytes, nombres, t, _TEXTOS)
+    # El primero es el título.
+    p = 0
+    i = 0
+    while i <= n and p < _TEXTOS - _NOMBRE_MAX
+        nombre = com_texto(t, p, _NOMBRE_MAX)
+        if i > 0
+            _pon(nombre, -1)
+        end
+        while p < _TEXTOS and buffer_get_byte(t, p) != 0
+            p = p + 1
+        end
+        p = p + 1
+        i = i + 1
+    end
+    buffer_free(t)
+end
+
+func _octamed(fichero: Int, b: Int)
+    datos_formato = "OctaMED (" + com_texto(b, 0, 4) + ")"
+    amplia = buffer_get_long(b, 32)
+    t = buffer_alloc(_TEXTOS)
+    if t == 0
+        return
+    end
+    if amplia > 0
+        com_lee(fichero, datos_bytes, amplia, t, 28)
+        donde = buffer_get_long(t, 20)
+        n = buffer_get_word(t, 24)
+        salto = buffer_get_word(t, 26)
+        # Lo mínimo es el nombre; lo que haya detrás no hace falta.
+        if donde > 0 and n <= _INSTRUMENTOS_MAX and salto >= _NOMBRE_MAX and n * salto <= _TEXTOS
+            com_lee(fichero, datos_bytes, donde, t, n * salto)
+            i = 0
+            while i < n
+                _pon(com_texto(t, i * salto, _NOMBRE_MAX), -1)
+                i = i + 1
+            end
+        end
+    end
+    buffer_free(t)
+end
+
+# Los que hay que enseñar: los del final sin nombre ni muestra sobran.
+func datos_cuantos() -> Int
+    n = datos_instrumentos.length
+    while n > 0 and datos_instrumentos[n - 1] == "" and datos_ocupan[n - 1] <= 0
+        n = n - 1
+    end
+    return n
+end

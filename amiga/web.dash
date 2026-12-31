@@ -79,6 +79,7 @@ const _FILTROS = 2
 const _FICHA = 3
 const _AVISO = 4
 const _CUENTA = 5
+const _DATOS = 6
 var _pide: Int = _NADA
 var _quiere_filtros: Bool = false
 var _quiere_lista: Bool = false
@@ -141,7 +142,7 @@ func web_dentro() -> Bool
 end
 
 func web_ocupada() -> Bool
-    return _dentro and (sitio_ocupado(_web) or sitio_ocupado(_archivo) or _quiere_lista or _quiere_filtros or web_bajando or cuenta_ocupada() or _todas.length > 0)
+    return _dentro and (sitio_ocupado(_web) or sitio_ocupado(_archivo) or _quiere_lista or _quiere_filtros or web_bajando or _quiere_datos or cuenta_ocupada() or _todas.length > 0)
 end
 
 # La primera vez que alguien quiere ver la web. false si aquí no se puede, y en web_explica, por qué.
@@ -697,6 +698,36 @@ func web_id_de(ruta: String) -> Int
     return 0
 end
 
+# ---- Lo que sabe la web de una canción
+
+# Por parejas, nombre y valor, y de cuál son. Cambia web_van_datos al llegar.
+var web_datos: [String] = []
+var web_datos_de: Int = 0
+var web_van_datos: Int = 0
+var _quiere_datos: Bool = false
+
+# Pregunta por esa canción, si se está hablando con la web: por esto solo no merece la pena llamarla.
+func web_pide_datos(id: Int)
+    if id <= 0 or not _dentro or cuenta_sin_red
+        id = 0
+    end
+    if id != web_datos_de
+        web_datos_de = id
+        web_datos.clear()
+        web_van_datos = web_van_datos + 1
+        _quiere_datos = id > 0
+    end
+end
+
+func _tengo_datos(texto: String)
+    lee_pares(texto)
+    web_datos.clear()
+    for x in lee_datos
+        web_datos.push(x)
+    end
+    web_van_datos = web_van_datos + 1
+end
+
 func _mira_web()
     if _pide != _NADA
         r = sitio_mira(_web)
@@ -734,6 +765,8 @@ func _mira_web()
             _tengo_filtros(texto)
         elif que == _FICHA
             _tengo_ficha(texto)
+        elif que == _DATOS
+            _tengo_datos(texto)
         end
         return
     end
@@ -755,6 +788,11 @@ func _mira_web()
         camino = _camino_lista()
     elif _pide_cuenta()
         return
+    elif _quiere_datos
+        _quiere_datos = false
+        _pide = _DATOS
+        tope = _TOPE_FICHA
+        camino = "/api/escritorio/i/#{web_datos_de}?idioma=" + tr(216, "es")
     elif _avisar != 0
         _pide = _AVISO
         camino = "/api/escritorio/oida/#{_avisar}"

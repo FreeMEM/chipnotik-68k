@@ -14,6 +14,7 @@ import "web.dash"
 import "../red/lectura.dash"
 import "../musica/lista.dash"
 import "../musica/listas.dash"
+import "../musica/datos.dash"
 import "../musica/cajones.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
@@ -69,6 +70,7 @@ const ID_MENOS_VOLUMEN = 53
 const EN_LA_WEB = 1
 const TUS_LISTAS = 2
 const EL_DIBUJO = 3
+const LOS_DATOS = 4
 
 const TEXTO_MAX = 56
 # Filas que se miden de una vez para saber lo que dura la canción: en un 68020, unas centésimas de segundo.
@@ -82,6 +84,10 @@ var _o_tiempo: Int = 0
 var _o_dura: Int = 0
 var _o_barra: Int = 0
 var _o_volumen: Int = 0
+var _o_datos: Int = 0
+var _v_datos: String = ""
+var _v_datos_de: Int = -1
+var _v_datos_id: Int = 0
 var _v_volumen: Int = -1
 var _o_toca: Int = 0
 var _o_para: Int = 0
@@ -265,7 +271,8 @@ func _da_tamano()
     if screen_width() <= 0 or screen_height() <= 0
         return
     end
-    ancho = screen_font_text_width("n") * 4800 / screen_width()
+    # A lo ancho, lo que piden los filtros de la web cuando llegan: si no cupieran, la ventana daría un estirón.
+    ancho = screen_font_text_width("n") * 5200 / screen_width()
     alto = screen_font_height() * 3000 / screen_height()
     if ancho > 100
         ancho = 100
@@ -387,14 +394,12 @@ func _haz_ventana()
             _o_siguiente = mui_button(tr(134, "_Siguiente"))
             _o_volumen = mui_slider(0, VOLUMEN_MAX, paula_volumen)
         mui_group_end()
-        _o_pestanas = mui_register_begin(tr(177, "Tu música|En la web|Tus listas|A la vista"))
+        _o_pestanas = mui_register_begin(tr(177, "Tu música|En la web|Tus listas|A la vista|Datos"))
             mui_vgroup_begin()
                 _o_lista = mui_list()
                 mui_hgroup_begin()
                     anade = mui_button(tr(135, "_Añadir..."))
                     quita = mui_button(tr(136, "_Quitar"))
-                    vacia = mui_button(tr(137, "_Vaciar"))
-                    mui_space()
                     _haz_botones()
                     mui_space()
                     mui_label(tr(138, "Repetir"))
@@ -413,6 +418,7 @@ func _haz_ventana()
             mui_group_end()
             _haz_listas()
             visor_pon_grande()
+            _o_datos = mui_list()
         mui_group_end()
         _o_dice = mui_text("")
     mui_window_end()
@@ -421,6 +427,7 @@ func _haz_ventana()
     mui_weight(busca, 0)
     mui_weight(_o_mas, 0)
     mui_list_stripes(_o_web, true)
+    mui_list_stripes(_o_datos, true)
     mui_set_enabled(_o_mas, false)
     mui_on_change(_o_pestanas, ID_PESTANA)
     mui_on_ack(_o_busca, ID_BUSCA)
@@ -439,7 +446,8 @@ func _haz_ventana()
     mui_help(_o_volumen, tr(167, "El volumen. También con Amiga y las teclas + y -."))
     mui_on_press(anade, ID_ANADE)
     mui_on_press(quita, ID_QUITA)
-    mui_on_press(vacia, ID_VACIA)
+    mui_weight(anade, 0)
+    mui_weight(quita, 0)
     mui_on_change(_o_repite, ID_REPITE)
     mui_on_double(_o_lista, ID_ELIGE)
     mui_on_drop(_win, ID_SUELTAN)
@@ -950,7 +958,7 @@ func _la_que_dice() -> Pieza
         if n >= 0 and n < _vista.length
             return _vista[n]
         end
-    elif donde != EL_DIBUJO
+    elif donde < TUS_LISTAS
         n = mui_get_value(_o_lista)
         if n >= 0 and n < lista_total()
             return _del_disco(lista_en(n + 1))
@@ -1174,6 +1182,88 @@ func _pinta_web()
 end
 
 # Lo que no cabe en una línea, en el hueco de la lista.
+func _dato(nombre: String, valor: String)
+    if valor != ""
+        mui_list_add(_o_datos, "\33b" + _llano(nombre, 80) + ":\33n " + _llano(valor, 200))
+    end
+end
+
+func _dato_numero(nombre: String, n: Int)
+    if n > 0
+        _dato(nombre, "#{n}")
+    end
+end
+
+# La pestaña de los datos: lo que dice el fichero, lo que sabe la web si la canción vino de allí, y los instrumentos.
+func _pinta_datos()
+    if mui_get_value(_o_pestanas) != LOS_DATOS
+        return
+    end
+    suena = toca_estado() != PARADO
+    if suena
+        if toca_van != _v_datos_de
+            _v_datos_de = toca_van
+            datos_lee(toca_ruta())
+            _v_datos_id = web_id_de(toca_ruta())
+        end
+        web_pide_datos(_v_datos_id)
+    end
+    van = "#{suena} #{toca_van} #{web_van_datos} #{mod_dura_ms}"
+    if van == _v_datos
+        return
+    end
+    _v_datos = van
+    if not suena
+        _explica(_o_datos, tr(320, "Toca una canción, y aquí saldrá lo que se sabe de ella."))
+        return
+    end
+    mui_list_quiet(_o_datos, true)
+    mui_list_clear(_o_datos)
+    _dato(tr(321, "Título"), str_trim(mod_titulo))
+    _dato(tr(322, "Formato"), datos_formato)
+    if mod_dura_ms > 0
+        _dato(tr(323, "Dura"), _reloj_texto(mod_dura_ms / 1000))
+    end
+    _dato_numero(tr(324, "Canales"), mod_canales)
+    _dato_numero(tr(325, "Posiciones"), mod_ordenes)
+    if mod_ondas
+        _dato_numero(tr(326, "Pistas"), mod_patrones)
+    else
+        _dato_numero(tr(327, "Patrones"), mod_patrones)
+        _dato(tr(328, "Muestras"), hueco(tr(329, "%1 bytes"), "#{mod_bytes_muestras}"))
+    end
+    _dato(tr(330, "Fichero"), _nombre(toca_ruta()))
+    _dato(tr(331, "Ocupa"), hueco(tr(329, "%1 bytes"), "#{datos_bytes}"))
+    if web_datos.length > 0
+        mui_list_add(_o_datos, "")
+        mui_list_add(_o_datos, "\33b" + tr(332, "Lo que sabe la web"))
+        i = 0
+        while i + 1 < web_datos.length
+            _dato(web_datos[i], web_datos[i + 1])
+            i = i + 2
+        end
+    end
+    n = datos_cuantos()
+    if n > 0
+        mui_list_add(_o_datos, "")
+        mui_list_add(_o_datos, "\33b" + tr(333, "Instrumentos"))
+    end
+    i = 0
+    while i < n
+        linea = "#{i + 1}  "
+        if i < 9
+            linea = "0" + linea
+        end
+        linea = linea + _llano(datos_instrumentos[i], 60)
+        if datos_ocupan[i] > 0
+            linea = linea + "  (#{datos_ocupan[i]})"
+        end
+        mui_list_add(_o_datos, linea)
+        i = i + 1
+    end
+    mui_list_quiet(_o_datos, false)
+end
+
 func _explica(objeto: Int, texto: String)
     mui_list_clear(objeto)
     linea = ""
@@ -1210,6 +1300,7 @@ func ventana_al_dia()
         return
     end
     _pinta_volumen()
+    _pinta_datos()
     _pinta_web()
     _pinta_listas()
     _v_marcas = listas_van_marcas

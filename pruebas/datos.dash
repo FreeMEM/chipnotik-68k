@@ -1,0 +1,17 @@
+# Escribe lo que musica/datos.dash saca de unos ficheros: para pruebas/datos.py.
+#
+#     datos canción...
+import "../musica/datos.dash"
+
+Main
+    i = 0
+    while i < arg_count()
+        Print "== #{arg(i)} #{datos_lee(arg(i))} #{datos_bytes} #{datos_formato}"
+        k = 0
+        while k < datos_cuantos()
+            Print "#{k + 1}|#{datos_ocupan[k]}|" + datos_instrumentos[k]
+            k = k + 1
+        end
+        i = i + 1
+    end
+end

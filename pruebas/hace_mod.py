@@ -54,11 +54,11 @@ def rompe_med(r, b: bytearray) -> None:
         return int.from_bytes(b[donde:donde + 4], "big")
 
     cancion, patrones, muestras, amplia = (largo(x) for x in (8, 16, 24, 32))
-    sitios = [8, 16, 24, 32, cancion + 508, cancion + 512, cancion + 516, amplia + 4, amplia + 44, amplia + 48]
+    sitios = [8, 16, 24, 32, cancion + 508, cancion + 512, cancion + 516, amplia + 4, amplia + 20, amplia + 44, amplia + 48]
     sitios += [patrones + 4 * r.randrange(8) for _ in range(6)] + [muestras + 4 * r.randrange(16) for _ in range(6)]
     # Lo que mide un patrón o una muestra, y sus bucles largos.
     sitios += [largo(x) for x in sitios[10:] if x + 4 <= len(b)] + [largo(amplia + 4) + 18 * r.randrange(8) + x for x in (0, 4, 10, 14)]
-    cuentas = [cancion + x for x in (504, 506, 520, 764, 766, 768, 786)] + [amplia + 8, amplia + 10]
+    cuentas = [cancion + x for x in (504, 506, 520, 764, 766, 768, 786)] + [amplia + 8, amplia + 10, amplia + 24, amplia + 26]
     for _ in range(r.choice([0, 1, 2, 4])):
         donde = r.choice(sitios)
         if 4 <= donde < len(b) - 4:

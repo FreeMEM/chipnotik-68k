@@ -164,6 +164,11 @@ class Web(http.server.BaseHTTPRequestHandler):
             return self.manda(200, FILTROS.encode(), Content_Type="text/plain; charset=utf-8")
         if p in ("/api/escritorio/yo", "/api/escritorio/mias") and not self.quien():
             return self.manda(401, "Esta llave ya no vale\n".encode())
+        if p.startswith("/api/escritorio/i/"):
+            c = next((c for c in CANCIONES if str(c[0]) == p.split("/")[-1]), None)
+            if not c:
+                return self.manda(404, b"")
+            return self.manda(200, f"+\tTítulo\t{c[1]}\n+\tAutor\t{c[2]}\n+\tGuardada en\tModland\n=pagina\t/c/{c[0]}\n".encode())
         if p == "/api/escritorio/yo":
             return self.manda(200, ("Ñu Pérez\n" + "".join(f"{k}\t{v[0]}\t{len(v[1])}\n" for k, v in s.listas.items())).encode())
         if p == "/api/escritorio/mias":
