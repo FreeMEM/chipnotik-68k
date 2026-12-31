@@ -187,11 +187,9 @@ Elige antes una canción de la lista
 MSG_154 (154//)
 Elige una canción, o un cajón entero
 MSG_155 (155//)
-%1 de %2
+%1/%2
 MSG_156 (156//)
 Cajón para lo de la web...
-MSG_157 (157//)
-Tu música|En la web
 MSG_158 (158//)
 _Buscar
 MSG_159 (159//)
@@ -208,6 +206,10 @@ MSG_164 (164//)
 Eso no es un cajón
 MSG_165 (165//)
 %1 canciones, de más de 10.000
+MSG_166 (166//)
+Dibujo, sí o no
+MSG_167 (167//)
+Tu música|En la web|A la vista
 MSG_200 (200//)
 Para la música de la web hace falta tener abierta la conexión a internet (Roadshow, AmiTCP o Miami).
 MSG_201 (201//)

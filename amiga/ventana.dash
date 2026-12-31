@@ -7,6 +7,7 @@ import "aviso.dash"
 import "mete.dash"
 import "paula.dash"
 import "tocador.dash"
+import "visor.dash"
 import "web.dash"
 import "../red/lectura.dash"
 import "../musica/lista.dash"
@@ -35,9 +36,13 @@ const ID_BUSCA = 17
 const ID_ELIGE_WEB = 18
 const ID_MAS = 19
 const ID_CAJON = 20
+const ID_DIBUJO = 21
 # El primero de los filtros; los demás van detrás.
 const ID_FILTRO = 30
 const FILTROS = 3
+# Las pestañas.
+const EN_LA_WEB = 1
+const EL_DIBUJO = 2
 
 const TEXTO_MAX = 56
 # Filas que se miden de una vez para saber lo que dura la canción: en un 68020, unas centésimas de segundo.
@@ -90,6 +95,10 @@ var _fallan: Int = 0
 var _sola: Bool = false
 
 var _hay_reloj: Bool = false
+# Si se dibuja la música, y si le toca ya.
+var _dibuja: Bool = false
+var _le_toca: Bool = false
+var _espera: Int = 40
 var _midiendo: Bool = false
 # Se están mirando cajones, y al encontrar la primera canción hay que tocarla.
 var _toca_al_hallar: Bool = false
@@ -140,9 +149,9 @@ func _reloj_texto(segundos: Int) -> String
     return "#{segundos / 60}:#{s}"
 end
 
-# "3 de 12"
+# "3/12"
 func _de(cual: Int, total: Int) -> String
-    return hueco2(tr(155, "%1 de %2"), "#{cual}", "#{total}")
+    return hueco2(tr(155, "%1/%2"), "#{cual}", "#{total}")
 end
 
 func _haz_menus()
@@ -163,6 +172,8 @@ func _haz_menus()
         mui_menu_separator()
         mui_menu_item(tr(129, "Quitar de la lista"), "D", ID_QUITA)
         mui_menu_item(tr(130, "Vaciar la lista"), "", ID_VACIA)
+        mui_menu_separator()
+        mui_menu_item(tr(166, "Dibujo, sí o no"), "V", ID_DIBUJO)
     mui_menu_end()
 end
 
@@ -206,12 +217,17 @@ func _haz_ventana()
     _win = mui_window_begin("Chipnotik", 1)
         _haz_menus()
         mui_frame_begin("", false)
-            _o_titulo = mui_text("")
-            _o_donde = mui_text("")
             mui_hgroup_begin()
-                _o_tiempo = mui_text("0:00")
-                _o_barra = mui_gauge(100)
-                _o_dura = mui_text("0:00")
+                mui_vgroup_begin()
+                    _o_titulo = mui_text("")
+                    _o_donde = mui_text("")
+                    mui_hgroup_begin()
+                        _o_tiempo = mui_text("0:00")
+                        _o_barra = mui_gauge(100)
+                        _o_dura = mui_text("0:00")
+                    mui_group_end()
+                mui_group_end()
+                chico = visor_pon_chico()
             mui_group_end()
         mui_group_end()
         mui_hgroup_begin()
@@ -220,7 +236,7 @@ func _haz_ventana()
             _o_para = mui_button(tr(133, "_Parar"))
             _o_siguiente = mui_button(tr(134, "_Siguiente"))
         mui_group_end()
-        _o_pestanas = mui_register_begin(tr(157, "Tu música|En la web"))
+        _o_pestanas = mui_register_begin(tr(167, "Tu música|En la web|A la vista"))
             mui_vgroup_begin()
                 _o_lista = mui_list()
                 mui_hgroup_begin()
@@ -241,9 +257,12 @@ func _haz_ventana()
                 _haz_filtros()
                 _o_web = mui_list()
             mui_group_end()
+            visor_pon_grande()
         mui_group_end()
         _o_dice = mui_text("")
     mui_window_end()
+    visor_prepara()
+    mui_weight(chico, 30)
     mui_weight(busca, 0)
     mui_weight(_o_mas, 0)
     mui_list_stripes(_o_web, true)
@@ -284,6 +303,8 @@ func ventana_abre() -> Bool
     if mui_app_begin("Chipnotik", "CHIPNOTIK") == 0
         return false
     end
+    # Sin memoria para las cuentas, la ventana sirve igual.
+    _dibuja = visor_abre() and env_get("Chipnotik.dibujo") != "no"
     _haz_ventana()
     _haz_acerca()
     if _win != 0
@@ -292,6 +313,7 @@ func ventana_abre() -> Bool
     if _win == 0 or not mui_window_open(_win)
         _win = 0
         mui_app_end()
+        visor_cierra()
         return false
     end
     aviso_calla = true
@@ -304,6 +326,7 @@ func ventana_cierra()
     if _win != 0
         _win = 0
         mui_app_end()
+        visor_cierra()
     end
 end
 
@@ -514,7 +537,7 @@ func _pinta_web()
     va = web_como_va()
     if va == ""
         va = web_dice
-        if va == "" and web_piezas.length > 0 and mui_get_value(_o_pestanas) == 1
+        if va == "" and web_piezas.length > 0 and mui_get_value(_o_pestanas) == EN_LA_WEB
             va = web_cuantas()
         end
     end
@@ -607,11 +630,19 @@ func ventana_al_dia()
         _v_avisos = aviso_van
         _di(aviso_texto)
     end
-    if (toca_estado() == SONANDO or web_ocupada()) and not _hay_reloj
+    # Escondida, nadie mira el tiempo ni el dibujo.
+    escondida = mui_app_iconified()
+    dibuja = _dibuja and not escondida and visor_se_mueve()
+    if dibuja and _le_toca
+        _le_toca = false
+        _espera = visor_late()
+    end
+    if (dibuja or toca_estado() == SONANDO or web_ocupada()) and not _hay_reloj
         _hay_reloj = true
-        # Escondida, nadie mira el tiempo.
-        if mui_app_iconified()
+        if escondida
             mui_timer(2000, ID_RELOJ)
+        elif dibuja
+            mui_timer(_espera, ID_RELOJ)
         else
             mui_timer(250, ID_RELOJ)
         end
@@ -749,6 +780,7 @@ end
 func _hace(ev: Int)
     if ev == ID_RELOJ
         _hay_reloj = false
+        _le_toca = true
     elif ev == ID_ANTERIOR
         if not toca_otra(-1)
             avisa(toca_error)
@@ -788,9 +820,10 @@ func _hace(ev: Int)
         toca_repite = mui_get_value(_o_repite) != 0
         toca_mira_repite()
     elif ev == ID_PESTANA
-        if mui_get_value(_o_pestanas) == 1 and not web_dentro()
+        if mui_get_value(_o_pestanas) == EN_LA_WEB and not web_dentro()
             web_entra()
         end
+        visor_mira(mui_get_value(_o_pestanas) == EL_DIBUJO)
         _v_web_va = ""
     elif ev == ID_BUSCA
         if web_dentro() or web_entra()
@@ -814,6 +847,14 @@ func _hace(ev: Int)
                 avisa(file_get_path())
             end
         end
+    elif ev == ID_DIBUJO
+        _dibuja = not _dibuja and visor_abre()
+        if _dibuja
+            env_set("Chipnotik.dibujo", "", true)
+        else
+            env_set("Chipnotik.dibujo", "no", true)
+        end
+        visor_limpia()
     elif ev == ID_ESCONDE
         ventana_esconde()
     elif ev == ID_ACERCA

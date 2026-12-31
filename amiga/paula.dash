@@ -64,6 +64,25 @@ var paula_suma: Int = 0
 var paula_calculo: Int = 0
 var paula_tarde: Int = 0
 
+# Lo que está leyendo cada canal, para quien lo dibuje (amiga/visor.dash): Paula no lo dice, así que se apunta al
+# mandárselo. Lo escribe la interrupción, y quien lo lee puede pillarlo a medio cambiar: antes de usar una dirección hay que
+# mirar que sea de las muestras de la canción.
+struct Voz
+    # Desde dónde y cuántos bytes, lo que viene detrás y, en paula_tics, cuándo empezó.
+    dir: Int = 0
+    largo: Int = 0
+    bdir: Int = 0
+    blargo: Int = 0
+    tic: Int = 0
+    periodo: Int = 0
+    vol: Int = 0
+end
+
+var paula_v1: Voz = Voz()
+var paula_v2: Voz = Voz()
+var paula_v3: Voz = Voz()
+var paula_v4: Voz = Voz()
+
 var _puerto: Int = 0
 var _peticion: Int = 0
 var _abierto: Bool = false
@@ -146,18 +165,24 @@ func _quedan() -> Int
     return (c << 8) | b
 end
 
-func _pon_voz(c: Canal, r: Int)
+func _pon_voz(c: Canal, v: Voz, r: Int)
     if c.p_nota != 0
         poke_long(r, c.p_dir)
         poke_word(r + 4, c.p_largo)
         poke_word(r + 6, c.p_periodo)
+        v.dir = c.p_dir
+        v.largo = c.p_largo << 1
+        # Si no le mandan otra cosa, Paula la repite.
+        v.bdir = c.p_dir
+        v.blargo = c.p_largo << 1
+        v.tic = paula_tics
     end
     if not mod_ondas
-        _pon_tono(c, r)
+        _pon_tono(c, v, r)
     end
 end
 
-func _pon_tono(c: Canal, r: Int)
+func _pon_tono(c: Canal, v: Voz, r: Int)
     # Paula no llega a leer más deprisa: lo que no cabe suena una octava más abajo. El 0 es lo más grave que hay.
     p = c.p_periodo
     while p > 0 and p < 108
@@ -165,12 +190,16 @@ func _pon_tono(c: Canal, r: Int)
     end
     poke_word(r + 6, p)
     poke_word(r + 8, c.p_vol)
+    v.periodo = p
+    v.vol = c.p_vol
 end
 
-func _pon_sigue(c: Canal, r: Int)
+func _pon_sigue(c: Canal, v: Voz, r: Int)
     if c.p_sigue != 0
         poke_long(r, c.p_bdir)
         poke_word(r + 4, c.p_blargo)
+        v.bdir = c.p_bdir
+        v.blargo = c.p_blargo << 1
         c.p_sigue = 0
     end
     c.p_nota = 0
@@ -262,10 +291,10 @@ func paula_fase()
         if _nuevas != 0
             poke_word(DMACON, _nuevas)
         end
-        _pon_voz(mod_c1, CANAL_1)
-        _pon_voz(mod_c2, CANAL_2)
-        _pon_voz(mod_c3, CANAL_3)
-        _pon_voz(mod_c4, CANAL_4)
+        _pon_voz(mod_c1, paula_v1, CANAL_1)
+        _pon_voz(mod_c2, paula_v2, CANAL_2)
+        _pon_voz(mod_c3, paula_v3, CANAL_3)
+        _pon_voz(mod_c4, paula_v4, CANAL_4)
         if mod_filtro != _filtro
             _pon_filtro(mod_filtro)
         end
@@ -285,16 +314,16 @@ func paula_fase()
     if _callada or _quieta
         return
     end
-    _pon_sigue(mod_c1, CANAL_1)
-    _pon_sigue(mod_c2, CANAL_2)
-    _pon_sigue(mod_c3, CANAL_3)
-    _pon_sigue(mod_c4, CANAL_4)
+    _pon_sigue(mod_c1, paula_v1, CANAL_1)
+    _pon_sigue(mod_c2, paula_v2, CANAL_2)
+    _pon_sigue(mod_c3, paula_v3, CANAL_3)
+    _pon_sigue(mod_c4, paula_v4, CANAL_4)
     if mod_ondas
         mod_pon_ondas()
-        _pon_tono(mod_c1, CANAL_1)
-        _pon_tono(mod_c2, CANAL_2)
-        _pon_tono(mod_c3, CANAL_3)
-        _pon_tono(mod_c4, CANAL_4)
+        _pon_tono(mod_c1, paula_v1, CANAL_1)
+        _pon_tono(mod_c2, paula_v2, CANAL_2)
+        _pon_tono(mod_c3, paula_v3, CANAL_3)
+        _pon_tono(mod_c4, paula_v4, CANAL_4)
     end
     paula_tics = paula_tics + 1
     _calcula()
@@ -339,6 +368,29 @@ func _no_puede(motivo: String) -> Bool
     paula_error = motivo
     paula_cierra()
     return false
+end
+
+# Los milisegundos que han pasado desde ese tic, hasta un minuto.
+func paula_desde(tic: Int) -> Int
+    tics = paula_tics - tic
+    if tics < 0
+        return 0
+    end
+    dura = _tic_dura / 709
+    if tics * dura > 60000 or tics > 60000
+        return 60000
+    end
+    return tics * dura
+end
+
+func _limpia_voz(v: Voz)
+    v.dir = 0
+    v.largo = 0
+    v.bdir = 0
+    v.blargo = 0
+    v.tic = 0
+    v.periodo = 0
+    v.vol = 0
 end
 
 func paula_abierta() -> Bool
@@ -420,6 +472,10 @@ end
 # Empieza a tocar desde el principio el módulo abierto.
 func paula_toca()
     paula_para()
+    _limpia_voz(paula_v1)
+    _limpia_voz(paula_v2)
+    _limpia_voz(paula_v3)
+    _limpia_voz(paula_v4)
     # Ningún canal modula a otro.
     poke_word(ADKCON, 255)
     _pon_filtro(false)

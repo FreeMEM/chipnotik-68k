@@ -1,0 +1,60 @@
+# Las cuentas del analizador, en el PC y en el Amiga.
+#
+#     espectro            hace sonidos y escribe la fuerza de cada frecuencia y las barras: lo mira pruebas/espectro.py
+import "../musica/espectro.dash"
+
+# Un sonido hecho solo con enteros, para que en todas partes sea el mismo: `clase` 0 es una onda cuadrada, 1 un diente de
+# sierra, 2 ruido, 3 las tres juntas y 4 silencio.
+func hace(clase: Int, tono: Int)
+    i = 0
+    azar = 4660 + tono
+    while i < ESP_MUESTRAS
+        fase = i * tono & 65535
+        v = 0
+        if clase == 0 or clase == 3
+            v = 8000
+            if fase > 32767
+                v = 0 - 8000
+            end
+        end
+        if clase == 1 or clase == 3
+            v = v + (fase >> 2) - 8192
+        end
+        if clase == 2 or clase == 3
+            azar = azar * 75 % 65537
+            v = v + (azar >> 2) - 8192
+        end
+        buffer_set_word(esp_sonido, i * 2, v)
+        i = i + 1
+    end
+end
+
+Main
+    if not esp_abre()
+        Print "no hay memoria"
+        program_exit(20)
+    end
+    clase = 0
+    while clase < 5
+        tono = 700
+        while tono < 30000
+            hace(clase, tono)
+            esp_calcula()
+            t = "#{clase} #{tono}"
+            i = 1
+            while i < 128
+                t = t + " #{buffer_get_word(esp_fuerza, i * 2)}"
+                i = i + 1
+            end
+            i = 0
+            while i < ESP_BARRAS
+                t = t + " #{esp_barra(i)}"
+                i = i + 1
+            end
+            Print t
+            tono = tono * 3 / 2 + 1
+        end
+        clase = clase + 1
+    end
+    esp_cierra()
+end

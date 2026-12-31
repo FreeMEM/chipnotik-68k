@@ -1,0 +1,481 @@
+# Dibuja la música: las barras de las frecuencias, en pequeño junto al título y en grande en su pestaña, y ahí también las
+# ondas de los cuatro canales.
+#
+# Es lo que suena de verdad: se leen las muestras por donde las va leyendo Paula (paula_v1 a paula_v4), se juntan y se les
+# saca el espectro. Cada dibujo se compone en memoria, a un bit por punto, y se vuelca de una vez por color.
+#
+# Todo se hace en el programa, no en la interrupción, y con lo que sobre: visor_late() mide lo que ha tardado en dibujar y
+# dice cuánto hay que esperar para no gastar más de una tercera parte del tiempo, o la mitad si se está mirando la pestaña.
+import "cuentas.dash"
+import "exec.dash"
+import "paula.dash"
+import "tocador.dash"
+import "../musica/comun.dash"
+import "../musica/espectro.dash"
+
+# Como mucho, veinticinco veces por segundo.
+const ESPERA_MIN = 40
+# Lo que tarda una barra en caer del todo, lo que se queda arriba su marca y lo que tarda la marca en caer, en milésimas.
+const CAE = 600
+const MARCA_QUIETA = 500
+const MARCA_CAE = 1500
+# Los niveles van por 256: así caen poco a poco también si se dibuja muy seguido. Una barra llena es 1 << LLENA.
+const FINO = 256
+const LLENA = 14
+# 3546895 muestras por segundo a periodo 1, por 65536 y entre las 16000 del espectro.
+const PASO_UNO = 14528082
+const RITMO_UNO = 3546895
+
+# Un sitio donde hay barras.
+struct Barras
+    x: Int = 0
+    y: Int = 0
+    # Lo que ocupa cada barra a lo ancho, con su hueco, y cada trozo a lo alto, con el suyo.
+    ancho: Int = 0
+    alto: Int = 3
+    trozos: Int = 0
+    # Lo de cuentas_barras(): la tabla, los trozos de cada barra y su marca, y la imagen, que mide `bytes`.
+    tabla: Int = 0
+    alturas: Int = 0
+    fila: Int = 0
+    bits: Int = 0
+    bytes: Int = 0
+end
+
+var _chico: Barras = Barras()
+var _grande: Barras = Barras()
+var _o_chico: Int = 0
+var _o_grande: Int = 0
+var _ve_grande: Bool = false
+# Las cuatro imágenes de las ondas, seguidas.
+var _bits_ondas: Int = 0
+var _bytes_ondas: Int = 0
+
+var _niveles: [Int] = []
+var _marcas: [Int] = []
+var _suben: [Int] = []
+# Las muestras de cada canal.
+var _ondas: [Int] = []
+var _antes: Int = 0
+var _quieto: Bool = true
+
+# Las plumas: el fondo, cinco de abajo arriba y los cuatro canales.
+const P_FONDO = 0
+const P_BARRA = 1
+const P_CANAL = 6
+const PLUMAS = 10
+var _plumas: [Int] = []
+var _colores: [Int] = [0x000000, 0x00C8FF, 0x5078FF, 0xD040E0, 0xFF7830, 0xFFE850, 0xFF7050, 0x50D8FF, 0x70F070, 0xF070F0]
+# Para una pantalla de pocos colores: los del Workbench.
+var _pocos: [Int] = [0x000000, 0x6688BB, 0x6688BB, 0x6688BB, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF, 0xFFFFFF]
+
+func _abre_barras(b: Barras) -> Bool
+    if b.tabla == 0
+        b.tabla = buffer_alloc(ESP_BARRAS * 8)
+        b.alturas = buffer_alloc(ESP_BARRAS * 4)
+    end
+    return b.tabla != 0 and b.alturas != 0
+end
+
+func _suelta_bits(b: Barras)
+    if b.bits != 0
+        exec_suelta_memoria(b.bits, b.bytes)
+        b.bits = 0
+    end
+end
+
+func _cierra_barras(b: Barras)
+    b.tabla = com_suelta(b.tabla)
+    b.alturas = com_suelta(b.alturas)
+    _suelta_bits(b)
+    b.trozos = 0
+end
+
+func visor_abre() -> Bool
+    while _niveles.length < ESP_BARRAS
+        _niveles.push(0)
+        _marcas.push(0)
+        _suben.push(0)
+    end
+    if not esp_abre() or not _abre_barras(_chico) or not _abre_barras(_grande)
+        visor_cierra()
+        return false
+    end
+    while _ondas.length < 4
+        b = buffer_alloc(512)
+        if b == 0
+            visor_cierra()
+            return false
+        end
+        _ondas.push(b)
+    end
+    return true
+end
+
+func visor_cierra()
+    for b in _ondas
+        buffer_free(b)
+    end
+    _ondas = []
+    esp_cierra()
+    _cierra_barras(_chico)
+    _cierra_barras(_grande)
+    if _bits_ondas != 0
+        exec_suelta_memoria(_bits_ondas, _bytes_ondas)
+        _bits_ondas = 0
+    end
+    _suelta_plumas(_plumas)
+    _plumas = []
+end
+
+# --- Lo que suena ---
+
+# Deja en `a` las 256 muestras que vienen de ese canal, ya con su volumen.
+func _lee_voz(v: Voz, a: Int)
+    buffer_fill(a, 0, 512, 0)
+    # Una copia: la interrupción puede cambiarlo a media cuenta.
+    dir = v.dir
+    largo = v.largo
+    bdir = v.bdir
+    blargo = v.blargo
+    periodo = v.periodo
+    vol = v.vol
+    if vol <= 0 or vol > 64 or periodo < 108 or not toca_es_suyo(dir, largo) or not toca_es_suyo(bdir, blargo)
+        return
+    end
+    va = RITMO_UNO / periodo * paula_desde(v.tic) / 1000
+    p = dir + va
+    fin = dir + largo
+    if va >= largo
+        # Un bucle de una palabra es el silencio de después.
+        if blargo <= 2
+            return
+        end
+        p = bdir + (va - largo) % blargo
+        fin = bdir + blargo
+    end
+    paso = PASO_UNO / periodo
+    parte = 0
+    faltan = ESP_MUESTRAS
+    while faltan > 0
+        # Las que se pueden leer sin salirse: con mil bytes por delante ya caben las 256.
+        quedan = fin - p
+        if quedan > 1024
+            quedan = 1024
+        end
+        n = ((quedan << 16) - parte + paso - 1) / paso
+        if n > faltan
+            n = faltan
+        end
+        cuentas_suma(p, parte, paso, vol, a, n)
+        a = a + n * 2
+        faltan = faltan - n
+        parte = parte + paso * n
+        p = p + (parte >> 16)
+        parte = parte & 65535
+        if p >= fin
+            if blargo <= 2
+                return
+            end
+            p = bdir + (p - fin) % blargo
+            fin = bdir + blargo
+        end
+    end
+end
+
+# Lo que sube cada barra ahora.
+func _escucha()
+    _lee_voz(paula_v1, _ondas[0])
+    _lee_voz(paula_v2, _ondas[1])
+    _lee_voz(paula_v3, _ondas[2])
+    _lee_voz(paula_v4, _ondas[3])
+    cuentas_junta(_ondas[0], _ondas[1], _ondas[2], _ondas[3], esp_sonido)
+    cuentas_espectro()
+end
+
+# Suben de golpe y caen despacio; la marca de lo más alto espera un poco antes de caer.
+func _mueve(pasan: Int, suena: Bool)
+    baja = ESP_ALTO * FINO * pasan / CAE
+    baja_marca = ESP_ALTO * FINO * pasan / MARCA_CAE
+    _quieto = not suena
+    i = 0
+    while i < ESP_BARRAS
+        n = _niveles[i] - baja
+        if n < 0
+            n = 0
+        end
+        if suena
+            sube = esp_barra(i) * FINO
+            if sube > n
+                n = sube
+            end
+        end
+        _niveles[i] = n
+        _suben[i] = _suben[i] + pasan
+        if n >= _marcas[i]
+            _marcas[i] = n
+            _suben[i] = 0
+        elif _suben[i] > MARCA_QUIETA
+            _marcas[i] = _marcas[i] - baja_marca
+            if _marcas[i] < n
+                _marcas[i] = n
+            end
+        end
+        if _marcas[i] > 0
+            _quieto = false
+        end
+        i = i + 1
+    end
+end
+
+# --- El dibujo ---
+
+func _pide_plumas(colores: [Int]) -> [Int]
+    var r: [Int] = []
+    for c in colores
+        r.push(color_pen(c >> 16, (c >> 8) & 255, c & 255))
+    end
+    return r
+end
+
+func _suelta_plumas(plumas: [Int])
+    for p in plumas
+        color_pen_free(p)
+    end
+end
+
+func _lejos(a: Int, b: Int) -> Int
+    d = ((a >> 16) & 255) - ((b >> 16) & 255)
+    lejos = d * d
+    d = ((a >> 8) & 255) - ((b >> 8) & 255)
+    lejos = lejos + d * d
+    d = (a & 255) - (b & 255)
+    return lejos + d * d
+end
+
+# Pide los colores de esa pantalla. Si no se parecen a los que tienen que ser, es que no los hay, y se usan los del
+# Workbench. Para saberlo se pinta un punto, en (x, y), y se mira de qué color ha quedado.
+func _elige_plumas(x: Int, y: Int)
+    viejas = _plumas
+    _plumas = _pide_plumas(_colores)
+    i = 0
+    while i < PLUMAS
+        gfx_pen(_plumas[i])
+        gfx_pixel(x, y)
+        if _lejos(gfx_pixel_rgb(x, y), _colores[i]) > 4000
+            _suelta_plumas(_plumas)
+            _plumas = _pide_plumas(_pocos)
+            break
+        end
+        i = i + 1
+    end
+    _suelta_plumas(viejas)
+end
+
+# Coloca las barras en ese hueco.
+func _coloca(b: Barras, x: Int, y: Int, ancho: Int, alto: Int)
+    b.trozos = 0
+    _suelta_bits(b)
+    b.ancho = ancho / ESP_BARRAS
+    if b.ancho < 2 or b.tabla == 0
+        return
+    end
+    b.alto = 3
+    if alto > 56
+        b.alto = 4
+    end
+    if alto > 120
+        b.alto = 6
+    end
+    trozos = alto / b.alto
+    if trozos < 1
+        return
+    end
+    b.x = x + (ancho - b.ancho * ESP_BARRAS + 1) / 2
+    b.y = y + (alto - trozos * b.alto) / 2
+    b.fila = cuentas_tabla(b.tabla, b.ancho)
+    # En memoria chip, que es donde la lee el blitter. Si no hay, se queda el hueco negro.
+    b.bytes = b.fila * trozos * b.alto
+    b.bits = exec_pide_memoria(b.bytes, MEMF_CHIP | MEMF_CLEAR)
+    if b.bits != 0
+        b.trozos = trozos
+    end
+end
+
+# Las barras y sus marcas, cada una del color que toca a su altura.
+func _pinta_barras(b: Barras)
+    if b.trozos == 0
+        return
+    end
+    i = 0
+    while i < ESP_BARRAS
+        buffer_set_word(b.alturas, i * 4, (_niveles[i] * b.trozos + (1 << (LLENA - 1))) >> LLENA)
+        buffer_set_word(b.alturas, i * 4 + 2, (_marcas[i] * b.trozos + (1 << (LLENA - 1))) >> LLENA)
+        i = i + 1
+    end
+    cuentas_barras(b.tabla, b.alturas, b.bits, b.fila, b.trozos, b.alto)
+    # Cada color, de un tirón. Desde arriba: el trozo t cuenta desde abajo.
+    gfx_pen_bg(_plumas[P_FONDO])
+    gfx_mode(1)
+    ancho = b.ancho * ESP_BARRAS - 1
+    t = 0
+    while t < b.trozos
+        pluma = _color_trozo(b, t)
+        n = 1
+        while t + n < b.trozos and _color_trozo(b, t + n) == pluma
+            n = n + 1
+        end
+        gfx_pen(pluma)
+        y = t * b.alto
+        gfx_bits_draw(b.bits + y * b.fila, b.fila, ancho, n * b.alto, b.x, b.y + y)
+        t = t + n
+    end
+    gfx_mode(0)
+end
+
+# El color del trozo t, contando desde arriba.
+func _color_trozo(b: Barras, t: Int) -> Int
+    return _plumas[P_BARRA + (b.trozos - 1 - t) * 5 / b.trozos]
+end
+
+# Las ondas de los cuatro canales, una al lado de otra.
+func _pinta_ondas(x: Int, y: Int, ancho: Int, alto: Int)
+    if ancho < 16 or alto < 5 or _ondas.length < 4
+        return
+    end
+    # Si hay más sitio que muestras, cada una ocupa varios puntos.
+    cada = 1
+    while ancho / cada > 160
+        cada = cada + 1
+    end
+    n = ancho / cada
+    fila = ((n * cada + 15) >> 4) * 2
+    bytes = fila * alto * 4
+    if bytes != _bytes_ondas and _bits_ondas != 0
+        exec_suelta_memoria(_bits_ondas, _bytes_ondas)
+        _bits_ondas = 0
+    end
+    if _bits_ondas == 0
+        _bytes_ondas = bytes
+        _bits_ondas = exec_pide_memoria(bytes, MEMF_CHIP)
+        if _bits_ondas == 0
+            return
+        end
+    end
+    buffer_fill(_bits_ondas, 0, bytes, 0)
+    gfx_pen_bg(_plumas[P_FONDO])
+    gfx_mode(1)
+    cual = 0
+    while cual < 4
+        b = _ondas[cual]
+        if _quieto
+            buffer_fill(b, 0, 512, 0)
+        end
+        # Empieza donde sube y cruza el cero, para que no baile.
+        i = cuentas_cruce(b, ESP_MUESTRAS - n)
+        bits = _bits_ondas + cual * fila * alto
+        cuentas_onda(b + i * 2, bits, fila, n, cada, alto / 2, alto / 2 - 1)
+        gfx_pen(_plumas[P_CANAL + cual])
+        gfx_bits_draw(bits, fila, n * cada, alto, x + cual * (ancho + 4), y)
+        cual = cual + 1
+    end
+    gfx_mode(0)
+end
+
+func _fondo(x: Int, y: Int, ancho: Int, alto: Int)
+    _elige_plumas(x, y)
+    gfx_pen(_plumas[P_FONDO])
+    gfx_rect(x, y, x + ancho - 1, y + alto - 1)
+end
+
+func _dibuja_chico(x: Int, y: Int, ancho: Int, alto: Int)
+    if not mui_canvas_updating()
+        _fondo(x, y, ancho, alto)
+        _coloca(_chico, x + 3, y + 2, ancho - 6, alto - 4)
+    end
+    _pinta_barras(_chico)
+end
+
+func _dibuja_grande(x: Int, y: Int, ancho: Int, alto: Int)
+    # Las ondas, en dos quintas partes de arriba.
+    arriba = alto * 2 / 5
+    if not mui_canvas_updating()
+        _fondo(x, y, ancho, alto)
+        _coloca(_grande, x + 4, y + arriba + 3, ancho - 8, alto - arriba - 6)
+    end
+    _pinta_ondas(x + 4, y + 3, (ancho - 5 * 4) / 4, arriba - 3)
+    _pinta_barras(_grande)
+end
+
+# Las dos zonas de dibujo: se llaman mientras se hace la ventana.
+func visor_pon_chico() -> Int
+    _o_chico = mui_canvas(24 * 4 + 6, 16)
+    return _o_chico
+end
+
+func visor_pon_grande() -> Int
+    _o_grande = mui_canvas(24 * 8, 40)
+    return _o_grande
+end
+
+# Lo que falta de ellas, con la ventana ya hecha.
+func visor_prepara()
+    mui_canvas_on_draw(_o_chico, _dibuja_chico)
+    mui_canvas_on_draw(_o_grande, _dibuja_grande)
+end
+
+# Si se está viendo la pestaña del dibujo.
+func visor_mira(grande: Bool)
+    _ve_grande = grande
+end
+
+# Si hay algo que mover: suena algo, o las barras todavía están cayendo.
+func visor_se_mueve() -> Bool
+    return toca_estado() == SONANDO or not _quieto
+end
+
+func _al_dia(lienzo: Int)
+    mui_canvas_update(lienzo)
+end
+
+# Dibuja lo que suena ahora. Da los milisegundos que hay que esperar para el siguiente.
+func visor_late() -> Int
+    empieza = time_ms()
+    pasan = empieza - _antes
+    if pasan > 200
+        pasan = 200
+    end
+    _antes = empieza
+    suena = toca_estado() == SONANDO
+    if suena
+        _escucha()
+    end
+    _mueve(pasan, suena)
+    _al_dia(_o_chico)
+    if _ve_grande
+        _al_dia(_o_grande)
+    end
+    espera = time_ms() - empieza
+    if not _ve_grande
+        espera = espera * 2
+    end
+    if espera < ESPERA_MIN
+        return ESPERA_MIN
+    end
+    return espera
+end
+
+# Lo borra todo y vuelve a empezar: al quitar el dibujo, y al ponerlo.
+func visor_limpia()
+    i = 0
+    while i < ESP_BARRAS
+        _niveles[i] = 0
+        _marcas[i] = 0
+        i = i + 1
+    end
+    _quieto = true
+    mui_canvas_redraw(_o_chico)
+    if _ve_grande
+        mui_canvas_redraw(_o_grande)
+    end
+end

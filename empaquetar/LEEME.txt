@@ -21,7 +21,8 @@ INSTALARLO
 
 Arrastra el cajón Chipnotik adonde quieras. Ya está. Para quitarlo, borra el
 cajón. Lo único que guarda en otro sitio es el cajón que hayas elegido para las
-canciones de la web, si lo has hecho, en ENVARC:Chipnotik.cajon
+canciones de la web y si has quitado el dibujo, si lo has hecho, en
+ENVARC:Chipnotik.cajon y ENVARC:Chipnotik.dibujo
 
 
 USARLO
@@ -30,6 +31,11 @@ Habla español si es el idioma elegido en Locale, y si no, inglés.
 
 Doble clic en su icono. Suelta canciones o cajones enteros en la ventana, o
 pulsa "Añadir...". Con doble clic en una canción de la lista, suena.
+
+Junto al título hay un analizador de espectro, y en la pestaña "A la vista", uno
+grande con las ondas de los cuatro canales. Salen de lo que está tocando Paula,
+con el tiempo que le sobre al procesador: un Amiga lento dibuja menos veces por
+segundo, y la música no lo nota. Se quitan con "Dibujo, sí o no", en el menú.
 
 En la pestaña "En la web" hay decenas de miles de canciones. Escribe parte del
 título o del nombre de quien la hizo y pulsa Return. Con doble clic se baja y

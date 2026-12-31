@@ -11,7 +11,8 @@ computers and consoles on Linux.
 
 The first version can be downloaded from [Releases](https://github.com/FreeMEM/chipnotik-68k/releases). It plays four-channel ProTracker, OctaMED and
 SoundFX modules and AHX and Future Composer tunes through Paula, with a MUI window (it needs a 68020), from the Shell (`Chipnotik song.mod`) or through
-its ARexx port ([docs/AREXX.md](docs/AREXX.md), in Spanish). With a TCP/IP stack and AmiSSL 5 it also searches the songs at
+its ARexx port ([docs/AREXX.md](docs/AREXX.md), in Spanish). The window shows the music as it plays: a spectrum analyser and the
+waves of the four channels. With a TCP/IP stack and AmiSSL 5 it also searches the songs at
 [chipnotik.freemem.space](https://chipnotik.freemem.space), downloads them from Modland and plays them.
 
 **So far it has only been tested on emulated Amigas.** If you try it on a real one, please [tell us how it went](https://github.com/FreeMEM/chipnotik-68k/issues).
@@ -19,7 +20,7 @@ What is done and what comes next is in [docs/PLAN.md](docs/PLAN.md) (in Spanish)
 
 ![The window](docs/ventana.png)
 
-To build it, with [Dash](https://github.com/FreeMEM/dash) from its `main` branch (14b3b933 or later): `dash chipnotik.dash -o build/Chipnotik`. It needs the MUI and AmiSSL SDKs, which Dash fetches with `tools/get_mui_sdk.sh` and `tools/get_amissl.sh`. `empaquetar/paquete.sh` makes the archive.
+To build it, with [Dash](https://github.com/FreeMEM/dash) from its `main` branch (09d99855 or later): `dash chipnotik.dash -o build/Chipnotik`. It needs the MUI and AmiSSL SDKs, which Dash fetches with `tools/get_mui_sdk.sh` and `tools/get_amissl.sh`. `empaquetar/paquete.sh` makes the archive.
 
 ## What it cares about
 

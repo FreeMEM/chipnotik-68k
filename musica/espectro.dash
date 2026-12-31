@@ -1,0 +1,235 @@
+# Qué frecuencias hay en un trozo de sonido: 256 muestras a 16000 por segundo, con una transformada de Fourier en enteros.
+#
+# Se llena esp_sonido con 256 palabras con signo; esp_calcula() deja en esp_fuerza la fuerza de cada frecuencia, de 62,5 en
+# 62,5 Hz, y esp_barras() las junta en 24 barras. En el Amiga la cuenta la hace cuentas_espectro(), de amiga/cuentas.dash,
+# que es más rápida: pruebas/espectro.dash mira que las dos den lo mismo.
+import "comun.dash"
+
+const ESP_MUESTRAS = 256
+const ESP_BARRAS = 24
+# Lo que llena una barra: ocho pasos por cada vez que la fuerza se dobla, y ocho veces.
+const ESP_ALTO = 64
+
+# El seno del primer cuarto de vuelta, de 256 partes.
+var _cuarto: [Int] = [
+    0, 804, 1608, 2410, 3212, 4011, 4808, 5602, 6393, 7179, 7962, 8739, 9512,
+    10278, 11039, 11793, 12539, 13279, 14010, 14732, 15446, 16151, 16846, 17530, 18204, 18868,
+    19519, 20159, 20787, 21403, 22005, 22594, 23170, 23731, 24279, 24811, 25329, 25832, 26319,
+    26790, 27245, 27683, 28105, 28510, 28898, 29268, 29621, 29956, 30273, 30571, 30852, 31113,
+    31356, 31580, 31785, 31971, 32137, 32285, 32412, 32521, 32609, 32678, 32728, 32757, 32767]
+# Dónde empieza cada barra. Las graves son una frecuencia sola; las demás, cada vez más, que es como se oye.
+var _bordes: [Int] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 13, 15, 18, 21, 25, 29, 34, 40, 47, 55, 64, 75, 88, 104, 128]
+
+# Las muestras; después de la cuenta, ya no son nada que se pueda usar.
+var esp_sonido: Int = 0
+# 128 palabras sin signo. La 0 no se usa.
+var esp_fuerza: Int = 0
+# Lo que necesita la cuenta: el seno de una vuelta y cuarto (320 palabras), la campana por la que se multiplican las
+# muestras para que los bordes del trozo no suenen (256), y qué parejas se cambian de sitio (acaba en 0).
+var esp_senos: Int = 0
+var esp_campana: Int = 0
+var esp_cambios: Int = 0
+
+func _seno(i: Int) -> Int
+    k = i & 127
+    if k > 64
+        k = 128 - k
+    end
+    if i & 128 != 0
+        return 0 - _cuarto[k]
+    end
+    return _cuarto[k]
+end
+
+func _lee(b: Int, i: Int) -> Int
+    v = buffer_get_word(b, i * 2)
+    if v > 32767
+        return v - 65536
+    end
+    return v
+end
+
+func esp_abre() -> Bool
+    if esp_sonido != 0
+        return true
+    end
+    esp_sonido = buffer_alloc(512)
+    esp_fuerza = buffer_alloc(256)
+    esp_senos = buffer_alloc(640)
+    esp_campana = buffer_alloc(512)
+    esp_cambios = buffer_alloc(226)
+    if esp_sonido == 0 or esp_fuerza == 0 or esp_senos == 0 or esp_campana == 0 or esp_cambios == 0
+        esp_cierra()
+        return false
+    end
+    i = 0
+    while i < 320
+        buffer_set_word(esp_senos, i * 2, _seno(i))
+        i = i + 1
+    end
+    # Va de 0 a 32767: como se multiplica y se queda uno con la palabra de arriba, las muestras salen a la mitad.
+    i = 0
+    while i < 256
+        buffer_set_word(esp_campana, i * 2, (32767 - _seno(i + 64)) >> 1)
+        i = i + 1
+    end
+    n = 0
+    i = 0
+    while i < 128
+        # El número al revés, de siete cifras.
+        r = 0
+        k = 0
+        while k < 7
+            if i & (1 << k) != 0
+                r = r | (64 >> k)
+            end
+            k = k + 1
+        end
+        if r > i
+            buffer_set_word(esp_cambios, n, i * 4)
+            buffer_set_word(esp_cambios, n + 2, r * 4)
+            n = n + 4
+        end
+        i = i + 1
+    end
+    buffer_set_word(esp_cambios, n, 0)
+    return true
+end
+
+func esp_cierra()
+    esp_sonido = com_suelta(esp_sonido)
+    esp_fuerza = com_suelta(esp_fuerza)
+    esp_senos = com_suelta(esp_senos)
+    esp_campana = com_suelta(esp_campana)
+    esp_cambios = com_suelta(esp_cambios)
+end
+
+# El tamaño de (a, b), más o menos: el grande y tres octavos del pequeño.
+func _tamano(a: Int, b: Int) -> Int
+    if a < 0
+        a = 0 - a
+    end
+    if b < 0
+        b = 0 - b
+    end
+    if b > a
+        c = a
+        a = b
+        b = c
+    end
+    b = b >> 2
+    return a + b + (b >> 1)
+end
+
+# Las 256 muestras se miran como 128 números complejos, que es la mitad de trabajo, y al final se separan.
+func esp_calcula()
+    z = esp_sonido
+    i = 0
+    while i < 256
+        buffer_set_word(z, i * 2, _lee(z, i) * _lee(esp_campana, i) >> 16)
+        i = i + 1
+    end
+    n = 0
+    while buffer_get_word(esp_cambios, n) != 0
+        a = buffer_get_word(esp_cambios, n)
+        b = buffer_get_word(esp_cambios, n + 2)
+        v = buffer_get_long(z, a)
+        buffer_set_long(z, a, buffer_get_long(z, b))
+        buffer_set_long(z, b, v)
+        n = n + 4
+    end
+    # La primera vuelta no necesita multiplicar.
+    i = 0
+    while i < 256
+        k = i
+        while k < i + 2
+            a = _lee(z, k)
+            b = _lee(z, k + 2)
+            buffer_set_word(z, k * 2, (a + b) >> 1)
+            buffer_set_word(z, k * 2 + 4, (a - b) >> 1)
+            k = k + 1
+        end
+        i = i + 4
+    end
+    media = 2
+    paso = 64
+    while media < 128
+        j = 0
+        while j < media
+            s = _lee(esp_senos, j * paso)
+            c = _lee(esp_senos, j * paso + 64)
+            i = j
+            while i < 128
+                k = i + media
+                re = _lee(z, k * 2)
+                im = _lee(z, k * 2 + 1)
+                tr = re * c + im * s
+                ti = im * c - re * s
+                re = _lee(z, i * 2) << 15
+                im = _lee(z, i * 2 + 1) << 15
+                buffer_set_word(z, i * 4, (re + tr) >> 16)
+                buffer_set_word(z, i * 4 + 2, (im + ti) >> 16)
+                buffer_set_word(z, k * 4, (re - tr) >> 16)
+                buffer_set_word(z, k * 4 + 2, (im - ti) >> 16)
+                i = i + media * 2
+            end
+            j = j + 1
+        end
+        media = media * 2
+        paso = paso / 2
+    end
+    buffer_set_word(esp_fuerza, 0, 0)
+    k = 1
+    while k < 64
+        ar = _lee(z, k * 2)
+        ai = _lee(z, k * 2 + 1)
+        br = _lee(z, 256 - k * 2)
+        bi = _lee(z, 257 - k * 2)
+        er = (ar + br) >> 1
+        ei = (ai - bi) >> 1
+        re = (ai + bi) >> 1
+        im = (br - ar) >> 1
+        s = _lee(esp_senos, k)
+        c = _lee(esp_senos, k + 64)
+        tr = (re * c + im * s) >> 15
+        ti = (im * c - re * s) >> 15
+        buffer_set_word(esp_fuerza, k * 2, _tamano(er + tr, ei + ti))
+        buffer_set_word(esp_fuerza, 256 - k * 2, _tamano(er - tr, ei - ti))
+        k = k + 1
+    end
+    buffer_set_word(esp_fuerza, 128, _tamano(_lee(z, 128), _lee(z, 129)))
+end
+
+# De una fuerza a lo que sube una barra, de 0 a ESP_ALTO. Se oye así: el doble de fuerza es siempre el mismo escalón.
+func esp_nivel(fuerza: Int) -> Int
+    if fuerza < 16
+        return 0
+    end
+    doblas = 0
+    v = fuerza
+    while v >= 32
+        v = v >> 1
+        doblas = doblas + 1
+    end
+    # Entre una y otra, en ocho escalones derechos.
+    nivel = doblas * 8 + (((fuerza - (16 << doblas)) << 3) >> (doblas + 4))
+    if nivel > ESP_ALTO
+        return ESP_ALTO
+    end
+    return nivel
+end
+
+# Lo que sube la barra `cual`, desde 0: la frecuencia que más suena de las suyas.
+func esp_barra(cual: Int) -> Int
+    i = _bordes[cual]
+    fin = _bordes[cual + 1]
+    mayor = 0
+    while i < fin
+        v = buffer_get_word(esp_fuerza, i * 2)
+        if v > mayor
+            mayor = v
+        end
+        i = i + 1
+    end
+    return esp_nivel(mayor)
+end

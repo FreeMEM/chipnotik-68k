@@ -21,8 +21,9 @@ WHAT IT NEEDS
 INSTALLING
 
 Drag the Chipnotik drawer wherever you like. That's all. To remove it, delete
-the drawer. The only thing it keeps elsewhere is which drawer you chose for
-the songs from the web, if you did, in ENVARC:Chipnotik.cajon
+the drawer. The only things it keeps elsewhere are which drawer you chose for
+the songs from the web and whether you turned the visuals off, if you did, in
+ENVARC:Chipnotik.cajon and ENVARC:Chipnotik.dibujo
 
 
 USING IT
@@ -31,6 +32,12 @@ It speaks Spanish if Locale is set to Spanish, and English otherwise.
 
 Double-click its icon. Drop songs or whole drawers on the window, or press
 "Add...". Double-click a song in the list to play it.
+
+Next to the title there is a spectrum analyser, and the "Visuals" tab shows a
+big one, with the waves of the four channels. They are worked out from what
+Paula is playing, with whatever time the processor has left: a slow Amiga draws
+fewer times a second, and the music doesn't notice. "Visuals on or off", in the
+menu, turns them off.
 
 On the "On the web" tab there are tens of thousands of songs. Type part of a
 title or a composer's name and press Return. Double-click a song and it is

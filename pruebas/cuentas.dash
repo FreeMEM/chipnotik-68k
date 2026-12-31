@@ -1,0 +1,235 @@
+# Mira, en el Amiga, que el ensamblador de amiga/cuentas.dash dé lo mismo que Dash, y mide lo que tarda.
+import "../musica/espectro.dash"
+import "../amiga/cuentas.dash"
+
+# Muestras al azar, cada vez con otro tope: también las que llegan a los bordes.
+func _llena(b: Int, semilla: Int, tope: Int)
+    azar = semilla * 7 + 1
+    i = 0
+    while i < ESP_MUESTRAS
+        azar = azar * 75 % 65537
+        buffer_set_word(b, i * 2, (azar % (tope * 2 + 1)) - tope)
+        i = i + 1
+    end
+end
+
+# Lo que hace cuentas_suma(), en Dash.
+func _suma(de: Int, parte: Int, paso: Int, vol: Int, a: Int, n: Int)
+    i = 0
+    while i < n
+        v = peek_byte(de + ((parte + paso * i) >> 16))
+        if v > 127
+            v = v - 256
+        end
+        buffer_set_word(a, i * 2, buffer_get_word(a, i * 2) + v * vol)
+        i = i + 1
+    end
+end
+
+func _iguales(a: Int, b: Int, n: Int) -> Bool
+    i = 0
+    while i < n
+        if buffer_get_word(a, i * 2) != buffer_get_word(b, i * 2)
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# Lo que hacen cuentas_barras() y cuentas_onda(), punto a punto.
+func _pon(bits: Int, fila: Int, x: Int, y: Int)
+    donde = y * fila + (x >> 3)
+    buffer_set_byte(bits, donde, buffer_get_byte(bits, donde) | (128 >> (x & 7)))
+end
+
+func _barras(ancho: Int, alturas: Int, bits: Int, fila: Int, trozos: Int, alto: Int)
+    i = 0
+    while i < ESP_BARRAS
+        n = buffer_get_word(alturas, i * 4)
+        marca = buffer_get_word(alturas, i * 4 + 2)
+        t = 0
+        while t < trozos
+            if t < n or t == marca - 1
+                y = (trozos - 1 - t) * alto + 1
+                while y < (trozos - t) * alto
+                    x = i * ancho
+                    while x < (i + 1) * ancho - 1
+                        _pon(bits, fila, x, y)
+                        x = x + 1
+                    end
+                    y = y + 1
+                end
+            end
+            t = t + 1
+        end
+        i = i + 1
+    end
+end
+
+func _altura(b: Int, i: Int, medio: Int, tope: Int) -> Int
+    v = buffer_get_word(b, i * 2)
+    if v > 32767
+        v = v - 65536
+    end
+    return medio - (v * tope >> 13)
+end
+
+func _onda(b: Int, bits: Int, fila: Int, n: Int, cada: Int, medio: Int, tope: Int)
+    antes = _altura(b, 0, medio, tope)
+    x = 0
+    while x < n * cada
+        y = _altura(b, x / cada, medio, tope)
+        k = antes
+        _pon(bits, fila, x, y)
+        while k != y
+            _pon(bits, fila, x, k)
+            if k < y
+                k = k + 1
+            else
+                k = k - 1
+            end
+        end
+        antes = y
+        x = x + 1
+    end
+end
+
+# Con varios tamaños, y mirando también lo de detrás: nada puede salirse.
+func _dibujos() -> Int
+    a = buffer_alloc(16384)
+    b = buffer_alloc(16384)
+    tabla = buffer_alloc(ESP_BARRAS * 8)
+    alturas = buffer_alloc(ESP_BARRAS * 4)
+    mal = 0
+    n = 0
+    while n < 12
+        ancho = 3 + n * 3
+        alto = 2 + n % 5
+        trozos = 5 + n
+        fila = cuentas_tabla(tabla, ancho)
+        i = 0
+        while i < ESP_BARRAS
+            buffer_set_word(alturas, i * 4, (i * 7 + n * 5) % (trozos + 1))
+            buffer_set_word(alturas, i * 4 + 2, (i * 3 + n) % (trozos + 1))
+            i = i + 1
+        end
+        buffer_fill(a, 0, 16384, 0)
+        buffer_fill(b, 0, 16384, 0)
+        _barras(ancho, alturas, a, fila, trozos, alto)
+        cuentas_barras(tabla, alturas, b, fila, trozos, alto)
+        if not _iguales(a, b, 8192)
+            mal = mal + 1
+        end
+        n = n + 1
+    end
+    n = 0
+    while n < 8
+        cada = 1 + n % 3
+        cuantas = 60 + n * 5
+        fila = (cuantas * cada + 15 >> 4) * 2
+        alto = 17 + n * 6
+        _llena(esp_sonido, n, 8192)
+        buffer_fill(a, 0, 16384, 0)
+        buffer_fill(b, 0, 16384, 0)
+        _onda(esp_sonido, a, fila, cuantas, cada, alto / 2, alto / 2 - 1)
+        cuentas_onda(esp_sonido, b, fila, cuantas, cada, alto / 2, alto / 2 - 1)
+        if not _iguales(a, b, 8192)
+            mal = mal + 1
+        end
+        # Dónde cruza el cero.
+        i = 1
+        while i < cuantas and (_altura(esp_sonido, i, 0, 8192) > 0 or _altura(esp_sonido, i - 1, 0, 8192) <= 0)
+            i = i + 1
+        end
+        if cuentas_cruce(esp_sonido, cuantas) != i % cuantas or cuentas_cruce(esp_sonido, 1) != 0
+            mal = mal + 1
+        end
+        n = n + 1
+    end
+    buffer_free(a)
+    buffer_free(b)
+    buffer_free(tabla)
+    buffer_free(alturas)
+    return mal
+end
+
+Main
+    copia = buffer_alloc(512)
+    fuerza = buffer_alloc(256)
+    muestras = buffer_alloc(2048)
+    if not esp_abre() or copia == 0 or fuerza == 0 or muestras == 0
+        Print "no hay memoria"
+        program_exit(20)
+    end
+    mal = 0
+    n = 0
+    while n < 12
+        _llena(esp_sonido, n, 32512 >> n)
+        i = 0
+        while i < 128
+            buffer_set_long(copia, i * 4, buffer_get_long(esp_sonido, i * 4))
+            i = i + 1
+        end
+        esp_calcula()
+        i = 0
+        while i < 64
+            buffer_set_long(fuerza, i * 4, buffer_get_long(esp_fuerza, i * 4))
+            i = i + 1
+        end
+        i = 0
+        while i < 128
+            buffer_set_long(esp_sonido, i * 4, buffer_get_long(copia, i * 4))
+            i = i + 1
+        end
+        cuentas_espectro()
+        if not _iguales(fuerza, esp_fuerza, 128)
+            mal = mal + 1
+        end
+        n = n + 1
+    end
+    Print "espectro: #{n} sonidos, #{mal} mal"
+    i = 0
+    while i < 4
+        _llena(muestras + i * 512, 100 + i, 32000)
+        i = i + 1
+    end
+    malas = 0
+    n = 0
+    while n < 40
+        # Desde pasos muy cortos hasta casi ocho muestras de una vez, que es todo lo que cabe en ese búfer.
+        paso = 700 + n * 12800
+        parte = n * 1601 & 65535
+        cuantas = 1 + n * 47 % 256
+        _llena(copia, n, 200)
+        _llena(esp_sonido, n, 200)
+        _suma(muestras, parte, paso, n * 5 % 65, copia, cuantas)
+        cuentas_suma(muestras, parte, paso, n * 5 % 65, esp_sonido, cuantas)
+        if not _iguales(copia, esp_sonido, 256)
+            malas = malas + 1
+        end
+        n = n + 1
+    end
+    Print "sumas: #{n}, #{malas} mal"
+    dibujos = _dibujos()
+    Print "dibujos: 20, #{dibujos} mal"
+    t = time_ms()
+    i = 0
+    while i < 50
+        cuentas_espectro()
+        i = i + 1
+    end
+    t = time_ms() - t
+    u = time_ms()
+    i = 0
+    while i < 200
+        cuentas_suma(muestras, 0, 90000, 40, esp_sonido, 256)
+        i = i + 1
+    end
+    u = time_ms() - u
+    Print "un espectro, #{t * 20} us; leer los cuatro canales, #{u * 20} us"
+    esp_cierra()
+    if mal + malas + dibujos > 0
+        program_exit(20)
+    end
+end

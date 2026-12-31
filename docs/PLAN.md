@@ -39,6 +39,16 @@ Lo que falta:
 
 - Mientras está abierto el diálogo de elegir fichero, el programa no atiende nada más: si acaba la canción, la siguiente espera a que se cierre. El diálogo da los ficheros de uno en uno. Las dos cosas son de Dash.
 
+## Cómo quedó el dibujo
+
+Las barras de las frecuencias, siempre a la vista junto al título, y una tercera pestaña, "A la vista", con ellas en grande y las ondas de los cuatro canales. Se quita y se pone en el menú.
+
+- **Es lo que suena:** Paula no dice por dónde va leyendo, así que la interrupción apunta qué le manda a cada canal y cuándo. Con eso se leen las mismas muestras, se juntan los cuatro canales y se saca el espectro de 256 muestras, 62,5 Hz por barra en los graves. Un tono de 259 Hz enciende su barra y las de sus armónicos.
+- La transformada va en enteros y da lo mismo que una de verdad (`pruebas/espectro.py`), y en ensamblador, lo mismo que en Dash (`pruebas/cuentas.dash`): 11 milésimas en un A1200, y 5 más leer los cuatro canales.
+- **No le quita tiempo a la música:** lo hace el programa, y mide lo que tarda para no gastar más de un tercio de lo que haya, o la mitad con la pestaña abierta. Si otro programa necesita el procesador, dibuja menos veces.
+- Pintar cada trozo con su llamada al sistema costaba 117 milésimas por dibujo en ese A1200. Compuesto en memoria a un bit por punto y volcado de una vez por color, 47 con la pestaña y 25 sin ella.
+- Los colores se piden a la pantalla. Donde no los hay, los del Workbench.
+
 ## Cómo va el paso 4
 
 Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten está en `musica/comun.dash`; el motor de ProTracker se queda como estaba.
@@ -74,7 +84,7 @@ Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten es
 
 ## Cómo quedó la web
 
-La ventana tiene dos pestañas, "Tu música" y "En la web". En la segunda se busca, se elige por los filtros que manda la web y, con doble clic, la canción se baja de Modland, se queda en la lista y suena; al acabar, sigue con la siguiente. `red/` entiende lo que llega y no toca la máquina; `amiga/web.dash` pide y guarda.
+En la segunda pestaña de la ventana, "En la web", se busca, se elige por los filtros que manda la web y, con doble clic, la canción se baja de Modland, se queda en la lista y suena; al acabar, sigue con la siguiente. `red/` entiende lo que llega y no toca la máquina; `amiga/web.dash` pide y guarda.
 
 - Lo bajado va a `PROGDIR:Modland`, o al cajón que se elija, con las carpetas de Modland: no se baja dos veces. Llega con un nombre provisional y solo se queda si es una canción que se sepa abrir. Los nombres que en el Amiga no pueden ser se cambian, y llevan detrás el número de la canción.
 - Solo se enseñan canciones de Amiga de los formatos que toca. Entre una bajada de Modland y otra pasan al menos dos segundos.

@@ -23,7 +23,7 @@ from web_falsa import Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
-PESTANA, BUSCA, MAS = "@CLIC 350 99", "@CLIC 200 120", "@CLIC 440 120"
+PESTANA, BUSCA, MAS = "@CLIC 240 99", "@CLIC 200 120", "@CLIC 440 120"
 # El primer desplegable, y su segunda y su primera línea.
 GANADORAS, TODAS = [["@CLIC 252 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
 FILAS = ["@DOBLE 60 166", "@DOBLE 60 179", "@DOBLE 60 192", "@DOBLE 60 205"]

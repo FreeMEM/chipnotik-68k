@@ -282,14 +282,11 @@ MSG_154
 Choose a song, or a whole drawer
 ; Elige una canción, o un cajón entero
 MSG_155
-%1 of %2
-; %1 de %2
+%1/%2
+; %1/%2
 MSG_156
 Drawer for songs from the web...
 ; Cajón para lo de la web...
-MSG_157
-Your music|On the web
-; Tu música|En la web
 MSG_158
 Sea_rch
 ; _Buscar
@@ -314,6 +311,12 @@ That isn't a drawer
 MSG_165
 %1 songs, out of more than 10,000
 ; %1 canciones, de más de 10.000
+MSG_166
+Visuals on or off
+; Dibujo, sí o no
+MSG_167
+Your music|On the web|Visuals
+; Tu música|En la web|A la vista
 MSG_200
 Music from the web needs an open internet connection (Roadshow, AmiTCP or Miami).
 ; Para la música de la web hace falta tener abierta la conexión a internet (Roadshow, AmiTCP o Miami).

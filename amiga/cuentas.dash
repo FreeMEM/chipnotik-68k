@@ -1,0 +1,373 @@
+# Las cuentas del dibujo, en ensamblador: lo mismo que esp_calcula(), de musica/espectro.dash; leer las muestras como las
+# lee Paula, y componer las barras y las ondas en memoria, a un bit por punto, para volcarlas de una vez: llamar al sistema
+# por cada rayita es diez veces más lento. pruebas/cuentas.dash mira que den lo mismo que en Dash.
+import "../musica/espectro.dash"
+
+# Suma en `a`, que son palabras, n muestras de 8 bits desde `de`, a un paso fijo (por 65536) y por el volumen. `parte` es lo
+# que ya se ha andado de la primera, también por 65536. En d0 y d1, la parte entera va abajo y la otra arriba: así lo que
+# rebosa de una pasa a la otra con addx.
+asm func cuentas_suma(de: Int, parte: Int, paso: Int, vol: Int, a: Int, n: Int) in a0 = de, d0 = parte, d1 = paso, d2 = vol, a1 = a, d3 = n uses d2-d5
+    swap    d0
+    clr.w   d0
+    swap    d1
+    moveq   #0,d4
+    subq.w  #1,d3
+.otra:
+    move.b  0(a0,d0.w),d5
+    ext.w   d5
+    muls    d2,d5
+    add.w   d5,(a1)+
+    add.l   d1,d0
+    addx.w  d4,d0
+    dbf     d3,.otra
+end
+
+asm func _transforma(z: Int, senos: Int, campana: Int, cambios: Int, fuerza: Int) in a0 = z, a1 = senos, a2 = campana, a3 = cambios, a4 = fuerza uses d2-d7/a2-a4/a6
+    move.l  a4,-(sp)
+    pea     512(a0)                 ; donde acaban los números
+
+    ; La campana, que deja las muestras a la mitad.
+    move.l  a0,a4
+    move.w  #255,d7
+.campana:
+    move.w  (a4),d0
+    muls    (a2)+,d0
+    swap    d0
+    move.w  d0,(a4)+
+    dbf     d7,.campana
+
+.cambia:
+    move.w  (a3)+,d0
+    beq.s   .cambiadas
+    move.w  (a3)+,d1
+    move.l  0(a0,d0.w),d2
+    move.l  0(a0,d1.w),0(a0,d0.w)
+    move.l  d2,0(a0,d1.w)
+    bra.s   .cambia
+.cambiadas:
+
+    ; La primera vuelta, sin multiplicar.
+    move.l  a0,a2
+    moveq   #63,d7
+.primera:
+    movem.w (a2),d0-d3
+    move.l  d0,d4
+    add.l   d2,d0
+    sub.l   d2,d4
+    move.l  d1,d5
+    add.l   d3,d1
+    sub.l   d3,d5
+    asr.l   #1,d0
+    asr.l   #1,d1
+    asr.l   #1,d4
+    asr.l   #1,d5
+    move.w  d0,(a2)+
+    move.w  d1,(a2)+
+    move.w  d4,(a2)+
+    move.w  d5,(a2)+
+    dbf     d7,.primera
+
+    ; Las otras seis. d7, lo que separa a los dos de cada pareja; a6, lo que se avanza por los senos.
+    moveq   #8,d7
+    move.w  #128,a6
+.vuelta:
+    moveq   #0,d6
+    move.l  a1,a4
+.giro:
+    move.w  (a4),d5                 ; el seno
+    move.w  128(a4),d4              ; el coseno
+    add.l   a6,a4
+    lea     0(a0,d6.w),a2
+.pareja:
+    lea     0(a2,d7.w),a3
+    move.w  (a3),d0
+    move.w  2(a3),d1
+    move.w  d0,d2
+    move.w  d1,d3
+    muls    d4,d0
+    muls    d5,d3
+    add.l   d3,d0
+    muls    d4,d1
+    muls    d5,d2
+    sub.l   d2,d1
+    move.w  (a2),d2
+    swap    d2
+    clr.w   d2
+    asr.l   #1,d2
+    move.l  d2,d3
+    add.l   d0,d2
+    sub.l   d0,d3
+    swap    d2
+    move.w  d2,(a2)+
+    swap    d3
+    move.w  d3,(a3)+
+    move.w  (a2),d2
+    swap    d2
+    clr.w   d2
+    asr.l   #1,d2
+    move.l  d2,d3
+    add.l   d1,d2
+    sub.l   d1,d3
+    swap    d2
+    move.w  d2,(a2)
+    swap    d3
+    move.w  d3,(a3)
+    lea     -2(a3,d7.w),a2
+    cmpa.l  (sp),a2
+    bcs.s   .pareja
+    addq.w  #4,d6
+    cmp.w   d7,d6
+    bcs.s   .giro
+    move.l  a6,d0
+    lsr.w   #1,d0
+    move.l  d0,a6
+    add.w   d7,d7
+    cmp.w   #512,d7
+    bcs     .vuelta
+
+    ; Separa lo que iba junto y mide cada frecuencia, desde las dos puntas hacia el medio.
+    move.l  (sp)+,a3
+    subq.l  #4,a3
+    move.l  (sp)+,a6
+    lea     4(a0),a2
+    lea     2(a1),a4
+    lea     256(a6),a1
+    clr.w   (a6)+
+.separa:
+    movem.w (a2)+,d0-d1
+    movem.w (a3),d2-d3
+    subq.l  #4,a3
+    move.l  d0,d4
+    add.l   d2,d4
+    asr.l   #1,d4
+    move.l  d1,d5
+    sub.l   d3,d5
+    asr.l   #1,d5
+    move.l  d1,d6
+    add.l   d3,d6
+    asr.l   #1,d6
+    move.l  d2,d7
+    sub.l   d0,d7
+    asr.l   #1,d7
+    move.w  (a4),d2
+    move.w  128(a4),d3
+    addq.l  #2,a4
+    move.w  d6,d0
+    muls    d3,d0
+    move.w  d7,d1
+    muls    d2,d1
+    add.l   d1,d0
+    move.w  d7,d1
+    muls    d3,d1
+    muls    d2,d6
+    sub.l   d6,d1
+    add.l   d0,d0
+    swap    d0
+    ext.l   d0
+    add.l   d1,d1
+    swap    d1
+    ext.l   d1
+    move.l  d4,d2
+    add.l   d0,d2
+    move.l  d5,d3
+    add.l   d1,d3
+    bsr.s   .tamano
+    move.w  d2,(a6)+
+    move.l  d4,d2
+    sub.l   d0,d2
+    move.l  d5,d3
+    sub.l   d1,d3
+    bsr.s   .tamano
+    move.w  d2,-(a1)
+    cmpa.l  a3,a2
+    bcs.s   .separa
+    movem.w (a2),d2-d3
+    bsr.s   .tamano
+    move.w  d2,(a6)
+    bra.s   .fin
+
+.tamano:
+    tst.l   d2
+    bpl.s   .t1
+    neg.l   d2
+.t1:
+    tst.l   d3
+    bpl.s   .t2
+    neg.l   d3
+.t2:
+    cmp.l   d2,d3
+    ble.s   .t3
+    exg     d2,d3
+.t3:
+    lsr.l   #2,d3
+    add.l   d3,d2
+    lsr.l   #1,d3
+    add.l   d3,d2
+    rts
+.fin:
+end
+
+func cuentas_espectro()
+    _transforma(esp_sonido, esp_senos, esp_campana, esp_cambios, esp_fuerza)
+end
+
+# Suma en `a` las 256 palabras de cada uno de los cuatro.
+asm func cuentas_junta(b1: Int, b2: Int, b3: Int, b4: Int, a: Int) in a0 = b1, a1 = b2, a2 = b3, a3 = b4, a4 = a uses d0/d7/a2-a4
+    move.w  #255,d7
+.otra:
+    move.w  (a0)+,d0
+    add.w   (a1)+,d0
+    add.w   (a2)+,d0
+    add.w   (a3)+,d0
+    move.w  d0,(a4)+
+    dbf     d7,.otra
+end
+
+# Compone ESP_BARRAS barras hechas de trozos, de arriba abajo. De cada trozo, la primera línea es el hueco. `alturas` son dos
+# palabras por barra: los trozos que tiene, y cuál es su marca, que se pinta aunque los de debajo no estén. `tabla` dice,
+# para cada barra, dónde cae en una línea: el byte (par), los bits de su primera palabra, cuántas van llenas y los de la
+# última. `fila` son los bytes de una línea: de cuatro en cuatro, y con una palabra de más al final.
+asm func cuentas_barras(tabla: Int, alturas: Int, bits: Int, fila: Int, trozos: Int, alto: Int) in a0 = tabla, a1 = alturas, a2 = bits, d0 = fila, d1 = trozos, d2 = alto uses d2-d7/a2-a4/a6
+    move.w  d0,d3
+    lsr.w   #2,d3
+    subq.w  #1,d3                   ; las vueltas de una línea
+.trozo:
+    move.l  a2,a3
+    moveq   #0,d4
+    move.w  d3,d7
+.limpia:
+    move.l  d4,(a3)+
+    move.l  d4,(a3)+
+    dbf     d7,.limpia
+
+    move.l  a0,a3
+    move.l  a1,a4
+    moveq   #23,d7
+.barra:
+    move.w  (a4)+,d4
+    cmp.w   (a4)+,d1
+    beq.s   .si
+    cmp.w   d1,d4
+    blt.s   .no
+.si:
+    lea     0(a2,d0.l),a6
+    add.w   (a3),a6
+    move.w  2(a3),d5
+    or.w    d5,(a6)+
+    move.w  4(a3),d5
+    bra.s   .llenas
+.llena:
+    move.w  #-1,(a6)+
+.llenas:
+    dbf     d5,.llena
+    move.w  6(a3),d5
+    or.w    d5,(a6)
+.no:
+    addq.l  #8,a3
+    dbf     d7,.barra
+
+    ; Las demás líneas del trozo son como la primera.
+    lea     0(a2,d0.l),a3
+    lea     0(a3,d0.l),a4
+    move.w  d2,d7
+    subq.w  #3,d7
+    bmi.s   .hecho
+.linea:
+    move.w  d3,d5
+.copia:
+    move.l  (a3)+,(a4)+
+    dbf     d5,.copia
+    dbf     d7,.linea
+.hecho:
+    move.l  a4,a2
+    subq.w  #1,d1
+    bne.s   .trozo
+end
+
+# La onda de n muestras, cada una de `cada` puntos de ancho, unidas en vertical. Lo de debajo tiene que estar a cero. Una
+# muestra de 8192 sube `tope` puntos desde `medio`.
+asm func cuentas_onda(muestras: Int, bits: Int, fila: Int, n: Int, cada: Int, medio: Int, tope: Int) in a0 = muestras, a1 = bits, d0 = fila, d1 = n, d2 = cada, d3 = medio, d4 = tope uses d2-d7/a2-a4
+    moveq   #-128,d7                ; el punto dentro del byte
+    move.w  (a0),d6
+    muls    d4,d6
+    asr.l   #8,d6
+    asr.l   #5,d6
+    neg.w   d6
+    add.w   d3,d6                   ; a qué altura va
+    subq.w  #1,d1
+.muestra:
+    move.w  (a0)+,d5
+    muls    d4,d5
+    asr.l   #8,d5
+    asr.l   #5,d5
+    neg.w   d5
+    add.w   d3,d5
+    move.w  d2,a4
+.columna:
+    ; De la altura de antes a la de ahora: d6 acaba siendo la de arriba y a2, cuántos puntos más hay que bajar.
+    move.w  d5,a2
+    cmp.w   d6,d5
+    bge.s   .baja
+    exg     d5,d6
+.baja:
+    sub.w   d6,d5
+    mulu    d0,d6
+    lea     0(a1,d6.l),a3
+.punto:
+    or.b    d7,(a3)
+    adda.l  d0,a3
+    dbf     d5,.punto
+    move.w  a2,d5
+    move.w  d5,d6
+    ror.b   #1,d7
+    bcc.s   .mismo
+    addq.l  #1,a1
+.mismo:
+    subq.w  #1,a4
+    move.w  a4,-(sp)
+    tst.w   (sp)+
+    bne.s   .columna
+    dbf     d1,.muestra
+end
+
+# Llena la tabla de cuentas_barras() para barras de `ancho` puntos, contando uno de hueco a la derecha. Da los bytes de
+# cada línea. La tabla son ESP_BARRAS por 8 bytes.
+func cuentas_tabla(tabla: Int, ancho: Int) -> Int
+    i = 0
+    while i < ESP_BARRAS
+        x = i * ancho
+        x2 = x + ancho - 2
+        primera = 65535 >> (x & 15)
+        ultima = (65535 << (15 - (x2 & 15))) & 65535
+        entre = (x2 >> 4) - (x >> 4) - 1
+        if entre < 0
+            # Cabe entera en una palabra.
+            primera = primera & ultima
+            ultima = 0
+            entre = 0
+        end
+        buffer_set_word(tabla, i * 8, (x >> 4) * 2)
+        buffer_set_word(tabla, i * 8 + 2, primera)
+        buffer_set_word(tabla, i * 8 + 4, entre)
+        buffer_set_word(tabla, i * 8 + 6, ultima)
+        i = i + 1
+    end
+    return ((ESP_BARRAS * ancho + 15) >> 4) * 2 + 5 & -4
+end
+
+# Cuál de las n primeras muestras es la primera que sube y cruza el cero, desde 1; si no hay, 0.
+asm func cuentas_cruce(muestras: Int, n: Int) -> Int in a0 = muestras, d1 = n
+    moveq   #0,d0
+.otra:
+    subq.w  #1,d1
+    ble.s   .no
+    addq.w  #1,d0
+    tst.w   (a0)+
+    bpl.s   .otra
+    tst.w   (a0)
+    bmi.s   .otra
+    bra.s   .fin
+.no:
+    moveq   #0,d0
+.fin:
+end

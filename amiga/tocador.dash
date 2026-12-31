@@ -32,6 +32,11 @@ var _empezo: Int = 0
 # Lo que ha tardado en abrirse la de ahora.
 var _tardo: Int = 0
 
+# Si esos bytes son de las muestras de la canción que suena.
+func toca_es_suyo(donde: Int, n: Int) -> Bool
+    return _chip != 0 and n > 0 and n <= _chip_bytes and donde >= _chip and donde - _chip <= _chip_bytes - n
+end
+
 func toca_estado() -> Int
     return _estado
 end
