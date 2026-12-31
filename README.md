@@ -18,7 +18,9 @@ waves of the four channels. With a TCP/IP stack and AmiSSL 5 it also searches th
 **So far it has only been tested on emulated Amigas.** If you try it on a real one, please [tell us how it went](https://github.com/FreeMEM/chipnotik-68k/issues).
 What is done and what comes next is in [docs/PLAN.md](docs/PLAN.md) (in Spanish).
 
-![The window](docs/ventana.png)
+![The window, on a plain A1200](docs/ventana.png)
+
+![With a graphics card, in Spanish](docs/rtg.png)
 
 To build it, with [Dash](https://github.com/FreeMEM/dash) from its `main` branch (09d99855 or later): `dash chipnotik.dash -o build/Chipnotik`. It needs the MUI and AmiSSL SDKs, which Dash fetches with `tools/get_mui_sdk.sh` and `tools/get_amissl.sh`. `empaquetar/paquete.sh` makes the archive.
 

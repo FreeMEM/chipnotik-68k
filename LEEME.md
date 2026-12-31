@@ -17,7 +17,9 @@ de Modland y las toca.
 **De momento solo se ha probado en Amigas emulados.** Si lo pruebas en uno de verdad, [cuenta cómo ha ido](https://github.com/FreeMEM/chipnotik-68k/issues). Lo hecho y lo
 que viene está en [docs/PLAN.md](docs/PLAN.md).
 
-![La ventana, en inglés](docs/ventana.png)
+![La ventana, en inglés, en un A1200 tal cual](docs/ventana.png)
+
+![Con tarjeta gráfica](docs/rtg.png)
 
 Para compilarlo, con [Dash](https://github.com/FreeMEM/dash) de su rama `main` (09d99855 o posterior): `dash chipnotik.dash -o build/Chipnotik`. Hacen falta los SDK de MUI y de AmiSSL, que bajan `tools/get_mui_sdk.sh` y `tools/get_amissl.sh` de Dash. El paquete lo hace `empaquetar/paquete.sh`.
 
