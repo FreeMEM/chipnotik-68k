@@ -28,7 +28,7 @@ TOPE = {"a500fast": 12000}
 TOPE_NORMAL = 5000
 
 
-def prueba(programa: Path, maquina: str, canciones: list[Path], copias: int, d: Path) -> list[str]:
+def prueba(programa: Path, maquina: str, canciones: list[Path], copias: int, d: Path, salida: Path | None) -> list[str]:
     (d / "sana.mod").write_bytes(azar(11))
     rotas = []
     for i in range(copias):
@@ -43,6 +43,11 @@ def prueba(programa: Path, maquina: str, canciones: list[Path], copias: int, d: 
     r = amiga.corre(ordenes, [d / "sana.mod", *rotas], maquina, tope=60 + 6 * copias, fondo=fondo)
     mal = [f"no acaba: se quedó en la orden {i}" for i, x in enumerate(r) if x.timed_out][:1]
     s = "".join(x.output or "" for x in r)
+    if salida:
+        salida.write_text(s)
+    # Lo que hacía el programa cuando no contestó, si pasó. "espera 00000100" es que esperaba al disco: con el PC muy cargado, alguna
+    # vez el emulador tarda más de 20 segundos en darle un fichero. Se repite, y si no vuelve a salir en el mismo, era eso.
+    mal += re.findall(r"^ATASCO .*|^PILA .*", s, re.M)
     abiertas = dict(re.findall(r"^OPEN (r\d+\.\w+) -> (-?\d+) ", s, re.M))
     motivos = re.findall(r"^OPEN (r\d+\.\w+) -> 10 .*\nGETERROR -> 0 \[(.*)\]", s, re.M)
     for x in rotas:
@@ -72,13 +77,14 @@ def main() -> int:
     ap.add_argument("canciones", type=Path, nargs="+")
     ap.add_argument("--copias", type=int, default=60)
     ap.add_argument("--maquina", nargs="+", default=["a1200", "a500fast"])
+    ap.add_argument("--salida", type=Path, help="guarda aquí todo lo que contesta")
     ar = ap.parse_args()
     for x in ("pide", "canales"):
         subprocess.run([f"{os.environ['DASH']}/dash", str(AQUI / f"pruebas/{x}.dash"), "-o", str(AQUI / f"build/{x}")], check=True)
     malas = 0
     for m in ar.maquina:
         with tempfile.TemporaryDirectory() as d:
-            mal = prueba(ar.programa.resolve(), m, ar.canciones, ar.copias, Path(d))
+            mal = prueba(ar.programa.resolve(), m, ar.canciones, ar.copias, Path(d), ar.salida)
         print("MAL " if mal else "bien", m, *(f"\n     {x}" for x in mal))
         malas += bool(mal)
     return 1 if malas else 0
