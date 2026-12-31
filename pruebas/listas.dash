@@ -1,0 +1,131 @@
+# Hace con musica/listas.dash lo que le mande pruebas/listas.py y escribe cómo queda. Corre en el PC.
+#
+#     listas CAJON/ ORDENES     # una por línea, con los datos separados por tabuladores
+import "../musica/listas.dash"
+
+func suya(p: [String], de: Int) -> Pieza
+    x = Pieza()
+    x.id = lee_id(p[de])
+    x.titulo = p[de + 1]
+    x.autor = "Ana"
+    x.formato = "Protracker"
+    if x.id == 0
+        x.ruta = p[de + 1]
+    end
+    return x
+end
+
+func num(t: String) -> Int
+    if str_starts(t, "-")
+        return 0 - lee_id(t[1:])
+    end
+    return lee_id(t)
+end
+
+func hace(p: [String])
+    q = p[0]
+    if q == "mete"
+        Print "= #{listas_mete(num(p[1]), suya(p, 2))}"
+    elif q == "saca"
+        Print "= #{listas_saca(num(p[1]), suya(p, 2))}"
+    elif q == "mueve"
+        Print "= #{listas_mueve(num(p[1]), num(p[2]))}"
+    elif q == "abre"
+        listas_abre(num(p[1]))
+        Print "= #{listas_va}"
+    elif q == "nueva"
+        Print "= #{listas_nueva(p[1])}"
+    elif q == "nombra"
+        Print "= #{listas_nombra(num(p[1]), p[2])}"
+    elif q == "borra"
+        Print "= #{listas_borra(num(p[1]))}"
+    elif q == "conecta"
+        listas_conecta(p[1])
+        Print "= 0"
+    elif q == "desconecta"
+        listas_desconecta()
+        Print "= 0"
+    elif q == "despacha"
+        listas_despacha()
+        Print "= #{listas_apuntes.length}"
+    elif q == "mandando"
+        listas_mandando = true
+        Print "= 0"
+    elif q == "codigo"
+        listas_ya_tiene_codigo(num(p[1]), p[2])
+        Print "= 0"
+    elif q == "noesta"
+        listas_solo_aqui(listas_por_numero(num(p[1])))
+        Print "= 0"
+    elif q == "bajada"
+        listas_apunta_bajada(num(p[1]), p[2])
+        Print "= " + listas_bajada(num(p[1]))
+    elif q == "orden"
+        Print "= " + listas_orden_de(listas_por_numero(num(p[1])))
+    elif q == "web"
+        # código, título y cuántas, de tres en tres
+        var c: [String] = []
+        var t: [String] = []
+        var n: [Int] = []
+        i = 1
+        while i + 2 < p.length
+            c.push(p[i])
+            t.push(p[i + 1])
+            n.push(num(p[i + 2]))
+            i = i + 3
+        end
+        listas_pon_las_de_la_web(c, t, n)
+        Print "= #{listas_todas.length}"
+    elif q == "cosas"
+        # el código ("" son las favoritas) y los números
+        cual = 0
+        i = 1
+        while i < listas_todas.length
+            if p[1] != "" and listas_todas[i].codigo == p[1]
+                cual = i
+            end
+            i = i + 1
+        end
+        var l: [Pieza] = []
+        i = 2
+        while i < p.length
+            if p[i] != ""
+                x = Pieza()
+                x.id = num(p[i])
+                x.titulo = "t" + p[i]
+                l.push(x)
+            end
+            i = i + 1
+        end
+        Print "= #{listas_pon_cosas(cual, l, l.length)}"
+    else
+        Print "= ?"
+    end
+end
+
+Main
+    listas_empieza(arg(0))
+    texto = file_read_text(arg(1))
+    if texto != nil
+        for linea in str_split(texto, "\n")
+            if linea != ""
+                hace(str_split(linea, "\t"))
+            end
+        end
+    end
+    Print "cuenta\t" + listas_cuenta
+    i = 0
+    while i < listas_todas.length
+        g = listas_todas[i]
+        Print "lista\t#{g.numero}\t#{g.codigo}\t#{g.de_cuenta}\t#{g.cuantas}\t#{g.nombre}"
+        listas_abre(i)
+        for x in listas_cosas
+            Print "cosa\t#{x.id}\t#{x.titulo}\t#{x.ruta}\t#{listas_es_favorita(x)}"
+        end
+        i = i + 1
+    end
+    for a in listas_apuntes
+        Print "apunte\t#{a.que}\t#{a.lista}\t#{a.id}\t#{a.codigo}"
+    end
+    Print "fin\t#{listas_no_escribe}"
+end

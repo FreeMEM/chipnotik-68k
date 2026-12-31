@@ -13,6 +13,7 @@ import "visor.dash"
 import "web.dash"
 import "../red/lectura.dash"
 import "../musica/lista.dash"
+import "../musica/listas.dash"
 import "../musica/cajones.dash"
 import "../musica/comun.dash"
 import "../musica/motor.dash"
@@ -45,7 +46,7 @@ const ID_FAVORITA = 24
 const ID_A_LISTA = 25
 const ID_QUE_LISTA = 26
 const ID_QUE_ORDEN = 27
-const ID_MAS_MIAS = 28
+const ID_CANCELA = 28
 const ID_ELIGE_MIA = 29
 # El primero de los filtros; los demás van detrás.
 const ID_FILTRO = 30
@@ -53,9 +54,17 @@ const FILTROS = 3
 const ID_QUITA_MIA = 40
 const ID_GUARDA = 41
 const ID_NO_GUARDA = 42
+const ID_NUEVA = 43
+const ID_NOMBRA = 44
+const ID_BORRA = 45
+const ID_SUBE = 46
+const ID_BAJA = 47
+const ID_TENLA = 48
+const ID_SI = 49
+const ID_NO = 50
 # Las pestañas.
 const EN_LA_WEB = 1
-const LA_CUENTA = 2
+const TUS_LISTAS = 2
 const EL_DIBUJO = 3
 
 const TEXTO_MAX = 56
@@ -86,7 +95,7 @@ var _o_web: Int = 0
 var _o_mas: Int = 0
 var _o_favorita: Int = 0
 
-# La de la cuenta: sin conectar, y conectada.
+# La de las listas: conectándose a la cuenta, y lo normal.
 var _o_sin: Int = 0
 var _o_pasos: Int = 0
 var _o_letrero: Int = 0
@@ -95,17 +104,26 @@ var _o_con: Int = 0
 var _o_que_lista: Int = 0
 var _o_que_orden: Int = 0
 var _o_mias: Int = 0
-var _o_mas_mias: Int = 0
 var _o_de_quien: Int = 0
+var _o_cuenta: Int = 0
+# Lo que se ve de la lista, en el orden elegido.
+var _vista: [Pieza] = []
+var _orden: Int = 0
+var _ordenes: [String] = []
 
 # La ventana de elegir lista, y la canción que se va a guardar.
 var _guarda: Int = 0
 var _o_cual: Int = 0
 var _o_listas: Int = 0
 var _o_nueva: Int = 0
-var _g_id: Int = 0
-var _g_titulo: String = ""
-var _v_guarda: Int = -1
+var _g_esa: Pieza = nil
+
+# La de preguntar una cosa, y para qué es.
+var _pregunta: Int = 0
+var _o_que: Int = 0
+var _o_dato: Int = 0
+var _p_para: Int = 0
+var _p_lista: Int = 0
 
 # Lo que hay pintado.
 var _v_van: Int = -1
@@ -118,14 +136,16 @@ var _v_total: Int = 0
 var _v_marca: Int = 0
 var _v_avisos: Int = 0
 var _v_web_tanda: Int = 0
-var _v_web_total: Int = 0
 var _v_web_filtros: Int = 0
-var _v_marcas: Int = 0
+# Las líneas que hay puestas en las dos listas de la web.
+var _f_web: [String] = []
+var _f_mias: [String] = []
+var _v_marcas: Int = -1
 var _v_cuenta: Int = -1
-var _v_listas: Int = 0
-var _v_mias_tanda: Int = 0
-var _v_mias_total: Int = 0
-var _v_hay_mias: Bool = false
+var _v_listas: Int = -1
+var _v_mias_tanda: Int = -1
+var _v_mia: Int = -1
+var _v_bajadas: Int = -1
 var _v_explica: String = ""
 var _v_ancho: Int = 0
 var _letras: Int = 44
@@ -217,9 +237,19 @@ func _haz_menus()
         mui_menu_item(tr(130, "Vaciar la lista"), "", ID_VACIA)
         mui_menu_separator()
         mui_menu_item(tr(166, "Dibujo, sí o no"), "V", ID_DIBUJO)
-        mui_menu_separator()
+    mui_menu_end()
+    mui_menu_begin(tr(187, "Listas"))
         mui_menu_item(tr(168, "Favorita, sí o no"), "F", ID_FAVORITA)
         mui_menu_item(tr(169, "Guardar en una lista..."), "L", ID_A_LISTA)
+        mui_menu_separator()
+        mui_menu_item(tr(188, "Lista nueva..."), "", ID_NUEVA)
+        mui_menu_item(tr(189, "Cambiarle el nombre..."), "", ID_NOMBRA)
+        mui_menu_item(tr(190, "Borrar la lista..."), "", ID_BORRA)
+        mui_menu_separator()
+        mui_menu_item(tr(191, "Subir la canción"), "U", ID_SUBE)
+        mui_menu_item(tr(192, "Bajar la canción"), "J", ID_BAJA)
+        mui_menu_separator()
+        mui_menu_item(tr(193, "Tenerla entera en el disco, sí o no"), "", ID_TENLA)
     mui_menu_end()
 end
 
@@ -261,24 +291,25 @@ func _haz_filtros()
     end
 end
 
-# Los pasos para conectarse. El primero es el más largo, y es el que le da su sitio al texto.
+# Los pasos para conectarse. El último es el más largo, y es el que le da su sitio al texto.
 func _pasos() -> String
     if cuenta_estado == CUENTA_PIDE
         return tr(171, "Pidiendo un código...")
-    elif cuenta_estado == CUENTA_ESPERA
-        return tr(172, "En el teléfono o en otro ordenador, entra en\nchipnotik.freemem.space/conectar\ny escribe allí este código:")
     end
-    return tr(173, "Conéctate a tu cuenta de chipnotik.freemem.space\ny ten aquí tus favoritas y tus listas.\nEn este programa no se escribe ninguna contraseña.")
+    return tr(172, "En el teléfono o en otro ordenador, entra en\nchipnotik.freemem.space/conectar\ny escribe allí este código:")
 end
 
-func _haz_cuenta()
+func _haz_listas()
+    _ordenes.push(tr(194, "Como están"))
+    _ordenes.push(tr(195, "Por título"))
+    _ordenes.push(tr(196, "Por autor"))
     mui_vgroup_begin()
         _o_sin = mui_vgroup_begin()
             _o_pasos = mui_text("\33c" + _pasos())
             _o_letrero = letrero_pon()
             mui_hgroup_begin()
                 mui_space()
-                _o_conecta = mui_button(tr(174, "_Conectar"))
+                _o_conecta = mui_button(tr(181, "_Cancelar"))
                 mui_space()
             mui_group_end()
         mui_group_end()
@@ -286,33 +317,34 @@ func _haz_cuenta()
             mui_hgroup_begin()
                 _o_que_lista = mui_combo("", "")
                 _o_que_orden = mui_combo("", "")
-                _o_mas_mias = mui_button(tr(159, "_Más"))
+                nueva = mui_button(tr(197, "_Nueva..."))
             mui_group_end()
             _o_mias = mui_list()
             mui_hgroup_begin()
                 quita = mui_button(tr(136, "_Quitar"))
                 a_lista = mui_button(tr(175, "_Guardar en..."))
                 _o_de_quien = mui_text("")
-                sal = mui_button(tr(176, "_Desconectar"))
+                # El más largo de los dos que puede llevar, para que quepa.
+                _o_cuenta = mui_button(tr(176, "_Desconectar"))
             mui_group_end()
         mui_group_end()
     mui_group_end()
-    mui_set_visible(_o_con, false)
-    mui_weight(_o_mas_mias, 0)
+    mui_set_visible(_o_sin, false)
+    mui_weight(nueva, 0)
     mui_weight(quita, 0)
     mui_weight(a_lista, 0)
-    mui_weight(sal, 0)
+    mui_weight(_o_cuenta, 0)
     mui_weight(_o_conecta, 0)
     mui_list_stripes(_o_mias, true)
-    mui_set_enabled(_o_mas_mias, false)
-    mui_on_press(_o_conecta, ID_CONECTA)
-    mui_on_press(sal, ID_DESCONECTA)
+    mui_on_press(_o_conecta, ID_CANCELA)
+    mui_on_press(_o_cuenta, ID_CONECTA)
+    mui_on_press(nueva, ID_NUEVA)
     mui_on_press(quita, ID_QUITA_MIA)
     mui_on_press(a_lista, ID_A_LISTA)
-    mui_on_press(_o_mas_mias, ID_MAS_MIAS)
     mui_on_ack(_o_que_lista, ID_QUE_LISTA)
     mui_on_ack(_o_que_orden, ID_QUE_ORDEN)
     mui_on_double(_o_mias, ID_ELIGE_MIA)
+    mui_help(_o_mias, tr(198, "Doble clic para tocar. En cursiva, las que hay que bajar antes; con un asterisco, tus favoritas."))
     letrero_prepara()
 end
 
@@ -339,7 +371,7 @@ func _haz_ventana()
             _o_para = mui_button(tr(133, "_Parar"))
             _o_siguiente = mui_button(tr(134, "_Siguiente"))
         mui_group_end()
-        _o_pestanas = mui_register_begin(tr(177, "Tu música|En la web|Tu cuenta|A la vista"))
+        _o_pestanas = mui_register_begin(tr(177, "Tu música|En la web|Tus listas|A la vista"))
             mui_vgroup_begin()
                 _o_lista = mui_list()
                 mui_hgroup_begin()
@@ -360,7 +392,7 @@ func _haz_ventana()
                 _haz_filtros()
                 _o_web = mui_list()
             mui_group_end()
-            _haz_cuenta()
+            _haz_listas()
             visor_pon_grande()
         mui_group_end()
         _o_dice = mui_text("")
@@ -426,15 +458,32 @@ func _haz_guarda()
     mui_on_close(_guarda, ID_NO_GUARDA)
 end
 
+# Un nombre, o un sí. También aparte, por lo mismo.
+func _haz_pregunta()
+    _pregunta = mui_window_begin("Chipnotik", 3)
+        _o_que = mui_text("\33c" + tr(199, "¿Cómo se va a llamar la lista?"))
+        _o_dato = mui_string("", 60)
+        mui_hgroup_begin()
+            si = mui_button(tr(142, "_Vale"))
+            no = mui_button(tr(181, "_Cancelar"))
+        mui_group_end()
+    mui_window_end()
+    mui_on_press(si, ID_SI)
+    mui_on_ack(_o_dato, ID_SI)
+    mui_on_press(no, ID_NO)
+    mui_on_close(_pregunta, ID_NO)
+end
+
 func ventana_abre() -> Bool
     if mui_app_begin("Chipnotik", "CHIPNOTIK") == 0
         return false
     end
-    # Sin memoria para las cuentas, la ventana sirve igual.
+    # Sin memoria para las cuentas del dibujo, la ventana sirve igual.
     _dibuja = visor_abre() and env_get("Chipnotik.dibujo") != "no"
     _haz_ventana()
     _haz_acerca()
     _haz_guarda()
+    _haz_pregunta()
     if _win != 0
         _da_tamano()
     end
@@ -445,6 +494,7 @@ func ventana_abre() -> Bool
         return false
     end
     aviso_calla = true
+    _pon_opciones(_o_que_orden, _ordenes, 0)
     ventana_al_dia()
     return true
 end
@@ -570,19 +620,76 @@ func _pinta_lista()
     end
 end
 
-# Una de la web, en una línea. Lo que no se sabe tocar se dice aquí, no al pulsar.
-func _linea_web(x: Pieza) -> String
+# Una de la web, o de una lista, en una línea. Lo que no se sabe tocar se dice aquí, no al pulsar.
+func _linea_web(x: Pieza, de_lista: Bool) -> String
     t = x.titulo
-    if x.favorita
+    if listas_es_favorita(x)
         t = "* " + t
     end
     if x.autor != ""
         t = t + " - " + x.autor
     end
-    if not web_se_toca(x.formato)
+    if x.id > 0 and not web_se_toca(x.formato)
         return "\33i" + _corta("[" + tr(161, "no suena aquí") + "] " + t)
     end
+    if de_lista
+        if x.id == 0 and listas_todas[listas_va].de_cuenta
+            t = "[" + tr(300, "solo aquí") + "] " + t
+        elif x.id > 0 and web_donde(x) == ""
+            return "\33i" + _corta(t)
+        end
+    end
     return _corta(t)
+end
+
+# Pone en una lista de la ventana esas canciones. `antes` son las líneas que hay puestas; da las nuevas. Lo que no ha cambiado no se
+# toca, y la elegida sigue siéndolo si no es otra lista.
+func _pon_filas(objeto: Int, piezas: [Pieza], antes: [String], de_lista: Bool, otra: Bool) -> [String]
+    var filas: [String] = []
+    distintas = 0
+    for x in piezas
+        filas.push(_linea_web(x, de_lista))
+        n = filas.length - 1
+        if n < antes.length and antes[n] != filas[n]
+            distintas = distintas + 1
+        end
+    end
+    elegida = -1
+    if not otra
+        elegida = mui_get_value(objeto)
+    end
+    desde = antes.length
+    mui_list_quiet(objeto, true)
+    if otra or filas.length < antes.length or distintas > 8 or antes.length == 0
+        mui_list_clear(objeto)
+        desde = 0
+    elif distintas > 0
+        i = 0
+        while i < antes.length
+            if antes[i] != filas[i]
+                mui_list_remove(objeto, i)
+                mui_list_insert(objeto, i, filas[i])
+            end
+            i = i + 1
+        end
+    end
+    while desde < filas.length
+        # A puñados: juntar mil líneas en un solo texto es lento.
+        hasta = desde + 40
+        if hasta > filas.length
+            hasta = filas.length
+        end
+        mui_list_add_lines(objeto, str_join(filas[desde:hasta], "\n") + "\n")
+        desde = hasta
+    end
+    if elegida >= filas.length
+        elegida = filas.length - 1
+    end
+    if elegida >= 0 and mui_get_value(objeto) != elegida
+        mui_set_value(objeto, elegida)
+    end
+    mui_list_quiet(objeto, false)
+    return filas
 end
 
 # Lo que cabe a lo ancho en la lista de la web. Una línea más larga haría salir la barra de abajo, y en una pantalla de 256
@@ -619,6 +726,8 @@ func _mide_letras()
                 _v_explica = ""
             end
             _v_mias_tanda = -1
+            _f_mias.clear()
+            _f_web.clear()
         end
     end
 end
@@ -636,41 +745,6 @@ func _pinta_filtros()
         i = i + 1
     end
     mui_set_visible(_o_fila, web_filtros.length > 0)
-end
-
-# Las filas de una canción en una lista de la web, otra vez: ha cambiado si es favorita.
-func _repinta(objeto: Int, piezas: [Pieza], pintadas: Int, id: Int)
-    i = 0
-    while i < piezas.length and i < pintadas
-        if piezas[i].id == id
-            elegida = mui_get_value(objeto)
-            mui_list_quiet(objeto, true)
-            mui_list_remove(objeto, i)
-            mui_list_insert(objeto, i, _linea_web(piezas[i]))
-            if mui_get_value(objeto) != elegida
-                mui_set_value(objeto, elegida)
-            end
-            mui_list_quiet(objeto, false)
-        end
-        i = i + 1
-    end
-end
-
-func _pinta_marcas()
-    if web_van_marcas != _v_marcas
-        # Si ha cambiado más de una, todas.
-        if web_van_marcas == _v_marcas + 1
-            _repinta(_o_web, web_piezas, _v_web_total, web_marcada)
-            # Si falta una, se van a poner todas otra vez.
-            if _v_mias_total <= cuenta_piezas.length
-                _repinta(_o_mias, cuenta_piezas, _v_mias_total, web_marcada)
-            end
-        else
-            _v_web_tanda = -1
-            _v_mias_tanda = -1
-        end
-        _v_marcas = web_van_marcas
-    end
 end
 
 func _pon_opciones(objeto: Int, nombres: [String], cual: Int)
@@ -702,79 +776,140 @@ func _cual_pone(objeto: Int, nombres: [String]) -> Int
     return -1
 end
 
-func _pinta_cuenta()
-    if cuenta_van != _v_cuenta
-        _v_cuenta = cuenta_van
-        hay = cuenta_estado == CUENTA_SI
+func _favoritas() -> String
+    return tr(185, "Favoritas")
+end
+
+func _nombre_lista(cual: Int) -> String
+    if cual == 0
+        return _favoritas()
+    end
+    return listas_todas[cual].nombre
+end
+
+func _nombres_listas() -> [String]
+    var l: [String] = [_favoritas()]
+    i = 1
+    while i < listas_todas.length
+        l.push(listas_todas[i].nombre)
+        i = i + 1
+    end
+    return l
+end
+
+func _antes_titulo(a: Pieza, b: Pieza) -> Int
+    return str_compare_locale(a.titulo, b.titulo, false)
+end
+
+func _antes_autor(a: Pieza, b: Pieza) -> Int
+    return str_compare_locale(a.autor, b.autor, false)
+end
+
+func _ordena()
+    var l: [Pieza] = []
+    for x in listas_cosas
+        l.push(x)
+    end
+    if _orden == 1
+        l.sort(_antes_titulo)
+    elif _orden == 2
+        l.sort(_antes_autor)
+    end
+    _vista = l
+end
+
+func _de_quien() -> String
+    if cuenta_estado != CUENTA_SI
+        if listas_cuenta != ""
+            return hueco(tr(301, "%1, sin conectar"), listas_cuenta)
+        end
+        return tr(186, "Solo en este Amiga")
+    elif cuenta_sin_red
+        return hueco(tr(302, "%1, sin red"), listas_cuenta)
+    end
+    return listas_cuenta
+end
+
+func _pinta_listas()
+    if not listas_hay()
+        return
+    end
+    estado = cuenta_van * 2
+    if cuenta_sin_red
+        estado = estado + 1
+    end
+    if estado != _v_cuenta or listas_van != _v_listas
+        _v_cuenta = estado
+        conectandose = cuenta_estado == CUENTA_PIDE or cuenta_estado == CUENTA_ESPERA
         mui_set_text(_o_pasos, "\33c" + _pasos())
         letrero_dice(cuenta_codigo)
-        if cuenta_estado == CUENTA_NO
-            mui_set_text(_o_conecta, tr(183, "Conectar"))
+        if cuenta_estado == CUENTA_SI
+            mui_set_text(_o_cuenta, tr(184, "Desconectar"))
         else
-            mui_set_text(_o_conecta, tr(184, "Cancelar"))
+            mui_set_text(_o_cuenta, tr(183, "Conectar..."))
         end
-        mui_set_text(_o_de_quien, "\33c" + _llano(cuenta_nombre, 40))
-        mui_set_visible(_o_sin, not hay)
-        mui_set_visible(_o_con, hay)
-        mui_set_visible(_o_favorita, hay)
+        mui_set_text(_o_de_quien, "\33c" + _llano(_de_quien(), 40))
+        mui_set_visible(_o_sin, conectandose)
+        mui_set_visible(_o_con, not conectandose)
     end
-    if cuenta_van_listas != _v_listas
-        _v_listas = cuenta_van_listas
-        _pon_opciones(_o_que_lista, cuenta_nombres, cuenta_lista)
-        _pon_opciones(_o_que_orden, cuenta_nombres_orden, cuenta_orden)
+    if listas_van != _v_listas or listas_va != _v_mia
+        _v_listas = listas_van
+        _pon_opciones(_o_que_lista, _nombres_listas(), listas_va)
         if mui_window_active(_guarda) != 0
             _pinta_guarda()
         end
     end
-    if cuenta_tanda != _v_mias_tanda
-        _v_mias_tanda = cuenta_tanda
-        _v_mias_total = 0
-        mui_list_clear(_o_mias)
-    end
-    if _v_mias_total > cuenta_piezas.length
-        # Se ha quitado una.
-        elegida = mui_get_value(_o_mias)
-        mui_list_clear(_o_mias)
-        _v_mias_total = 0
-        _echa_mias()
-        if elegida >= _v_mias_total
-            elegida = _v_mias_total - 1
+    otra = listas_va != _v_mia
+    if otra or listas_tanda != _v_mias_tanda or listas_van_marcas != _v_marcas or listas_van_bajadas != _v_bajadas
+        _v_mia = listas_va
+        _v_mias_tanda = listas_tanda
+        _v_bajadas = listas_van_bajadas
+        _ordena()
+        _f_mias = _pon_filas(_o_mias, _vista, _f_mias, true, otra)
+        if _vista.length == 0
+            _explica(_o_mias, tr(303, "Aquí no hay nada todavía. Elige una canción en otra pestaña y guárdala con Amiga+L, o hazla favorita con Amiga+F."))
         end
-        if elegida >= 0
-            mui_set_value(_o_mias, elegida)
-        end
-    end
-    if _v_mias_total < cuenta_piezas.length
-        _echa_mias()
-    end
-    if cuenta_hay_mas() != _v_hay_mias
-        _v_hay_mias = cuenta_hay_mas()
-        mui_set_enabled(_o_mas_mias, _v_hay_mias)
-    end
-end
-
-func _echa_mias()
-    while _v_mias_total < cuenta_piezas.length
-        lineas = ""
-        i = 0
-        while i < 40 and _v_mias_total < cuenta_piezas.length
-            lineas = lineas + _linea_web(cuenta_piezas[_v_mias_total]) + "\n"
-            _v_mias_total = _v_mias_total + 1
-            i = i + 1
-        end
-        mui_list_add_lines(_o_mias, lineas)
+        _v_web_va = "?"
     end
 end
 
 func _pinta_guarda()
-    mui_set_text(_o_cual, "\33c" + _llano(_g_titulo, TEXTO_MAX))
+    mui_set_text(_o_cual, "\33c" + _llano(_g_esa.titulo, TEXTO_MAX))
     mui_list_clear(_o_listas)
-    for n in cuenta_nombres
+    for n in _nombres_listas()
         mui_list_add(_o_listas, n)
     end
 end
 
-# La canción a la que se refiere la persona: la elegida en la lista de la web que esté a la vista o, si no, la que suena.
+# Un fichero de este disco, como canción de una lista. Si vino de la web, con su número.
+func _del_disco(ruta: String) -> Pieza
+    x = Pieza()
+    x.ruta = file_real_path(ruta)
+    if x.ruta == ""
+        return x
+    end
+    x.id = web_id_de(x.ruta)
+    x.titulo = _nombre(ruta)
+    if x.id > 0
+        listas_apunta_bajada(x.id, x.ruta)
+        for y in web_piezas
+            if y.id == x.id
+                return y
+            end
+        end
+    end
+    if toca_estado() != PARADO and toca_ruta() == ruta and str_trim(mod_titulo) != ""
+        x.titulo = _llano(str_trim(mod_titulo), 80)
+    end
+    if x.id > 0
+        # Lo que falta lo dirá la web. Mientras, que se sepa que suena.
+        x.formato = "Protracker"
+    end
+    return x
+end
+
+# La canción a la que se refiere la persona: la elegida en la lista que esté a la vista o, si no, la que suena. Sin ninguna, una sin
+# título.
 func _la_que_dice() -> Pieza
     donde = mui_get_value(_o_pestanas)
     if donde == EN_LA_WEB
@@ -782,78 +917,209 @@ func _la_que_dice() -> Pieza
         if n >= 0 and n < web_piezas.length
             return web_piezas[n]
         end
-    elif donde == LA_CUENTA and cuenta_estado == CUENTA_SI
+    elif donde == TUS_LISTAS
         n = mui_get_value(_o_mias)
-        if n >= 0 and n < cuenta_piezas.length
-            return cuenta_piezas[n]
+        if n >= 0 and n < _vista.length
+            return _vista[n]
+        end
+    elif donde != EL_DIBUJO
+        n = mui_get_value(_o_lista)
+        if n >= 0 and n < lista_total()
+            return _del_disco(lista_en(n + 1))
         end
     end
-    return web_la_que_suena()
+    if toca_estado() != PARADO
+        return _del_disco(toca_ruta())
+    end
+    return Pieza()
+end
+
+func _elige_antes()
+    avisa(tr(182, "Elige antes una canción"))
 end
 
 func _cambia_favorita()
+    cuenta_prepara_listas()
     x = _la_que_dice()
-    if x.id == 0
-        avisa(tr(182, "Elige antes una canción de la web"))
+    if x.titulo == ""
+        _elige_antes()
+    elif listas_es_favorita(x)
+        listas_saca(0, x)
+        _dice_o_no(hueco(tr(230, "Ya no es favorita: %1"), x.titulo))
+    elif listas_mete(0, x) > 0
+        _dice_o_no(hueco(tr(231, "Favorita: %1"), x.titulo))
     else
-        web_favorita(x)
+        avisa(tr(304, "No caben más"))
+    end
+end
+
+# Dice eso, salvo que no se haya podido guardar en el disco.
+func _dice_o_no(texto: String)
+    if listas_no_escribe
+        avisa(tr(305, "No se puede escribir en el cajón de las listas: al salir se perderá"))
+    else
+        avisa(texto)
     end
 end
 
 func _guarda_en()
+    cuenta_prepara_listas()
     x = _la_que_dice()
-    if x.id == 0
-        avisa(tr(182, "Elige antes una canción de la web"))
-    elif cuenta_estado != CUENTA_SI
-        avisa(tr(228, "Conéctate antes a tu cuenta, en su pestaña"))
-    else
-        _g_id = x.id
-        _g_titulo = x.titulo
-        cuenta_pide_listas()
-        mui_set_text(_o_nueva, "")
-        _pinta_guarda()
-        mui_window_open(_guarda)
-        mui_window_activate(_guarda)
+    if x.titulo == ""
+        _elige_antes()
+        return
     end
+    _g_esa = x
+    mui_set_text(_o_nueva, "")
+    _pinta_guarda()
+    mui_window_open(_guarda)
+    mui_window_activate(_guarda)
+    mui_set_active(_guarda, _o_nueva)
 end
 
 func _guarda_ya()
     nombre = str_trim(mui_get_text(_o_nueva))
-    n = mui_get_value(_o_listas)
-    if nombre == "" and n >= 0 and n < cuenta_nombres.length
-        nombre = cuenta_nombres[n]
-    end
+    cual = mui_get_value(_o_listas)
     if nombre != ""
-        mui_window_close(_guarda)
-        cuenta_a_lista(nombre, _g_id, _g_titulo)
+        if str_upper(nombre) == str_upper(_favoritas())
+            cual = 0
+        else
+            cual = listas_por_nombre(nombre)
+            if cual < 0
+                cual = listas_nueva(nombre)
+            end
+        end
+    end
+    if cual < 0 or cual >= listas_todas.length
+        return
+    end
+    mui_window_close(_guarda)
+    r = listas_mete(cual, _g_esa)
+    if r > 0
+        _dice_o_no(hueco(tr(233, "Guardada en %1"), _nombre_lista(cual)))
+    elif r == 0
+        avisa(hueco(tr(234, "Ya estaba en %1"), _nombre_lista(cual)))
+    else
+        avisa(tr(304, "No caben más"))
+    end
+end
+
+# ---- Las listas en sí
+
+func _abre_pregunta(para: Int, texto: String, dato: String)
+    _p_para = para
+    _p_lista = listas_va
+    mui_set_text(_o_que, "\33c" + texto)
+    mui_set_text(_o_dato, dato)
+    mui_set_visible(_o_dato, para != ID_BORRA)
+    mui_window_open(_pregunta)
+    mui_window_activate(_pregunta)
+    if para != ID_BORRA
+        mui_set_active(_pregunta, _o_dato)
+    end
+end
+
+func _de_lista(ev: Int)
+    cuenta_prepara_listas()
+    if ev == ID_NUEVA
+        _abre_pregunta(ev, tr(199, "¿Cómo se va a llamar la lista?"), "")
+    elif ev == ID_TENLA
+        if web_bajando_todas()
+            web_deja_todas()
+        elif web_baja_todas(_vista) == 0
+            avisa(tr(306, "Ya está entera en el disco"))
+        end
+    elif listas_va == 0
+        avisa(tr(307, "Las favoritas no cambian de nombre ni se borran"))
+    elif ev == ID_NOMBRA
+        _abre_pregunta(ev, tr(199, "¿Cómo se va a llamar la lista?"), _nombre_lista(listas_va))
+    else
+        _abre_pregunta(ev, hueco(tr(308, "¿Borrar la lista %1?"), _llano(_nombre_lista(listas_va), 40)), "")
+    end
+end
+
+func _responde()
+    dato = str_trim(mui_get_text(_o_dato))
+    if _p_para != ID_BORRA and dato == ""
+        return
+    end
+    mui_window_close(_pregunta)
+    if _p_para == ID_NUEVA
+        n = listas_nueva(dato)
+        if n < 0
+            avisa(hueco(tr(309, "No se puede llamar %1: ya la hay, o no caben más"), dato))
+        else
+            listas_abre(n)
+            _dice_o_no(hueco(tr(310, "Lista nueva: %1"), dato))
+        end
+    elif _p_lista != listas_va
+        # Mientras se pensaba, ha cambiado la que se ve.
+        return
+    elif _p_para == ID_NOMBRA
+        if not listas_nombra(listas_va, dato)
+            avisa(hueco(tr(309, "No se puede llamar %1: ya la hay, o no caben más"), dato))
+        end
+    else
+        nombre = _nombre_lista(listas_va)
+        listas_borra(listas_va)
+        avisa(hueco(tr(311, "Borrada: %1"), nombre))
+    end
+end
+
+func _mueve_en_lista(hacia: Int)
+    if mui_get_value(_o_pestanas) != TUS_LISTAS or listas_va == 0 or _orden != 0
+        avisa(tr(312, "Se cambian de sitio en una lista tuya, puesta \"como están\""))
+        return
+    end
+    n = mui_get_value(_o_mias)
+    if listas_mueve(n, hacia)
+        _pinta_listas()
+        mui_set_value(_o_mias, n + hacia)
+    end
+end
+
+func _saca_de_lista()
+    n = mui_get_value(_o_mias)
+    if n < 0 or n >= _vista.length
+        _elige_antes()
+    else
+        titulo = _vista[n].titulo
+        listas_saca(listas_va, _vista[n])
+        _dice_o_no(hueco(tr(236, "Fuera de la lista: %1"), titulo))
+    end
+end
+
+# Se abre la pestaña de las listas. La red solo hace falta si hay una cuenta.
+func _entra_en_listas()
+    cuenta_prepara_listas()
+    if cuenta_habia()
+        if web_entra()
+            cuenta_abre()
+        else
+            cuenta_sin_red = true
+            avisa(web_explica)
+        end
     end
 end
 
 func _pinta_web()
     _mide_letras()
-    _pinta_marcas()
     if web_van_filtros != _v_web_filtros
         _v_web_filtros = web_van_filtros
         _pinta_filtros()
     end
-    if web_tanda != _v_web_tanda
+    if web_tanda != _v_web_tanda or web_piezas.length != _f_web.length or listas_van_marcas != _v_marcas
+        _f_web = _pon_filas(_o_web, web_piezas, _f_web, false, web_tanda != _v_web_tanda)
         _v_web_tanda = web_tanda
-        _v_web_total = 0
-        mui_list_clear(_o_web)
-    end
-    if _v_web_total < web_piezas.length
-        lineas = ""
-        while _v_web_total < web_piezas.length
-            lineas = lineas + _linea_web(web_piezas[_v_web_total]) + "\n"
-            _v_web_total = _v_web_total + 1
-        end
-        mui_list_add_lines(_o_web, lineas)
         mui_set_enabled(_o_mas, web_hay_mas())
+        if web_piezas.length == 0
+            _v_explica = "?"
+        end
     end
     if web_explica != _v_explica
         _v_explica = web_explica
         if web_piezas.length == 0
-            _pinta_explica()
+            _explica(_o_web, web_explica)
         end
     end
     # En qué anda; si está quieta, lo que haya que decir, y si no, cuántas hay.
@@ -863,8 +1129,8 @@ func _pinta_web()
         va = web_dice
         if va == "" and web_piezas.length > 0 and mui_get_value(_o_pestanas) == EN_LA_WEB
             va = web_cuantas()
-        elif va == "" and cuenta_llego and mui_get_value(_o_pestanas) == LA_CUENTA
-            va = cuenta_cuantas()
+        elif va == "" and _vista.length > 0 and mui_get_value(_o_pestanas) == TUS_LISTAS
+            va = hueco(tr(247, "%1 canciones"), "#{_vista.length}")
         end
     end
     if va != _v_web_va
@@ -880,12 +1146,12 @@ func _pinta_web()
 end
 
 # Lo que no cabe en una línea, en el hueco de la lista.
-func _pinta_explica()
-    mui_list_clear(_o_web)
+func _explica(objeto: Int, texto: String)
+    mui_list_clear(objeto)
     linea = ""
-    for palabra in str_split(web_explica, " ")
+    for palabra in str_split(texto, " ")
         if linea.length + palabra.length >= _letras
-            mui_list_add(_o_web, linea)
+            mui_list_add(objeto, linea)
             linea = ""
         end
         if linea != ""
@@ -894,7 +1160,7 @@ func _pinta_explica()
         linea = linea + palabra
     end
     if linea != ""
-        mui_list_add(_o_web, linea)
+        mui_list_add(objeto, linea)
     end
 end
 
@@ -916,7 +1182,8 @@ func ventana_al_dia()
         return
     end
     _pinta_web()
-    _pinta_cuenta()
+    _pinta_listas()
+    _v_marcas = listas_van_marcas
     if lista_tanda != _v_tanda or lista_total() != _v_total or lista_va() != _v_marca
         _pinta_lista()
         # Lo que dice cuando no suena nada depende de si hay canciones.
@@ -1060,16 +1327,27 @@ func ventana_viene_de_la_web() -> Bool
     return _win != 0 and _ultima_web != "" and toca_ruta() == _ultima_web and lista_va() == lista_total()
 end
 
+# Que se vea cuál se ha pedido, si está en la lista.
+func _elige_la_que_va()
+    if web_de_lista
+        n = listas_sitio(_vista, web_ultima)
+        if n >= 0
+            mui_set_value(_o_mias, n)
+        end
+    else
+        n = listas_sitio(web_piezas, web_ultima)
+        if n >= 0
+            mui_set_value(_o_web, n)
+        end
+    end
+end
+
 # Baja la siguiente de la web. false si no hay más.
 func ventana_sigue_la_web() -> Bool
     _sola = true
     hay = web_baja_otra()
     if hay
-        if web_de_cuenta
-            mui_set_value(_o_mias, web_va)
-        else
-            mui_set_value(_o_web, web_va)
-        end
+        _elige_la_que_va()
     end
     return hay
 end
@@ -1148,12 +1426,13 @@ func _hace(ev: Int)
         toca_mira_repite()
     elif ev == ID_PESTANA
         donde = mui_get_value(_o_pestanas)
-        if donde == EN_LA_WEB and web_entra()
-            web_abre()
-        elif donde == LA_CUENTA and web_entra()
-            cuenta_abre()
-        elif donde == LA_CUENTA
-            avisa(web_explica)
+        if donde == EN_LA_WEB
+            cuenta_prepara_listas()
+            if web_entra()
+                web_abre()
+            end
+        elif donde == TUS_LISTAS
+            _entra_en_listas()
         end
         visor_mira(donde == EL_DIBUJO)
         _v_web_va = ""
@@ -1166,36 +1445,51 @@ func _hace(ev: Int)
         mui_set_enabled(_o_mas, false)
     elif ev == ID_ELIGE_WEB
         _sola = false
-        web_baja(mui_get_value(_o_web), false)
+        web_baja(mui_get_value(_o_web))
     elif ev == ID_ELIGE_MIA
         _sola = false
-        web_baja(mui_get_value(_o_mias), true)
-    elif ev == ID_MAS_MIAS
-        cuenta_mas()
+        web_baja_de_lista(_vista, mui_get_value(_o_mias))
+    elif ev == ID_CANCELA
+        cuenta_no_conecta()
     elif ev == ID_CONECTA
-        if cuenta_estado != CUENTA_NO
-            cuenta_no_conecta()
+        if cuenta_estado == CUENTA_SI
+            cuenta_sal()
         elif web_entra()
             cuenta_conecta()
         else
             avisa(web_explica)
         end
-    elif ev == ID_DESCONECTA
-        cuenta_sal()
     elif ev == ID_FAVORITA
         _cambia_favorita()
     elif ev == ID_A_LISTA
         _guarda_en()
     elif ev == ID_QUITA_MIA
-        if not cuenta_quita(mui_get_value(_o_mias))
-            avisa(tr(153, "Elige antes una canción de la lista"))
-        end
+        _saca_de_lista()
     elif ev == ID_QUE_LISTA
-        cuenta_elige_lista(_cual_pone(_o_que_lista, cuenta_nombres))
-        _pon_opcion(_o_que_lista, cuenta_nombres, cuenta_lista)
+        n = _cual_pone(_o_que_lista, _nombres_listas())
+        if n >= 0 and n != listas_va
+            listas_abre(n)
+            cuenta_mira_lista(n)
+        else
+            _pon_opcion(_o_que_lista, _nombres_listas(), listas_va)
+        end
     elif ev == ID_QUE_ORDEN
-        cuenta_elige_orden(_cual_pone(_o_que_orden, cuenta_nombres_orden))
-        _pon_opcion(_o_que_orden, cuenta_nombres_orden, cuenta_orden)
+        n = _cual_pone(_o_que_orden, _ordenes)
+        if n >= 0 and n != _orden
+            _orden = n
+            _v_mia = -1
+        end
+        _pon_opcion(_o_que_orden, _ordenes, _orden)
+    elif ev == ID_NUEVA or ev == ID_NOMBRA or ev == ID_BORRA or ev == ID_TENLA
+        _de_lista(ev)
+    elif ev == ID_SUBE
+        _mueve_en_lista(-1)
+    elif ev == ID_BAJA
+        _mueve_en_lista(1)
+    elif ev == ID_SI
+        _responde()
+    elif ev == ID_NO
+        mui_window_close(_pregunta)
     elif ev == ID_GUARDA
         _guarda_ya()
     elif ev == ID_NO_GUARDA

@@ -1,0 +1,987 @@
+# Las listas de la persona: sus favoritas y las que haga. Viven en el disco de este ordenador, y valen sin red y sin cuenta. Si
+# hay una cuenta de la web conectada, además se tienen iguales allí: aquí se hace el cambio, se apunta lo que hay que mandar, y
+# amiga/cuenta.dash lo manda cuando puede. No habla con la red ni pinta nada.
+#
+# En una lista caben canciones de la web (tienen número) y ficheros del disco (tienen ruta, y el número es 0). La web solo sabe
+# de las suyas: las del disco se quedan en este ordenador.
+#
+# En su cajón hay un fichero con las listas que hay ("indice"), uno por cada una con su número, lo que falta por mandar
+# ("pendiente") y dónde está cada canción que se ha bajado ("bajadas"). Son texto. Cada uno se escribe aparte y se cambia por el
+# viejo cuando está entero; y al leerlos no se da nada por bueno.
+import "../red/http.dash"
+import "../red/lectura.dash"
+
+const LISTAS_MAX = 201
+const LISTA_COSAS_MAX = 1000
+const _APUNTES_MAX = 4000
+const _BAJADAS_MAX = 3000
+const _MARCA = "Chipnotik listas 1"
+const _RUTA_MAX = 230
+
+struct Guardada
+    # El de su fichero. El 0 es el de las favoritas.
+    numero: Int = 0
+    nombre: String = ""
+    # El que tiene en la web, o "" si allí no está todavía.
+    codigo: String = ""
+    # Si es de la cuenta, o solo de este ordenador.
+    de_cuenta: Bool = false
+    cuantas: Int = 0
+    # Las que decía la web que llevaba cuando se trajo; -1, nunca. Allí puede llevar más: aquí no todas se saben tocar.
+    en_la_web: Int = -1
+end
+
+# Un cambio que hay que mandar a la web.
+const APUNTE_FAVORITA = 1
+const APUNTE_YA_NO = 2
+const APUNTE_PON = 3
+const APUNTE_QUITA = 4
+const APUNTE_NUEVA = 5
+const APUNTE_NOMBRE = 6
+const APUNTE_ORDEN = 7
+const APUNTE_BORRA = 8
+struct Apunte
+    que: Int = 0
+    lista: Int = 0
+    id: Int = 0
+    codigo: String = ""
+end
+
+# Todas, con las favoritas delante. listas_van cambia cuando cambia alguna; listas_tanda, lo que lleva la que se ve.
+var listas_todas: [Guardada] = []
+var listas_van: Int = 0
+var listas_va: Int = 0
+var listas_cosas: [Pieza] = []
+var listas_tanda: Int = 0
+var listas_apuntes: [Apunte] = []
+# De quién es la cuenta con la que se tienen iguales, o "".
+var listas_cuenta: String = ""
+# Si el primer apunte se está mandando: no se puede tocar.
+var listas_mandando: Bool = false
+# Si la última vez no se pudo escribir.
+var listas_no_escribe: Bool = false
+
+var _base: String = ""
+var _hechas: Bool = false
+
+# ---- Números que están o no están: una tabla que se mira por el resto, y al chocar, la casilla siguiente
+
+const _CASILLAS = 8192
+var _marcas: [Int] = []
+var _marcas_rutas: [String] = []
+# Cambia cuando cambia cuáles son favoritas.
+var listas_van_marcas: Int = 0
+var _sitios: [Int] = []
+# Cambia cuando se apunta dónde está una canción.
+var listas_van_bajadas: Int = 0
+var _baj_ids: [Int] = []
+var _baj_rutas: [String] = []
+
+func _tabla(t: [Int])
+    if t.length == 0
+        i = 0
+        while i < _CASILLAS
+            t.push(0)
+            i = i + 1
+        end
+    else
+        i = 0
+        while i < _CASILLAS
+            t[i] = 0
+            i = i + 1
+        end
+    end
+end
+
+func _casilla(t: [Int], id: Int) -> Int
+    i = id % _CASILLAS
+    while t[i] != 0 and t[i] != id
+        i = i + 1
+        if i == _CASILLAS
+            i = 0
+        end
+    end
+    return i
+end
+
+func _remarca(cosas: [Pieza])
+    _tabla(_marcas)
+    _marcas_rutas.clear()
+    for x in cosas
+        if x.id > 0
+            _marcas[_casilla(_marcas, x.id)] = x.id
+        else
+            _marcas_rutas.push(x.ruta)
+        end
+    end
+    listas_van_marcas = listas_van_marcas + 1
+end
+
+func listas_es_favorita(x: Pieza) -> Bool
+    if not _hechas
+        return false
+    end
+    if x.id == 0
+        return x.ruta in _marcas_rutas
+    end
+    return _marcas[_casilla(_marcas, x.id)] != 0
+end
+
+# ---- El disco
+
+func _texto_llano(t: String, tope: Int) -> String
+    r = t
+    if r.length > tope
+        r = r[:tope]
+    end
+    i = 0
+    while i < r.length
+        c = str_code(r, i)
+        if c < 32 or (c > 126 and c < 160)
+            r = r[:i] + "?" + r[i + 1:]
+        end
+        i = i + 1
+    end
+    return r
+end
+
+func _escribe(nombre: String, lineas: [String]) -> Bool
+    if _base == ""
+        return false
+    end
+    if not file_exists(_base)
+        dir_create(_base[:_base.length - 1])
+    end
+    f = file_open(_base + nombre + ".nuevo", 1006)
+    bien = f != 0
+    if bien
+        for l in lineas
+            if bien and file_write_line(f, l) != 0
+                bien = false
+            end
+        end
+        file_close(f)
+    end
+    if bien
+        if file_exists(_base + nombre)
+            file_delete(_base + nombre)
+        end
+        bien = file_rename(_base + nombre + ".nuevo", _base + nombre)
+    elif f != 0
+        file_delete(_base + nombre + ".nuevo")
+    end
+    listas_no_escribe = not bien
+    return bien
+end
+
+func _al_final(nombre: String, linea: String) -> Bool
+    if not file_exists(_base + nombre)
+        return false
+    end
+    f = file_open(_base + nombre, 1004)
+    if f == 0
+        return false
+    end
+    file_seek(f, 0, 1)
+    bien = file_write_line(f, linea) == 0
+    file_close(f)
+    return bien
+end
+
+# Las líneas de un fichero. Ninguna, si no está o si es demasiado grande para ser de aquí.
+func _lineas(nombre: String, tope: Int) -> [String]
+    var nada: [String] = []
+    ruta = _base + nombre
+    if not file_exists(ruta)
+        # Se quedó a medio cambiar.
+        ruta = ruta + ".nuevo"
+        if not file_exists(ruta)
+            return nada
+        end
+    end
+    n = file_size(ruta)
+    if n <= 0 or n > tope
+        return nada
+    end
+    texto = file_read_text(ruta)
+    if texto == nil
+        return nada
+    end
+    return str_split(texto, "\n")
+end
+
+func _guarda_indice()
+    var l: [String] = [_MARCA, "cuenta\t" + listas_cuenta]
+    for x in listas_todas
+        suya = 0
+        if x.de_cuenta
+            suya = 1
+        end
+        l.push("#{x.numero}\t" + x.codigo + "\t#{suya}\t#{x.cuantas}\t#{x.en_la_web}\t" + x.nombre)
+    end
+    _escribe("indice", l)
+end
+
+func _guarda_apuntes()
+    var l: [String] = []
+    for a in listas_apuntes
+        l.push("#{a.que}\t#{a.lista}\t#{a.id}\t" + a.codigo)
+    end
+    _escribe("pendiente", l)
+end
+
+func _linea(x: Pieza) -> String
+    return "#{x.id}\t" + x.titulo + "\t" + x.autor + "\t" + x.formato + "\t" + x.ruta
+end
+
+func _guarda_cosas(numero: Int, cosas: [Pieza]) -> Bool
+    var l: [String] = []
+    for x in cosas
+        l.push(_linea(x))
+    end
+    return _escribe("#{numero}", l)
+end
+
+func _lee_cosas(numero: Int) -> [Pieza]
+    var r: [Pieza] = []
+    for linea in _lineas("#{numero}", 600000)
+        p = str_split(linea, "\t")
+        if p.length == 5 and r.length < LISTA_COSAS_MAX
+            x = Pieza()
+            x.id = lee_id(p[0])
+            x.titulo = _texto_llano(p[1], 80)
+            x.autor = _texto_llano(p[2], 80)
+            x.formato = _texto_llano(p[3], 80)
+            if x.id == 0 and p[4].length <= _RUTA_MAX
+                x.ruta = p[4]
+            end
+            if x.id > 0 or x.ruta != ""
+                r.push(x)
+            end
+        end
+    end
+    return r
+end
+
+# Un número de los de casa, que puede ser -1.
+func _entero(t: String) -> Int
+    if t == "-1"
+        return -1
+    end
+    return lee_id(t)
+end
+
+func _lee_indice()
+    listas_todas.clear()
+    primera = true
+    vale = false
+    for linea in _lineas("indice", 100000)
+        p = str_split(linea, "\t")
+        if primera
+            primera = false
+            vale = linea == _MARCA
+        elif vale and p.length == 2 and p[0] == "cuenta"
+            listas_cuenta = _texto_llano(p[1], 80)
+        elif vale and p.length == 6 and listas_todas.length < LISTAS_MAX
+            g = Guardada()
+            g.numero = lee_id(p[0])
+            if lee_clave_vale(p[1])
+                g.codigo = p[1]
+            end
+            g.de_cuenta = p[2] == "1" and listas_cuenta != ""
+            g.cuantas = lee_id(p[3])
+            g.en_la_web = _entero(p[4])
+            g.nombre = _texto_llano(p[5], 80)
+            # Las favoritas van delante y son únicas, y ninguna repite número.
+            if (listas_todas.length == 0) == (g.numero == 0) and _por_numero(g.numero) < 0
+                listas_todas.push(g)
+            end
+        end
+    end
+    if listas_todas.length == 0
+        listas_todas.push(Guardada())
+        listas_todas[0].de_cuenta = listas_cuenta != ""
+    end
+end
+
+func _lee_apuntes()
+    listas_apuntes.clear()
+    for linea in _lineas("pendiente", 200000)
+        p = str_split(linea, "\t")
+        if p.length == 4 and listas_apuntes.length < _APUNTES_MAX
+            a = Apunte()
+            a.que = lee_id(p[0])
+            a.lista = lee_id(p[1])
+            a.id = lee_id(p[2])
+            if lee_clave_vale(p[3])
+                a.codigo = p[3]
+            end
+            if a.que >= APUNTE_FAVORITA and a.que <= APUNTE_BORRA and listas_cuenta != ""
+                listas_apuntes.push(a)
+            end
+        end
+    end
+end
+
+func _lee_bajadas()
+    _baj_ids.clear()
+    _baj_rutas.clear()
+    for linea in _lineas("bajadas", 800000)
+        i = str_find(linea, "\t")
+        if i > 0 and _baj_ids.length < _BAJADAS_MAX
+            id = lee_id(linea[:i])
+            ruta = linea[i + 1:]
+            if id > 0 and ruta != "" and ruta.length <= _RUTA_MAX
+                _baj_ids.push(id)
+                _baj_rutas.push(ruta)
+            end
+        end
+    end
+    _reparte_bajadas()
+end
+
+# La casilla de cada número en _baj_tabla dice en _sitios cuál es de _baj_rutas.
+var _baj_tabla: [Int] = []
+func _reparte_bajadas()
+    _tabla(_baj_tabla)
+    _tabla(_sitios)
+    i = 0
+    while i < _baj_ids.length
+        k = _casilla(_baj_tabla, _baj_ids[i])
+        _baj_tabla[k] = _baj_ids[i]
+        _sitios[k] = i
+        i = i + 1
+    end
+end
+
+# Dónde está una canción de la web que ya se bajó, o "". No mira si el fichero sigue ahí.
+func listas_bajada(id: Int) -> String
+    if not _hechas or id <= 0
+        return ""
+    end
+    k = _casilla(_baj_tabla, id)
+    if _baj_tabla[k] == 0
+        return ""
+    end
+    return _baj_rutas[_sitios[k]]
+end
+
+func listas_apunta_bajada(id: Int, ruta: String)
+    if not _hechas or id <= 0 or ruta == "" or ruta.length > _RUTA_MAX or listas_bajada(id) == ruta
+        return
+    end
+    listas_van_bajadas = listas_van_bajadas + 1
+    k = _casilla(_baj_tabla, id)
+    if _baj_tabla[k] != 0
+        _baj_rutas[_sitios[k]] = ruta
+    elif _baj_ids.length > 0 and _baj_ids.length < _BAJADAS_MAX
+        # Lo de siempre: una más, al final.
+        _baj_ids.push(id)
+        _baj_rutas.push(ruta)
+        _baj_tabla[k] = id
+        _sitios[k] = _baj_ids.length - 1
+        if _al_final("bajadas", "#{id}\t" + ruta)
+            return
+        end
+    else
+        if _baj_ids.length >= _BAJADAS_MAX
+            # Las más viejas se olvidan: siguen en el disco, y si se piden se encuentran allí.
+            i = 0
+            while i < 500
+                _baj_ids.remove(0)
+                _baj_rutas.remove(0)
+                i = i + 1
+            end
+        end
+        _baj_ids.push(id)
+        _baj_rutas.push(ruta)
+        _reparte_bajadas()
+    end
+    var l: [String] = []
+    i = 0
+    while i < _baj_ids.length
+        l.push("#{_baj_ids[i]}\t" + _baj_rutas[i])
+        i = i + 1
+    end
+    _escribe("bajadas", l)
+end
+
+# Lee lo que haya en ese cajón, que acaba en "/" o en ":". Si no hay nada, están las favoritas, vacías.
+func listas_empieza(cajon: String)
+    if _hechas
+        return
+    end
+    _base = cajon
+    _tabla(_marcas)
+    _lee_indice()
+    _lee_apuntes()
+    _lee_bajadas()
+    _hechas = true
+    _abre(0)
+    _remarca(listas_cosas)
+    listas_van = listas_van + 1
+end
+
+func listas_hay() -> Bool
+    return _hechas
+end
+
+# ---- Buscar
+
+func _por_numero(numero: Int) -> Int
+    i = 0
+    while i < listas_todas.length
+        if listas_todas[i].numero == numero
+            return i
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+func listas_por_numero(numero: Int) -> Int
+    return _por_numero(numero)
+end
+
+func listas_por_nombre(nombre: String) -> Int
+    n = str_upper(str_trim(nombre))
+    i = 1
+    while i < listas_todas.length
+        if str_upper(listas_todas[i].nombre) == n
+            return i
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+func _misma(a: Pieza, b: Pieza) -> Bool
+    if a.id != 0 or b.id != 0
+        return a.id == b.id
+    end
+    return a.ruta == b.ruta
+end
+
+# El sitio de una canción en esas, o -1.
+func listas_sitio(cosas: [Pieza], x: Pieza) -> Int
+    i = 0
+    while i < cosas.length
+        if _misma(cosas[i], x)
+            return i
+        end
+        i = i + 1
+    end
+    return -1
+end
+
+# ---- Lo que hay que mandar
+
+func _del_mismo(a: Apunte, que: Int, lista: Int, id: Int) -> Bool
+    if a.lista != lista
+        return false
+    end
+    if que == APUNTE_FAVORITA or que == APUNTE_YA_NO
+        return (a.que == APUNTE_FAVORITA or a.que == APUNTE_YA_NO) and a.id == id
+    elif que == APUNTE_PON or que == APUNTE_QUITA
+        return (a.que == APUNTE_PON or a.que == APUNTE_QUITA) and a.id == id
+    end
+    return a.que == que
+end
+
+# Apunta un cambio. Si había otro sin mandar de lo mismo, sobra: vale el último.
+func _apunta(que: Int, lista: Int, id: Int, codigo: String)
+    i = listas_apuntes.length - 1
+    primero = 0
+    if listas_mandando
+        primero = 1
+    end
+    while i >= primero
+        if _del_mismo(listas_apuntes[i], que, lista, id)
+            listas_apuntes.remove(i)
+        end
+        i = i - 1
+    end
+    if listas_apuntes.length < _APUNTES_MAX
+        a = Apunte()
+        a.que = que
+        a.lista = lista
+        a.id = id
+        a.codigo = codigo
+        listas_apuntes.push(a)
+    end
+end
+
+# El primero ya está hecho, o no hay que hacerlo.
+func listas_despacha()
+    listas_mandando = false
+    if listas_apuntes.length > 0
+        listas_apuntes.remove(0)
+        _guarda_apuntes()
+    end
+end
+
+func _olvida_apuntes(lista: Int)
+    i = listas_apuntes.length - 1
+    primero = 0
+    if listas_mandando
+        primero = 1
+    end
+    while i >= primero
+        if listas_apuntes[i].lista == lista
+            listas_apuntes.remove(i)
+        end
+        i = i - 1
+    end
+end
+
+func listas_quedan_de(lista: Int) -> Bool
+    for a in listas_apuntes
+        if a.lista == lista
+            return true
+        end
+    end
+    return false
+end
+
+# ---- Cambiar
+
+func _abre(cual: Int)
+    listas_va = cual
+    listas_cosas = _lee_cosas(listas_todas[cual].numero)
+    listas_tanda = listas_tanda + 1
+end
+
+func listas_abre(cual: Int)
+    if cual >= 0 and cual < listas_todas.length and cual != listas_va
+        _abre(cual)
+    end
+end
+
+func _cosas_de(cual: Int) -> [Pieza]
+    if cual == listas_va
+        return listas_cosas
+    end
+    return _lee_cosas(listas_todas[cual].numero)
+end
+
+# Lo que lleva esa lista ha cambiado.
+func _cambiada(cual: Int, cosas: [Pieza]) -> Bool
+    listas_todas[cual].cuantas = cosas.length
+    bien = _guarda_cosas(listas_todas[cual].numero, cosas)
+    _guarda_indice()
+    if cual == listas_va
+        listas_cosas = cosas
+        listas_tanda = listas_tanda + 1
+    end
+    if cual == 0
+        _remarca(cosas)
+    end
+    listas_van = listas_van + 1
+    return bien
+end
+
+func _copia(x: Pieza) -> Pieza
+    c = Pieza()
+    c.id = x.id
+    c.titulo = x.titulo
+    c.autor = x.autor
+    c.formato = x.formato
+    if x.id == 0
+        c.ruta = x.ruta
+    end
+    return c
+end
+
+# Mete una canción al final de esa lista. 1, dentro; 0, ya estaba; -1, no cabe.
+func listas_mete(cual: Int, x: Pieza) -> Int
+    if cual < 0 or cual >= listas_todas.length or (x.id == 0 and (x.ruta == "" or x.ruta.length > _RUTA_MAX))
+        return -1
+    end
+    cosas = _cosas_de(cual)
+    if listas_sitio(cosas, x) >= 0
+        return 0
+    end
+    if cosas.length >= LISTA_COSAS_MAX
+        return -1
+    end
+    cosas.push(_copia(x))
+    if listas_todas[cual].de_cuenta and x.id > 0
+        if cual == 0
+            _apunta(APUNTE_FAVORITA, 0, x.id, "")
+        else
+            _apunta(APUNTE_PON, listas_todas[cual].numero, x.id, "")
+        end
+        _guarda_apuntes()
+    end
+    _cambiada(cual, cosas)
+    return 1
+end
+
+func listas_saca(cual: Int, x: Pieza) -> Bool
+    if cual < 0 or cual >= listas_todas.length
+        return false
+    end
+    cosas = _cosas_de(cual)
+    n = listas_sitio(cosas, x)
+    if n < 0
+        return false
+    end
+    id = cosas[n].id
+    cosas.remove(n)
+    if listas_todas[cual].de_cuenta and id > 0
+        if cual == 0
+            _apunta(APUNTE_YA_NO, 0, id, "")
+        else
+            _apunta(APUNTE_QUITA, listas_todas[cual].numero, id, "")
+        end
+        _guarda_apuntes()
+    end
+    _cambiada(cual, cosas)
+    return true
+end
+
+# Sube (-1) o baja (1) un sitio la que está en `n`, en la lista que se ve.
+func listas_mueve(n: Int, hacia: Int) -> Bool
+    otro = n + hacia
+    if n < 0 or n >= listas_cosas.length or otro < 0 or otro >= listas_cosas.length
+        return false
+    end
+    x = listas_cosas[n]
+    y = listas_cosas[otro]
+    listas_cosas[n] = y
+    listas_cosas[otro] = x
+    # El orden de las favoritas lo pone la web, y a la web le da igual dónde esté una del disco.
+    if listas_va > 0 and listas_todas[listas_va].de_cuenta and x.id > 0 and y.id > 0
+        _apunta(APUNTE_ORDEN, listas_todas[listas_va].numero, 0, "")
+        _guarda_apuntes()
+    end
+    _cambiada(listas_va, listas_cosas)
+    return true
+end
+
+func _numero_libre() -> Int
+    n = 0
+    for g in listas_todas
+        if g.numero > n
+            n = g.numero
+        end
+    end
+    return n + 1
+end
+
+# Una lista nueva, vacía. Da su sitio, o -1 si no caben más o el nombre no vale.
+func listas_nueva(nombre: String) -> Int
+    n = _texto_llano(str_trim(nombre), 80)
+    if n == "" or listas_todas.length >= LISTAS_MAX or listas_por_nombre(n) >= 0
+        return -1
+    end
+    g = Guardada()
+    g.numero = _numero_libre()
+    g.nombre = n
+    g.de_cuenta = listas_cuenta != ""
+    listas_todas.push(g)
+    if g.de_cuenta
+        _apunta(APUNTE_NUEVA, g.numero, 0, "")
+        _guarda_apuntes()
+    end
+    var vacia: [Pieza] = []
+    _guarda_cosas(g.numero, vacia)
+    _guarda_indice()
+    listas_van = listas_van + 1
+    return listas_todas.length - 1
+end
+
+func listas_nombra(cual: Int, nombre: String) -> Bool
+    n = _texto_llano(str_trim(nombre), 80)
+    if cual < 1 or cual >= listas_todas.length or n == ""
+        return false
+    end
+    otra = listas_por_nombre(n)
+    if otra >= 0 and otra != cual
+        return false
+    end
+    listas_todas[cual].nombre = n
+    if listas_todas[cual].de_cuenta
+        _apunta(APUNTE_NOMBRE, listas_todas[cual].numero, 0, "")
+        _guarda_apuntes()
+    end
+    _guarda_indice()
+    listas_van = listas_van + 1
+    return true
+end
+
+# Quita la lista de aquí, sin decírselo a la web.
+func _tira(cual: Int)
+    numero = listas_todas[cual].numero
+    ve = listas_va
+    listas_todas.remove(cual)
+    if file_exists(_base + "#{numero}")
+        file_delete(_base + "#{numero}")
+    end
+    _guarda_indice()
+    if ve == cual
+        _abre(0)
+    elif ve > cual
+        listas_va = ve - 1
+    end
+    listas_van = listas_van + 1
+end
+
+func listas_borra(cual: Int) -> Bool
+    if cual < 1 or cual >= listas_todas.length
+        return false
+    end
+    g = listas_todas[cual]
+    if g.de_cuenta
+        _olvida_apuntes(g.numero)
+        if g.codigo != "" or listas_mandando
+            # Si se está creando ahora mismo, el código llega luego (listas_ya_tiene_codigo).
+            _apunta(APUNTE_BORRA, g.numero, 0, g.codigo)
+        end
+        _guarda_apuntes()
+    end
+    _tira(cual)
+    return true
+end
+
+# ---- Lo que viene de la web
+
+# La lista con ese número ya está en la web, con ese código.
+func listas_ya_tiene_codigo(numero: Int, codigo: String)
+    for a in listas_apuntes
+        if a.que == APUNTE_BORRA and a.lista == numero and a.codigo == ""
+            a.codigo = codigo
+        end
+    end
+    i = _por_numero(numero)
+    if i > 0
+        # Con unica=1 puede ser una que ya había allí: lo que lleve se trae después.
+        listas_todas[i].codigo = codigo
+        listas_todas[i].en_la_web = -1
+        _guarda_indice()
+    end
+end
+
+# Se queda solo en este ordenador: en la web ya no está, o no cabe.
+func listas_solo_aqui(cual: Int)
+    if cual > 0 and cual < listas_todas.length
+        _olvida_apuntes(listas_todas[cual].numero)
+        _guarda_apuntes()
+        listas_todas[cual].de_cuenta = false
+        listas_todas[cual].codigo = ""
+        listas_todas[cual].en_la_web = -1
+        _guarda_indice()
+        listas_van = listas_van + 1
+    end
+end
+
+func _tiene_del_disco(cual: Int) -> Bool
+    for x in _cosas_de(cual)
+        if x.id == 0
+            return true
+        end
+    end
+    return false
+end
+
+# Los nombres de dos listas de la web pueden ser iguales, y aquí se eligen por su nombre.
+func _nombre_libre(nombre: String, salvo: Int) -> String
+    base = nombre
+    if base == ""
+        base = "?"
+    end
+    n = base
+    i = 2
+    otra = listas_por_nombre(n)
+    while otra >= 0 and otra != salvo
+        n = base + " (#{i})"
+        i = i + 1
+        otra = listas_por_nombre(n)
+    end
+    return n
+end
+
+# Las listas que hay en la web: códigos, títulos y cuántas llevan, a la par. Solo cuando no queda nada por mandar.
+func listas_pon_las_de_la_web(codigos: [String], titulos: [String], cuantas: [Int])
+    if listas_apuntes.length > 0
+        return
+    end
+    # Las que allí ya no están.
+    i = listas_todas.length - 1
+    while i > 0
+        if listas_todas[i].de_cuenta and not (listas_todas[i].codigo in codigos)
+            if _tiene_del_disco(i)
+                listas_solo_aqui(i)
+            else
+                _tira(i)
+            end
+        end
+        i = i - 1
+    end
+    k = 0
+    while k < codigos.length
+        cual = -1
+        i = 1
+        while i < listas_todas.length
+            if listas_todas[i].codigo == codigos[k]
+                cual = i
+            end
+            i = i + 1
+        end
+        if cual < 0 and listas_todas.length < LISTAS_MAX
+            g = Guardada()
+            g.numero = _numero_libre()
+            g.codigo = codigos[k]
+            g.de_cuenta = true
+            g.cuantas = cuantas[k]
+            g.nombre = _nombre_libre(titulos[k], -1)
+            listas_todas.push(g)
+        elif cual > 0
+            if listas_todas[cual].nombre != titulos[k] and not _es_ese_con_numero(listas_todas[cual].nombre, titulos[k])
+                listas_todas[cual].nombre = _nombre_libre(titulos[k], cual)
+            end
+        end
+        k = k + 1
+    end
+    _guarda_indice()
+    listas_van = listas_van + 1
+end
+
+# "Rock (2)" es como se llama aquí la segunda "Rock".
+func _es_ese_con_numero(aqui: String, alli: String) -> Bool
+    return str_starts(aqui, alli + " (") and str_ends(aqui, ")") and aqui.length <= alli.length + 6
+end
+
+# Lo que lleva una lista en la web, entero y en su orden. Las del disco se quedan detrás de la que tenían delante. false si
+# mientras se ha cambiado aquí: hay que traerla otra vez.
+func listas_pon_cosas(cual: Int, vienen: [Pieza], cuantas: Int) -> Bool
+    if cual < 0 or cual >= listas_todas.length or listas_quedan_de(listas_todas[cual].numero)
+        return false
+    end
+    antes = _cosas_de(cual)
+    var cosas: [Pieza] = []
+    for x in vienen
+        if cosas.length < LISTA_COSAS_MAX
+            cosas.push(_copia(x))
+        end
+    end
+    i = 0
+    while i < antes.length
+        if antes[i].id == 0 and cosas.length < LISTA_COSAS_MAX
+            en = 0
+            j = i - 1
+            while j >= 0 and en == 0
+                n = listas_sitio(cosas, antes[j])
+                if n >= 0
+                    en = n + 1
+                end
+                j = j - 1
+            end
+            cosas.insert(en, antes[i])
+        end
+        i = i + 1
+    end
+    listas_todas[cual].en_la_web = cuantas
+    if _iguales(antes, cosas)
+        _guarda_indice()
+        return true
+    end
+    _cambiada(cual, cosas)
+    return true
+end
+
+func _iguales(a: [Pieza], b: [Pieza]) -> Bool
+    if a.length != b.length
+        return false
+    end
+    i = 0
+    while i < a.length
+        if not _misma(a[i], b[i]) or a[i].titulo != b[i].titulo or a[i].autor != b[i].autor
+            return false
+        end
+        i = i + 1
+    end
+    return true
+end
+
+# Los números de las de la web, en su orden, separados por comas.
+func listas_orden_de(cual: Int) -> String
+    var l: [String] = []
+    for x in _cosas_de(cual)
+        if x.id > 0
+            l.push("#{x.id}")
+        end
+    end
+    return str_join(l, ",")
+end
+
+# ---- La cuenta
+
+# Se ha conectado a la cuenta de esa persona. Lo que hubiera hecho aquí sin cuenta sube a ella.
+func listas_conecta(nombre: String)
+    if listas_cuenta == nombre
+        return
+    end
+    if listas_cuenta != ""
+        listas_desconecta()
+    end
+    listas_cuenta = nombre
+    i = 0
+    while i < listas_todas.length
+        g = listas_todas[i]
+        g.de_cuenta = true
+        if i > 0
+            _apunta(APUNTE_NUEVA, g.numero, 0, "")
+        end
+        for x in _cosas_de(i)
+            if x.id > 0 and i == 0
+                _apunta(APUNTE_FAVORITA, 0, x.id, "")
+            elif x.id > 0
+                _apunta(APUNTE_PON, g.numero, x.id, "")
+            end
+        end
+        i = i + 1
+    end
+    _guarda_apuntes()
+    _guarda_indice()
+    listas_van = listas_van + 1
+end
+
+# Es la misma cuenta de antes, que ahora se llama así.
+func listas_se_llama(nombre: String)
+    if listas_cuenta != nombre and listas_cuenta != ""
+        listas_cuenta = nombre
+        _guarda_indice()
+        listas_van = listas_van + 1
+    end
+end
+
+# Se deja la cuenta: lo suyo se va con ella, y sigue en la web. Se queda lo del disco de este ordenador.
+func listas_desconecta()
+    listas_mandando = false
+    listas_apuntes.clear()
+    _guarda_apuntes()
+    i = listas_todas.length - 1
+    while i >= 0
+        if listas_todas[i].de_cuenta
+            if i > 0 and not _tiene_del_disco(i)
+                _tira(i)
+            else
+                var quedan: [Pieza] = []
+                for x in _cosas_de(i)
+                    if x.id == 0
+                        quedan.push(x)
+                    end
+                end
+                listas_todas[i].de_cuenta = false
+                listas_todas[i].codigo = ""
+                listas_todas[i].en_la_web = -1
+                _cambiada(i, quedan)
+            end
+        end
+        i = i - 1
+    end
+    listas_cuenta = ""
+    _guarda_indice()
+    listas_van = listas_van + 1
+end

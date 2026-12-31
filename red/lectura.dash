@@ -17,6 +17,8 @@ struct Pieza
     formato: String = ""
     # Si es de las favoritas de la cuenta a la que está conectado el programa.
     favorita: Bool = false
+    # Con el número 0, es un fichero de este disco, y no viene de la web: está aquí.
+    ruta: String = ""
 end
 
 # Un filtro: cómo se llama en la petición y para la persona, y lo que se puede elegir. Los números de `valores` y `nombres`
@@ -192,6 +194,39 @@ func lee_codigo(texto: String) -> Codigo
         c.cada = _entre(cab_numero(p[3]), 3, 60)
     end
     return c
+end
+
+# El código de una lista que se acaba de hacer, o "".
+func lee_codigo_lista(texto: String) -> String
+    t = _primera_linea(texto)
+    if lee_clave_vale(t)
+        return t
+    end
+    return ""
+end
+
+# De quién es la cuenta (en lee_nombre) y sus listas: código, título y cuántas llevan, a la par. false si no se entiende.
+var lee_codigos: [String] = []
+var lee_titulos: [String] = []
+var lee_cuantas: [Int] = []
+func lee_yo(texto: String) -> Bool
+    lee_nombre = ""
+    lee_codigos.clear()
+    lee_titulos.clear()
+    lee_cuantas.clear()
+    primera = true
+    for linea in str_split(texto, "\n")
+        p = str_split(_sin_retorno(linea), "\t")
+        if primera
+            primera = false
+            lee_nombre = lee_texto(p[0])
+        elif p.length >= 3 and p[0] != "" and lee_clave_vale(p[0]) and lee_codigos.length < VALORES_MAX - 1 and not (p[0] in lee_codigos)
+            lee_codigos.push(p[0])
+            lee_titulos.push(lee_texto(p[1]))
+            lee_cuantas.push(lee_id(p[2]))
+        end
+    end
+    return lee_nombre != ""
 end
 
 # Con MIRA_LLAVE, la llave y de quién es quedan en lee_llave y lee_nombre.

@@ -119,11 +119,26 @@ class Web(http.server.BaseHTTPRequestHandler):
             (s.favoritas.append if pon else s.favoritas.remove)(int(p[1])) if pon != (int(p[1]) in s.favoritas) else None
             return self.manda(200, b"true\n" if pon else b"false\n")
         if p == ["lista"]:
-            codigo = f"nueva{len(s.listas)}"
-            s.listas[codigo] = (d["titulo"], [int(d["cancion"])] if "cancion" in d else [])
+            codigo = next((k for k, v in s.listas.items() if d.get("unica") == "1" and v[0].lower() == d["titulo"].lower()), None)
+            if codigo is None:
+                if len(s.listas) >= s.caben:
+                    return self.manda(422, b"")
+                codigo = f"nueva{len(s.listas)}"
+                s.listas[codigo] = [d["titulo"], []]
             return self.manda(200, codigo.encode() + b"\n")
         if p[0] == "lista" and p[1] in s.listas:
             dentro = s.listas[p[1]][1]
+            if p[2] == "nombre":
+                s.listas[p[1]][0] = d["titulo"]
+                return self.manda(200, b"hecho\n")
+            if p[2] == "borra":
+                del s.listas[p[1]]
+                return self.manda(200, b"hecho\n")
+            if p[2] == "orden":
+                pide = [int(x) for x in d["orden"].split(",") if int(x) in dentro]
+                van = iter(pide)
+                dentro[:] = [next(van) if x in pide else x for x in dentro]
+                return self.manda(200, b"hecho\n")
             if p[2] == "pon" and len(dentro) >= 3:
                 return self.manda(422, b"")
             if (p[2] == "pon") != (int(p[3]) in dentro):
@@ -137,8 +152,6 @@ class Web(http.server.BaseHTTPRequestHandler):
         if lista and lista not in s.listas:
             return self.manda(404, b"")
         l = [next(c for c in CANCIONES if c[0] == n) for n in (s.listas[lista][1] if lista else s.favoritas)]
-        if q.get("orden") == "titulo":
-            l.sort(key=lambda c: c[1])
         self.pagina(l, q)
 
     def do_GET(self):
@@ -149,11 +162,10 @@ class Web(http.server.BaseHTTPRequestHandler):
         p = unquote(u.path)
         if p == "/api/escritorio/filtros/canciones":
             return self.manda(200, FILTROS.encode(), Content_Type="text/plain; charset=utf-8")
-        if p in ("/api/escritorio/filtros/mias", "/api/escritorio/mias") and not self.quien():
+        if p in ("/api/escritorio/yo", "/api/escritorio/mias") and not self.quien():
             return self.manda(401, "Esta llave ya no vale\n".encode())
-        if p == "/api/escritorio/filtros/mias":
-            t = "=cuenta\tCuenta\n\tÑu Pérez\n=lista\tLista\n\tFavoritas\n" + "".join(f"{k}\t{v[0]}\t{len(v[1])}\n" for k, v in s.listas.items())
-            return self.manda(200, (t + "=orden\tOrden\n\tComo están\ntitulo\tPor título\n").encode())
+        if p == "/api/escritorio/yo":
+            return self.manda(200, ("Ñu Pérez\n" + "".join(f"{k}\t{v[0]}\t{len(v[1])}\n" for k, v in s.listas.items())).encode())
         if p == "/api/escritorio/mias":
             return self.mias(q)
         if p == "/api/escritorio/canciones":
@@ -247,7 +259,8 @@ class Servidor(http.server.ThreadingHTTPServer):
         # Lo mismo, con la llave que traía y lo que mandaba: método, dirección, llave y cuerpo.
         self.con_llave = []
         self.cuando, self.preguntas, self.vale, self.fallan = "si", 0, 1200, False
-        self.llaves, self.favoritas, self.listas = set(), [101, 105], {"viejalista12": ("De las buenas", [102, 101])}
+        self.llaves, self.favoritas, self.listas = set(), [101, 105], {"viejalista12": ["De las buenas", [102, 101]]}
+        self.caben = 200
         self.contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         with tempfile.TemporaryDirectory() as d:
             self.contexto.load_cert_chain(certificado(Path(d), nombre, autoridad))
