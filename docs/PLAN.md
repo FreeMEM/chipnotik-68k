@@ -96,6 +96,28 @@ En la segunda pestaña de la ventana, "En la web", se busca, se elige por los fi
 
 Lo que falta: los formatos que llevan ficheros al lado.
 
+## Cómo quedaron las listas y la cuenta
+
+Tercera pestaña, "Tus listas": las favoritas y las que cada uno haga, con canciones de la web y con ficheros del disco.
+
+- **Viven en el disco** (`musica/listas.dash`, en `PROGDIR:Listas`, o donde diga `ENV:Chipnotik.listas`), así que valen sin cuenta y sin red. Cada fichero se escribe con otro nombre y se cambia de una vez: apagar a medias no lo deja cortado.
+- **Con cuenta, son las mismas que en la web.** Aquí no se escribe ninguna contraseña: el programa enseña un código, se escribe en la web desde el móvil o desde otro ordenador, y la web le da una llave que se quita desde el perfil. La llave se guarda en `ENVARC:Chipnotik.cuenta`, solo se manda a la web que la dio, y nunca en una dirección ni en pantalla. En un Amiga no hay dónde esconderla: quien use el ordenador la puede leer.
+- **Sin conexión** se ve la última copia, suena lo que esté bajado (lo que no, sale en cursiva) y lo que se cambie se apunta y se manda en orden cuando vuelve la red. Una lista se puede bajar entera, a una canción cada dos segundos.
+- Si una lista desaparece de la web, se queda en el Amiga y se dice. Los ficheros del disco no suben, y se marcan con "solo aquí".
+- `pruebas/listas.py` hace cambios al azar por los dos lados, con cortes, y al final tiene que haber lo mismo en los dos: 150 rondas sin una diferencia, también con los ficheros estropeados. `pruebas/web.py` lo maneja desde la ventana, contra una web de mentira. Con la web de verdad no se ha probado todavía.
+
+**El volumen**, de 0 a 64, multiplica el de cada canal en la interrupción. Grabado del emulador, a 32 suena a la mitad (`pruebas/volumen.py`). Se recuerda en `ENVARC:Chipnotik.volumen`.
+
+**Los datos** (`musica/datos.dash`), en la quinta pestaña: formato, duración, tamaños y los nombres de los instrumentos, que es donde se ponían los saludos. Si la canción vino de la web y hay conexión, también lo que sabe la web. 1200 copias rotas sin leer nada fuera de su sitio.
+
+## Lo que viene
+
+1. Una ventana de preferencias.
+2. Que se actualice solo, comprobando la firma, y un instalador.
+3. Canciones de más de cuatro canales, mezclándolas por programa: XM, S3M, IT y los módulos de 6 y 8 canales. Hay que medir en qué procesadores llega.
+4. La vista de los patrones mientras suenan.
+5. Sin decidir: sonar por AHI. Lo pidió Ferrán García, para sus altavoces Bluetooth.
+
 **Las demos de Amiga**, estudiadas y sin hacer. La web tiene unas 10.000 de Amiga (OCS/ECS, AGA y PPC), y en la página de casi todas está el enlace para bajarla, de scene.org o de amigascne.org. El vídeo no sirve en un 68k, pero la lista sí: un tercer sitio en la ventana, "Demos", solo con las de Amiga, que con doble clic le pase la página a Tachyon por ARexx o, si no está abierto, enseñe la dirección. Bajarlas y ejecutarlas queda siempre para la persona: son programas de fuera, y en un Amiga no hay nada que los contenga. Haría falta que la web diera el enlace de descarga en la ficha (`d/ID`).
 
 La conexión, con AmiSSL como hace Tachyon, y con estas reglas:

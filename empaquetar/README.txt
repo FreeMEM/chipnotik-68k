@@ -21,9 +21,9 @@ WHAT IT NEEDS
 INSTALLING
 
 Drag the Chipnotik drawer wherever you like. That's all. To remove it, delete
-the drawer. The only things it keeps elsewhere are which drawer you chose for
-the songs from the web and whether you turned the visuals off, if you did, in
-ENVARC:Chipnotik.cajon and ENVARC:Chipnotik.dibujo
+the drawer. Elsewhere it only keeps your choices, in ENVARC:, in files whose
+names start with "Chipnotik.": the volume, the drawer for the web, whether you
+turned the visuals off and, if you connect your account, its key.
 
 
 USING IT
@@ -45,6 +45,23 @@ downloaded and played, and when it ends, the next one follows. Downloads go
 to the "Modland" drawer, next to the program; to choose another one, use
 "Drawer for songs from the web..." in the menu.
 
+On "Your lists" are your favourites and the lists you make, with songs from the
+web and from your own disk. On any tab, select a song and press "Favourite" or
+"+ List". They are kept in the "Listas" drawer, next to the program, and need
+neither a connection nor an account.
+
+If you have an account at chipnotik.freemem.space, press "Connect...": a code
+appears, to be typed on the web from your phone or another computer. From then
+on the lists here and those on the web are the same. What you change offline is
+sent when the connection is back. Songs that are not on your disk yet are shown
+in italics; the "Lists" menu can download a whole list.
+
+"Details" shows what is known about the song that is playing: its format, how
+long it is, and the names of its instruments, which is where people used to
+leave their greetings.
+
+The volume is next to the buttons, and also on Amiga and the + and - keys.
+
 The first connection takes a while, because checking that the other end is who
 it says it is means a lot of sums. On an emulated A1200 it takes half a minute
 to reach the web, and as long again for the first song. After that, a 100 KB
@@ -57,19 +74,26 @@ From the Shell:
 NOWINDOW plays without a window. MEASURE tells how much work each song is.
 
 Other programs can control it through its ARexx port, CHIPNOTIK. The
-commands are OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, GETSTATE, GETTITLE,
-GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE and QUIT. They are
-explained at https://github.com/FreeMEM/chipnotik-68k
+commands are OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME,
+GETSTATE, GETTITLE, GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE and
+QUIT. They are explained at https://github.com/FreeMEM/chipnotik-68k
 
 
 WHAT IT SENDS, AND TO WHOM
 
-Nothing until you open the "On the web" tab. From then on it talks to
+Nothing until you open the "On the web" tab or connect your account. From then
+on it talks to
 chipnotik.freemem.space (the lists) and to modland.com (the songs), always
 over https and always checking their certificate; if that can't be done, it
 doesn't connect. It sends what you search for and, when you have listened to
 a song from the web for half a minute, that song's number, so that it counts
-as listened to. It sends no name, and it stores no password.
+as listened to. It sends no name.
+
+With your account connected it also sends your favourites and your lists, but
+not the songs on your own disk. You never type your password here: what is
+kept is a key that is only good for this, in ENVARC:Chipnotik.cuenta. Whoever
+uses your Amiga can read it. "Disconnect" removes it, and so does your profile
+on the web.
 
 What it downloads is read as data. It never runs any of it.
 

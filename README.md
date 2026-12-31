@@ -13,7 +13,7 @@ It can be downloaded from [Releases](https://github.com/FreeMEM/chipnotik-68k/re
 SoundFX modules and AHX and Future Composer tunes through Paula, with a MUI window (it needs a 68020), from the Shell (`Chipnotik song.mod`) or through
 its ARexx port ([docs/AREXX.md](docs/AREXX.md), in Spanish). The window shows the music as it plays: a spectrum analyser and the
 waves of the four channels. With a TCP/IP stack and AmiSSL 5 it also searches the songs at
-[chipnotik.freemem.space](https://chipnotik.freemem.space), downloads them from Modland and plays them.
+[chipnotik.freemem.space](https://chipnotik.freemem.space), downloads them from Modland and plays them. You can keep favourites and lists, with songs from the web and from your own disk, and, if you have an account there, they are the same on both sides.
 
 **So far it has only been tested on emulated Amigas.** If you try it on a real one, please [tell us how it went](https://github.com/FreeMEM/chipnotik-68k/issues).
 What is done and what comes next is in [docs/PLAN.md](docs/PLAN.md) (in Spanish).

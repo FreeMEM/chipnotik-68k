@@ -20,9 +20,9 @@ QUÉ NECESITA
 INSTALARLO
 
 Arrastra el cajón Chipnotik adonde quieras. Ya está. Para quitarlo, borra el
-cajón. Lo único que guarda en otro sitio es el cajón que hayas elegido para las
-canciones de la web y si has quitado el dibujo, si lo has hecho, en
-ENVARC:Chipnotik.cajon y ENVARC:Chipnotik.dibujo
+cajón. En otro sitio solo guarda lo que hayas elegido, en ENVARC:, en ficheros
+que empiezan por "Chipnotik.": el volumen, el cajón para la web, si has quitado
+el dibujo y, si conectas tu cuenta, su llave.
 
 
 USARLO
@@ -43,6 +43,22 @@ suena, y al acabar sigue con la siguiente. Lo que se baja va al cajón
 "Modland", al lado del programa; para elegir otro, "Cajón para lo de la
 web...", en el menú.
 
+En "Tus listas" están tus favoritas y las listas que hagas, con canciones de la
+web y con las de tu disco. En cualquier pestaña, elige una canción y pulsa
+"Favorita" o "+ Lista". Se guardan en el cajón "Listas", al lado del programa, y
+no hace falta ni conexión ni cuenta.
+
+Si tienes cuenta en chipnotik.freemem.space, pulsa "Conectar...": saldrá un
+código, que se escribe en la web desde el móvil o desde otro ordenador. Desde
+entonces, las listas de aquí y las de la web son las mismas. Lo que cambies sin
+conexión se manda cuando vuelva. En cursiva salen las canciones que aún no están
+en tu disco; en el menú "Listas" puedes bajar una lista entera.
+
+En "Datos" está lo que se sabe de la canción que suena: el formato, lo que dura,
+y los nombres de los instrumentos, que es donde se dejaban los saludos.
+
+El volumen está junto a los botones, y también en Amiga y las teclas + y -.
+
 La primera conexión tarda, porque comprobar que el otro es quien dice ser
 lleva muchas cuentas. En un A1200 emulado, medio minuto con la web y otro tanto
 con la primera canción. Después, una canción de 100 KB tarda unos cinco
@@ -56,19 +72,24 @@ Con SINVENTANA toca sin abrir la ventana. Con MIDE dice cuánto trabajo da cada
 canción.
 
 Otros programas pueden mandarle por su puerto ARexx, CHIPNOTIK. Las órdenes son
-OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, GETSTATE, GETTITLE, GETFILE, GETPOS,
-GETERROR, GETWEB, VERSION, SHOW, HIDE y QUIT, y se explican en
+OPEN, ADD, PLAY, PAUSE, STOP, NEXT, PREV, VOLUME, GETVOLUME, GETSTATE, GETTITLE,
+GETFILE, GETPOS, GETERROR, GETWEB, VERSION, SHOW, HIDE y QUIT, y se explican en
 https://github.com/FreeMEM/chipnotik-68k
 
 
 QUÉ MANDA, Y A QUIÉN
 
-Nada, hasta que abres la pestaña "En la web". Desde entonces habla con
+Nada, hasta que abres la pestaña "En la web" o conectas tu cuenta. Desde entonces habla con
 chipnotik.freemem.space (las listas) y con modland.com (las canciones),
 siempre por https y comprobando su certificado; si no se puede comprobar, no
 se conecta. Manda lo que buscas y, cuando llevas medio minuto escuchando una
 canción de la web, su número, para que cuente como escuchada. No manda ningún
-nombre ni guarda ninguna contraseña.
+nombre.
+
+Con tu cuenta conectada manda además tus favoritas y tus listas, pero no las
+canciones de tu disco. Aquí nunca se escribe tu contraseña: lo que se guarda es
+una llave que solo sirve para eso, en ENVARC:Chipnotik.cuenta. Quien use tu
+Amiga puede leerla. Se quita con "Desconectar", o desde tu perfil en la web.
 
 Lo que baja se lee como datos. Nunca ejecuta nada de ello.
 

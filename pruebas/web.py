@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """La pestaña de la web, en un Amiga emulado, contra una web y un Modland de mentira (pruebas/web_falsa.py), por https.
 
-    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena sin_llave sin_conexion buena mala rara cortada filtros listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
+    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena entera sin_llave sin_conexion buena mala rara cortada filtros listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
 
 Se maneja la ventana con el ratón y se mira qué suena, qué dice, qué se le ha pedido a la web y qué ha quedado en el disco. Lo
 que manda mal la de mentira no puede acabar ni sonando ni en el disco, y a quien no demuestra quién es no se le pide nada.
@@ -24,6 +24,7 @@ from web_falsa import LLAVE, SECRETO, Servidor
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
 PESTANA, LISTAS, BUSCA, MAS = "@CLIC 160 99", "@CLIC 258 99", "@CLIC 110 120", "@CLIC 303 120"
+DATOS = "@CLIC 455 99"
 CONECTA, CANCELA, QUITA = "@CLIC 437 207", "@CLIC 258 207", "@CLIC 53 207"
 # El primer desplegable, y su segunda y su primera línea.
 GANADORAS, TODAS = [["@CLIC 273 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
@@ -105,7 +106,7 @@ def _malas(programa, fotos, casos, nombre):
     pasos = list(ENTRA)
     for titulo, dice, _ in casos:
         pasos += [*busca(titulo), "@HASTA GETWEB 1 de 1 canciones", FILAS[0], f"@HASTA GETWEB {dice}", "GETFILE", "GETSTATE"]
-    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre=nombre, tope=95)
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre=nombre, tope=130)
     mal = []
     espera(mal, c, [r"^uno\.mod$", "PLAYING"] * len(casos), sale)
     if de_la_web(hay):
@@ -349,8 +350,28 @@ def sin_conexion(programa, fotos):
     return mal
 
 
+def entera(programa, fotos):
+    """Bajar una lista entera: la que ya está no se pide otra vez, van despacio, y no paran lo que suena. Y lo que la web sabe de una."""
+    s, cuenta = _con_cuenta()
+    s.favoritas = [101, 102, 105]
+    pasos = [cuenta, LISTAS, "@HASTA GETWEB Canciones: 3", "@ESPERA 50", "@MENU 2 10", "@HASTA GETWEB Bajadas 3 de 3", "GETFILE",
+             "@DOBLE 60 159", "@HASTA GETFILE ñandú.mod", DATOS, "@ESPERA 200", "GETSTATE"]
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="entera", tope=140)
+    mal = []
+    espera(mal, c, [r"^uno\.mod$", "PLAYING"], sale)
+    _bien_mandado(s, mal)
+    bajan = [p for p in s.pedidos if not p[1].startswith("/api/")]
+    if len(bajan) != 3 or len(de_la_web(hay)) != 3 or len(_lista(hay, "bajadas")) != 3:
+        mal.append(f"baja {[p[1] for p in bajan]}, y hay {de_la_web(hay)} {hay.get('Listas/bajadas')}")
+    if any(b[0] - a[0] < 2 for a, b in zip(bajan, bajan[1:])):
+        mal.append(f"baja demasiado deprisa: {[p[0] for p in bajan]}")
+    if not any(p[1].startswith("/api/escritorio/i/102") for p in s.pedidos):
+        mal.append("no pregunta los datos")
+    return mal
+
+
 def main() -> int:
-    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, sin_llave, sin_conexion, buena, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
+    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, entera, sin_llave, sin_conexion, buena, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("programa")
     ap.add_argument("--fotos")
