@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """empaquetar/Instalar, con el Installer de verdad y pulsando sus botones.
 
-    pruebas/instalador.py --installer FICHERO [--fotos CARPETA] [--solo nueva encima mismo hangar falta normal simulada]
+    pruebas/instalador.py --installer FICHERO [--fotos CARPETA] [--solo nueva encima mismo hangar falta normal simulada deverdad]
 
 FICHERO es el programa Installer de un AmigaOS (se ha probado con el 44.10), que no se puede repartir. Instala lo que haya en
-build/paquete/Chipnotik (empaquetar/paquete.sh antes), con un Ofrece de mentira que solo apunta con qué se le llama. Quiere las
-variables de pruebas/amiga.py.
+build/paquete/Chipnotik (empaquetar/paquete.sh antes), con un Ofrece de mentira que solo apunta con qué se le llama. Con el de
+verdad, si va en el paquete, solo se mira que se abra y que se le pueda decir que no. Quiere las variables de pruebas/amiga.py.
 """
 
 import argparse
@@ -38,14 +38,16 @@ def arbol(d: Path) -> dict:
     return {str(f.relative_to(d)): f.read_bytes() for f in d.rglob("*") if f.is_file() and f.suffix != ".uaem"}
 
 
-def instala(ar, nombre, antes=(), pulsa=(SIGUE,), maquina="muisslrapido", nivel="NOVICE", musica=False, ofrece=True):
+def instala(ar, nombre, antes=(), pulsa=(SIGUE,), maquina="muisslrapido", nivel="NOVICE", musica=False, ofrece="falso"):
     """Lo que ha quedado en el disco: {ruta: bytes}."""
     with tempfile.TemporaryDirectory() as t:
         d = Path(t)
         shutil.copytree(PAQUETE, d / "Baja/Chipnotik", ignore=shutil.ignore_patterns("paquete.txt"))
         shutil.copy(PAQUETE.parent / "Chipnotik.info", d / "Baja")
-        if ofrece:
+        if ofrece == "falso":
             shutil.copy(AQUI / "build/ofrece_falso", d / "Baja/Chipnotik/Ofrece")
+        elif not ofrece:
+            (d / "Baja/Chipnotik/Ofrece").unlink(missing_ok=True)
         shutil.copy(ar.installer, d / "Installer")
         # Un Workbench siempre tiene su Utilities; el sistema de pruebas, no.
         (d / "Utilities").mkdir()
@@ -72,7 +74,7 @@ def instala(ar, nombre, antes=(), pulsa=(SIGUE,), maquina="muisslrapido", nivel=
 def comprueba(hay, cajon, ofrecido=True, donde=True):
     """El paquete entero en ese cajón, el sitio apuntado y Ofrece llamado como toca."""
     mal = []
-    debe = {k: v for k, v in arbol(PAQUETE).items() if k not in ("paquete.txt", "Instalar", "Instalar.info")}
+    debe = {k: v for k, v in arbol(PAQUETE).items() if k not in ("paquete.txt", "Instalar", "Instalar.info", "Ofrece")}
     for k, v in debe.items():
         if hay.get(f"{cajon}/{k}") != v:
             mal.append(f"{cajon}/{k} {'no es el del paquete' if f'{cajon}/{k}' in hay else 'no está'}")
@@ -124,11 +126,21 @@ def simulada(ar):
     return [f"ha dejado {k}" for k in hay if k == "ofrecido" or "hipnotik" in k and not k.startswith("Baja/")]
 
 
+def deverdad(ar):
+    """El Ofrece del paquete se abre al acabar, y con "Not now" se va, lo apunta y no deja nada más."""
+    if not (PAQUETE / "Ofrece").exists():
+        return []
+    hay = instala(ar, "deverdad", pulsa=(SIGUE, "@ESPERA 400", "@ESCRIBE n"), ofrece=True)
+    sobra = [k for k in hay if "angar" in k or "rasfondo" in k or "achyon" in k]
+    return comprueba(hay, "Utilities/Chipnotik", ofrecido=False) + ([] if b"hangar" in hay.get("envarc/DashOfrece", b"") else ["no se ha abierto o no se le ha dicho que no"]) \
+        + [f"ha dejado {k}" for k in sobra]
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--installer", type=Path, required=True)
     ap.add_argument("--fotos", type=Path)
-    ap.add_argument("--solo", nargs="+", choices=["nueva", "encima", "mismo", "hangar", "falta", "normal", "simulada"])
+    ap.add_argument("--solo", nargs="+", choices=["nueva", "encima", "mismo", "hangar", "falta", "normal", "simulada", "deverdad"])
     ar = ap.parse_args()
     dash = Path(os.environ["DASH"]) / "dash"
     with tempfile.TemporaryDirectory() as t:
@@ -136,7 +148,7 @@ def main() -> int:
         for f, s in ((Path(t) / "ofrece.dash", "ofrece_falso"), (AQUI / "pruebas/pide.dash", "pide"), (AQUI / "pruebas/lanza.dash", "lanza")):
             subprocess.run([dash, f, "-o", AQUI / "build" / s], check=True)
     n = 0
-    for f in (nueva, encima, mismo, hangar, falta, normal, simulada):
+    for f in (nueva, encima, mismo, hangar, falta, normal, simulada, deverdad):
         if ar.solo and f.__name__ not in ar.solo:
             continue
         mal = f(ar)

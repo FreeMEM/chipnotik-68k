@@ -21,6 +21,8 @@ from ventana import pide
 AQUI = Path(__file__).resolve().parent.parent
 DEBE = {"Chipnotik.info", "Chipnotik.readme", "Chipnotik/Chipnotik", "Chipnotik/Chipnotik.info", "Chipnotik/README", "Chipnotik/README.info", "Chipnotik/LEEME",
         "Chipnotik/LEEME.info", "Chipnotik/Instalar", "Chipnotik/Instalar.info", "Chipnotik/Catalogs/english/Chipnotik.catalog", "Chipnotik/Licenses/LICENSE-MIT", "Chipnotik/Licenses/LICENSE-APACHE"}
+# Lo que propone Hangar va siempre con su licencia: o los dos o ninguno.
+DE_HANGAR = {"Chipnotik/Ofrece", "Chipnotik/Licenses/GPL-3-Ofrece"}
 
 
 def main() -> int:
@@ -35,8 +37,10 @@ def main() -> int:
         d = Path(t)
         subprocess.run(["lha", "xq", ar.lha.resolve()], cwd=d, check=True, stdout=subprocess.DEVNULL)
         hay = {str(f.relative_to(d)) for f in d.rglob("*") if f.is_file()}
-        if hay != DEBE:
-            mal.append(f"sobra {hay - DEBE}, falta {DEBE - hay}")
+        debe = DEBE | DE_HANGAR if hay & DE_HANGAR else DEBE
+        print("con Ofrece" if hay & DE_HANGAR else "sin Ofrece")
+        if hay != debe:
+            mal.append(f"sobra {hay - debe}, falta {debe - hay}")
         for f in hay:
             orig = AQUI / "build/paquete" / f
             if orig.exists() and orig.read_bytes() != (d / f).read_bytes():
