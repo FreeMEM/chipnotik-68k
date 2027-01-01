@@ -18,6 +18,7 @@ const ID_PREFS_CANCELA = 63
 const ID_PREFS_CAJON = 64
 
 var _win: Int = 0
+var _o_pestanas: Int = 0
 var _o_salida: Int = 0
 var _o_junto: Int = 0
 var _o_filtro: Int = 0
@@ -35,37 +36,43 @@ end
 
 func _haz()
     _win = mui_window_begin(tr(352, "Preferencias de Chipnotik"), 4)
-        mui_frame_begin(tr(353, "Sonido"), false)
-            mui_columns_begin(2)
-                _o_salida = 0
-                _o_junto = 0
-                if ahi_hay()
-                    mui_label(tr(367, "Salida:"))
-                    _o_salida = mui_cycle(tr(368, "Paula|AHI, unidad 0|AHI, unidad 1|AHI, unidad 2|AHI, unidad 3"))
-                    mui_label(tr(369, "Estéreo en AHI:"))
-                    _o_junto = mui_cycle(tr(370, "Separado|Intermedio|Centrado"))
+        # En pestañas: todo junto no cabe en una pantalla de 256 líneas, y los botones se quedaban fuera.
+        _o_pestanas = mui_register_begin(tr(353, "Sonido") + "|" + tr(356, "La web") + "|" + tr(360, "Programa"))
+            mui_vgroup_begin()
+                mui_columns_begin(2)
+                    _o_salida = 0
+                    _o_junto = 0
+                    if ahi_hay()
+                        mui_label(tr(367, "Salida:"))
+                        _o_salida = mui_cycle(tr(368, "Paula|AHI, unidad 0|AHI, unidad 1|AHI, unidad 2|AHI, unidad 3"))
+                        mui_label(tr(369, "Estéreo en AHI:"))
+                        _o_junto = mui_cycle(tr(370, "Separado|Intermedio|Centrado"))
+                    end
+                    mui_label(tr(354, "Filtro de agudos:"))
+                    _o_filtro = mui_cycle(tr(355, "Según la canción|Apagado|Encendido"))
+                mui_group_end()
+                mui_space()
+            mui_group_end()
+            mui_vgroup_begin()
+                _o_sigue = _casilla(tr(357, "Al acabar una, seguir con la siguiente"))
+                _o_escuchas = _casilla(tr(358, "Contar las escuchas"))
+                mui_hgroup_begin()
+                    mui_label(tr(359, "Se guardan en:"))
+                    _o_cajon = mui_string("", 100)
+                    otro = mui_button("...")
+                    mui_weight(otro, 0)
+                mui_group_end()
+                mui_space()
+            mui_group_end()
+            mui_vgroup_begin()
+                _o_dibujo = _casilla(tr(361, "Dibujar lo que suena"))
+                _o_icono = _casilla(tr(362, "Abrirse como icono"))
+                _o_novedades = 0
+                if act_hay()
+                    _o_novedades = _casilla(tr(373, "Avisar si hay una versión nueva"))
                 end
-                mui_label(tr(354, "Filtro de agudos:"))
-                _o_filtro = mui_cycle(tr(355, "Según la canción|Apagado|Encendido"))
+                mui_space()
             mui_group_end()
-        mui_group_end()
-        mui_frame_begin(tr(356, "Canciones de la web"), false)
-            _o_sigue = _casilla(tr(357, "Al acabar una, seguir con la siguiente"))
-            _o_escuchas = _casilla(tr(358, "Contar las escuchas"))
-            mui_hgroup_begin()
-                mui_label(tr(359, "Se guardan en:"))
-                _o_cajon = mui_string("", 100)
-                otro = mui_button("...")
-                mui_weight(otro, 0)
-            mui_group_end()
-        mui_group_end()
-        mui_frame_begin(tr(360, "Programa"), false)
-            _o_dibujo = _casilla(tr(361, "Dibujar lo que suena"))
-            _o_icono = _casilla(tr(362, "Abrirse como icono"))
-            _o_novedades = 0
-            if act_hay()
-                _o_novedades = _casilla(tr(373, "Avisar si hay una versión nueva"))
-            end
         mui_group_end()
         mui_hgroup_begin()
             guarda = mui_button(tr(363, "_Guardar"))
@@ -150,6 +157,7 @@ func prefs_vale(siempre: Bool) -> Bool
         c = CAJON_DE_SIEMPRE
     end
     if c != CAJON_DE_SIEMPRE and c != web_cajon() and not cajon_es(c)
+        mui_set_value(_o_pestanas, 1)
         avisa(tr(164, "Eso no es un cajón"))
         return false
     end

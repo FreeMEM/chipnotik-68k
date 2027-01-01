@@ -123,7 +123,7 @@ Las favoritas y las que cada uno haga, con canciones de la web y con ficheros de
 
 **Los datos** (`musica/datos.dash`), en la pestaña "Esta canción": formato, duración, tamaños y los nombres de los instrumentos, que es donde se ponían los saludos. Si la canción vino de la web y hay conexión, también lo que sabe la web. 1200 copias rotas sin leer nada fuera de su sitio.
 
-**Las preferencias** (`amiga/ajustes.dash` y `amiga/preferencias.dash`), con Guardar, Usar y Cancelar: el filtro de agudos, seguir con la siguiente de la web, contar lo escuchado, el cajón de las canciones, el dibujo y abrirse como icono. La pantalla y las letras las lleva MUI. Por Paula no hay separación estéreo que elegir: tiene dos canales a cada lado.
+**Las preferencias** (`amiga/ajustes.dash` y `amiga/preferencias.dash`), con Guardar, Usar y Cancelar: el filtro de agudos, seguir con la siguiente de la web, contar lo escuchado, el cajón de las canciones, el dibujo, abrirse como icono y avisar de las versiones nuevas. Van en tres pestañas: juntas no cabían en una pantalla de 256 líneas con AHI puesto. La pantalla y las letras las lleva MUI. Por Paula no hay separación estéreo que elegir: tiene dos canales a cada lado.
 
 **Sonar por AHI** (`amiga/ahi.dash`, `musica/mezcla.dash`), pedido por Ferrán García para oírlo por los altavoces Bluetooth de Harald y BoingTooth, que se presentan como una unidad de AHI. En las preferencias se elige Paula, que sigue siendo lo normal, o la unidad 0, 1, 2 o 3, y se puede cambiar a media canción.
 
@@ -144,7 +144,7 @@ Las favoritas y las que cada uno haga, con canciones de la web y con ficheros de
 
 **Actualizarse solo** ([ACTUALIZAR.md](ACTUALIZAR.md), `amiga/actualiza.dash`), con la idea de Tachyon: una vez al día, si se usa la web, mira si hay una versión nueva, y con un botón la baja, la comprueba y la pone, dejando la de antes al lado.
 
-- Sin una firma Ed25519 buena no se pone nada. La clave de verdad la crea quien publica (`empaquetar/firma.sh`); mientras no esté en `amiga/clave.dash`, el programa no lo ofrece.
+- Sin una firma Ed25519 buena no se pone nada. La clave de verdad la crea quien publica (`empaquetar/firma.sh`); mientras no estuvo en `amiga/clave.dash`, hasta la 0.7, el programa no lo ofrecía.
 - `pruebas/novedad.py` lo hace entero contra un GitHub de mentira: la buena se pone y arranca, y 16 malas (sin firma, firmada por otro, vieja, cambiada, cortada, enorme, desviada a otro servidor...) no tocan el disco. Solo se ha probado en el emulador. De GitHub de verdad se ha comprobado, desde el PC, que contesta como se espera.
 
 **Un instalador** (`empaquetar/Instalar`), para el Installer del sistema. No hace falta: arrastrar el cajón vale igual. Dice lo que le falta a ese Amiga, pregunta dónde, pone al día el que haya sin tocar su música ni sus listas, y apunta el sitio en `ENVARC:Chipnotik.donde`.

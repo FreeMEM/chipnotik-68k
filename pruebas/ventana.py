@@ -75,8 +75,12 @@ MENUS = [
 ]
 # La ventana de preferencias, que sale centrada: sus sitios se cuentan desde ella.
 PREFS = ["@MENU 0 1", "@ESPERA 50"]
-FILTRO, ESCUCHAS, CAJON, DIBUJO, COMO_ICONO = "@ENCIMA 201 48", "@ENCIMA 25 115", "@ENCIMA 350 137", "@ENCIMA 25 181", "@ENCIMA 25 201"
-GUARDA, USA, CANCELA = "@ENCIMA 79 228", "@ENCIMA 218 228", "@ENCIMA 358 228"
+# Sus tres pestañas, que se quedan en la última que se vio, y lo que hay en cada una.
+SONIDO, LA_WEB, PROGRAMA = ["@ENCIMA 80 28", "@ESPERA 25"], ["@ENCIMA 216 28", "@ESPERA 25"], ["@ENCIMA 355 28", "@ESPERA 25"]
+FILTRO = "@ENCIMA 201 52"
+SIGUE, ESCUCHAS, CAJON = "@ENCIMA 25 49", "@ENCIMA 25 69", "@ENCIMA 350 91"
+DIBUJO, COMO_ICONO, NOVEDADES = "@ENCIMA 25 49", "@ENCIMA 25 69", "@ENCIMA 25 89"
+GUARDA, USA, CANCELA = "@ENCIMA 79 124", "@ENCIMA 218 124", "@ENCIMA 358 124"
 
 
 def lee(*ajustes, donde="ENVARC"):
@@ -87,12 +91,13 @@ ELIGE = [
     # Usar: el filtro cambia ya, pero no queda guardado.
     (["ADD uno.mod", *PREFS, "@HAY Preferencias", FILTRO, USA, "@HAY Preferencias", "@FILTRO", *lee("filtro", donde="ENV"), *lee("filtro")],
      ["[1]", "true", "false", "false", "[quitado]", "[]"]),
-    ([*PREFS, FILTRO, ESCUCHAS, DIBUJO, GUARDA, "@ESPERA 20", "@FILTRO", *lee("filtro", "escuchas", "dibujo", "icono", "sigue", "cajon"), "GETSTATE"],
-     ["true", "[puesto]", "[no]", "[no]", "[]", "[]", "[]", "[PLAYING]"]),
+    ([*PREFS, FILTRO, *LA_WEB, ESCUCHAS, *PROGRAMA, DIBUJO, NOVEDADES, GUARDA, "@ESPERA 20", "@FILTRO",
+      *lee("filtro", "escuchas", "dibujo", "novedades", "icono", "sigue", "cajon"), "GETSTATE"],
+     ["true", "[puesto]", "[no]", "[no]", "[no]", "[]", "[]", "[]", "[PLAYING]"]),
     ([*PREFS, DIBUJO, CANCELA, "@HAY Preferencias", *lee("dibujo", donde="ENV")], ["false", "[no]"]),
-    # Un cajón que no lo es: la ventana sigue ahí y no se guarda nada.
-    ([*PREFS, CAJON, "@ESCRIBE x", USA, "@HAY Preferencias", *lee("cajon", donde="ENV"), CANCELA], ["true", "[]"]),
-    ([*PREFS, DIBUJO, COMO_ICONO, GUARDA, *lee("dibujo", "icono"), "@HAY Chipnotik"], ["[]", "[si]", "true"]),
+    # Un cajón que no lo es: la ventana sigue ahí, vuelve a enseñar esa pestaña y no se guarda nada.
+    ([*PREFS, *LA_WEB, CAJON, "@ESCRIBE x", *SONIDO, USA, "@HAY Preferencias", *lee("cajon", donde="ENV"), CANCELA], ["true", "[]"]),
+    ([*PREFS, *PROGRAMA, DIBUJO, COMO_ICONO, GUARDA, *lee("dibujo", "icono"), "@HAY Chipnotik"], ["[]", "[si]", "true"]),
 ]
 # Y la siguiente vez que se abre, escondida y con el filtro puesto.
 LUEGO = [(["GETSTATE", "@ESPERA 100", "@HAY Chipnotik", "@FILTRO", "SHOW", "@ESPERA 150", "@HAY Chipnotik"], ["[PLAYING]", "false", "true", "[]", "true"])]
@@ -112,7 +117,7 @@ def mira(salida, pasos):
     """Una línea por respuesta esperada, en orden."""
     lineas = [x for x in salida.splitlines() if " -> " in x]
     esperadas = [e for _, es in pasos for e in es]
-    pedidas = [o for os_, _ in pasos for o in os_ if not o.startswith("@") or o.startswith(("@HAY", "@ACTIVA", "@FILTRO", "@LEE"))]
+    pedidas = [o for os_, _ in pasos for o in os_ if not o.startswith("@") or o.startswith(("@HAY", "@ACTIVA", "@FILTRO", "@LEE", "@HASTA"))]
     mal = [] if len(lineas) == len(esperadas) else [f"contestó {len(lineas)} de {len(esperadas)}"]
     mal += [x for x in salida.splitlines() if " -> " not in x and x]
     for x, o, e in zip(lineas, pedidas, esperadas):
@@ -186,7 +191,7 @@ def preferencias(programa, maquina, d, fotos):
 
 def icono(programa, maquina, d, fotos):
     """El icono del disco del que arranca, arrastrado hasta la ventana: mete todo lo que lleva, y lo toca."""
-    pasos = [(["@ICONO DH0", "@ESPERA 250", "GETSTATE", "GETPOS"], ["[PLAYING]", "^\\[1 4 "])]
+    pasos = [(["@ICONO DH0", "@HASTA GETPOS 1 4 ", "GETSTATE"], ["true", "[PLAYING]"])]
     r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 50", *pasos[0][0], "QUIT"), [d / x for x in ("uno.mod", "musica")], maquina,
                     tope=80, fondo=[str(programa)], foto=[(25.0, f"{fotos}/{maquina}-icono.png")] if fotos else None)
     return mira("".join(x.output or "" for x in r), [*pasos, (["QUIT"], ["[]"])])

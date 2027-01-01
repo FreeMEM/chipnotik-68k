@@ -21,7 +21,7 @@ from pathlib import Path
 
 import amiga
 from hace_mod import azar
-from ventana import QUITA, TODAS as TOCA_TODAS, linea, pide, sitio
+from ventana import ESCUCHAS, LA_WEB, PREFS, QUITA, SIGUE, TODAS as TOCA_TODAS, USA, linea, pide, sitio
 from web_falsa import LLAVE, SECRETO, Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
@@ -51,7 +51,8 @@ def corre(programa, web, archivo, pasos, maquina="muissl", fotos=None, nombre=""
         (d / "uno.mod").write_bytes(azar(11, 6))
         orden = f"{programa} uno.mod" + (" REPITE" if repite else "")
         if web:
-            orden += f" WEB=localhost:{web.server_port} ARCHIVO=localhost:{archivo.server_port}"
+            # Lo de las versiones nuevas lo mira pruebas/novedad.py: aquí, que no le pregunte al GitHub de verdad.
+            orden += f" WEB=localhost:{web.server_port} ARCHIVO=localhost:{archivo.server_port} NOVEDADES=localhost:1"
         # Lo que ya hay en el disco: ruta y contenido.
         for f, x in (lleva or {}).items():
             (d / f).parent.mkdir(parents=True, exist_ok=True)
@@ -120,7 +121,7 @@ def buena(programa, fotos):
 def a_mi_gusto(programa, fotos):
     """Con las dos casillas quitadas en las preferencias, no sigue con la siguiente ni avisa de lo escuchado."""
     s = Servidor().empieza()
-    pasos = ["@MENU 0 1", "@ESPERA 50", "@ENCIMA 25 95", "@ENCIMA 25 115", "@ENCIMA 218 228", *ENTRA, FILAS[0], "@HASTA GETFILE primera.mod",
+    pasos = [*PREFS, *LA_WEB, SIGUE, ESCUCHAS, USA, *ENTRA, FILAS[0], "@HASTA GETFILE primera.mod",
              "@HASTA GETSTATE STOPPED", "@ESPERA 200", "GETSTATE", "GETPOS", FILAS[1], "@HASTA GETFILE ñandú.mod", "@ESPERA 1650", "GETSTATE"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="a_mi_gusto", tope=130, repite=False)
     mal = []
