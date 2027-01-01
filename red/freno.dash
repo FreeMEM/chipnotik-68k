@@ -1,0 +1,132 @@
+# Cuánto hay que dejar en paz a un servidor que contesta 429 (se le pide demasiado) o 503 (ahora no puede). Las reglas son las de
+# Chipnotik en Linux. No toca la red ni mira el reloj, así que se prueba en el PC (pruebas/respuestas.py).
+#
+#     segundos = freno_pausa(freno_pide(cab_espera, cab_fecha), seguidas)
+#
+# Retry-After trae segundos o una fecha. La fecha se compara con la que dice el mismo servidor, no con la del Amiga: muchos no
+# tienen pila y creen que están en 1978.
+import "http.dash"
+
+# Lo que se descansa como poco la primera vez, y hasta dónde se dobla si sigue diciendo que no.
+const FRENO_POCO = 300
+const FRENO_MUCHO = FRENO_POCO * 24
+# Más de un día no se le hace caso: sería un error suyo.
+const FRENO_DIA = 86400
+
+const _MESES = "janfebmaraprmayjunjulaugsepoctnovdec"
+
+var _dias: Int = 0
+var _segundos: Int = 0
+
+func _cifras(t: String, de: Int, a: Int) -> Int
+    return cab_numero(t[de:a])
+end
+
+func _bisiesto(a: Int) -> Bool
+    # De 2000 a 2099 basta con esto.
+    return a % 4 == 0
+end
+
+# Lee "wed, 21 oct 2027 07:28:00 gmt", en letras pequeñas, y deja los días desde 2000 y los segundos de ese día. Solo esa forma,
+# que es la única que se puede mandar hoy.
+func _lee_fecha(t: String) -> Bool
+    if t.length != 29 or t[3:5] != ", " or t[7:8] != " " or t[11:12] != " " or t[16:17] != " " or t[19:20] != ":" or t[22:23] != ":" or t[25:] != " gmt"
+        return false
+    end
+    dia = _cifras(t, 5, 7)
+    ano = _cifras(t, 12, 16)
+    h = _cifras(t, 17, 19)
+    m = _cifras(t, 20, 22)
+    s = _cifras(t, 23, 25)
+    mes = 0
+    while mes < 12 and _MESES[mes * 3:mes * 3 + 3] != t[8:11]
+        mes = mes + 1
+    end
+    if mes == 12 or ano < 2000 or ano > 2099 or h < 0 or h > 23 or m < 0 or m > 59 or s < 0 or s > 59
+        return false
+    end
+    dias = (ano - 2000) * 365 + (ano - 1997) / 4
+    i = 0
+    while i <= mes
+        largo = 31
+        if i == 1
+            largo = 28
+            if _bisiesto(ano)
+                largo = 29
+            end
+        elif i == 3 or i == 5 or i == 8 or i == 10
+            largo = 30
+        end
+        if i == mes
+            if dia < 1 or dia > largo
+                return false
+            end
+        else
+            dias = dias + largo
+        end
+        i = i + 1
+    end
+    _dias = dias + dia - 1
+    _segundos = h * 3600 + m * 60 + s
+    return true
+end
+
+func _solo_cifras(t: String) -> Bool
+    i = 0
+    while i < t.length
+        c = str_code(t, i)
+        if c < 48 or c > 57
+            return false
+        end
+        i = i + 1
+    end
+    return t.length > 0
+end
+
+# Los segundos que pide, hasta un día; 0 si no pide nada que se entienda.
+func freno_pide(espera: String, fecha: String) -> Int
+    if _solo_cifras(espera)
+        n = cab_numero(espera)
+        if n < 0 or n > FRENO_DIA
+            return FRENO_DIA
+        end
+        return n
+    end
+    if not _lee_fecha(espera)
+        return 0
+    end
+    dias = _dias
+    segundos = _segundos
+    if not _lee_fecha(fecha)
+        return 0
+    end
+    dias = dias - _dias
+    if dias < 0
+        return 0
+    elif dias > 1
+        return FRENO_DIA
+    end
+    n = dias * FRENO_DIA + segundos - _segundos
+    if n < 0
+        return 0
+    elif n > FRENO_DIA
+        return FRENO_DIA
+    end
+    return n
+end
+
+# Lo que se descansa: lo que pida, y como poco el doble por cada vez seguida que ya lo había dicho.
+func freno_pausa(pide: Int, seguidas: Int) -> Int
+    n = FRENO_POCO
+    while seguidas > 0 and n < FRENO_MUCHO
+        n = n * 2
+        seguidas = seguidas - 1
+    end
+    if n > FRENO_MUCHO
+        n = FRENO_MUCHO
+    end
+    if pide > n
+        return pide
+    end
+    return n
+end

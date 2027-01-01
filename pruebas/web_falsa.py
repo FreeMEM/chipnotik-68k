@@ -208,6 +208,9 @@ class Web(http.server.BaseHTTPRequestHandler):
         self.manda(200, t.encode())
 
     def cancion(self, ruta):
+        if self.server.niega:
+            estado, cab = self.server.niega.pop(0)
+            return self.manda(estado, b"<html>Luego</html>", **cab)
         c = self.server.carpeta
         if c and (c / Path(ruta).name).is_file():
             return self.manda(200, (c / Path(ruta).name).read_bytes())
@@ -266,6 +269,8 @@ class Servidor(http.server.ThreadingHTTPServer):
         self.cuando, self.preguntas, self.vale, self.fallan = "si", 0, 1200, False
         self.llaves, self.favoritas, self.listas = set(), [101, 105], {"viejalista12": ["De las buenas", [102, 101]]}
         self.caben = 200
+        # Lo que contesta Modland a las próximas canciones en vez de darlas: estado y cabeceras.
+        self.niega = []
         self.contexto = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         with tempfile.TemporaryDirectory() as d:
             self.contexto.load_cert_chain(certificado(Path(d), nombre, autoridad))

@@ -5,7 +5,8 @@
 # C, una cabecera de HTTP; L, una lista; F, los filtros; T, lo que se cuenta de una canción, y qué nombre le toca; S, el nombre
 # de un servidor; K, el código para conectarse a una cuenta; M, si ya han dicho que sí; Y, de quién es la cuenta y sus listas;
 # N, el código de una lista nueva; D, lo que la web sabe de una canción; V, qué versión anuncia una dirección, si es la de un
-# almacén y si vale como firma; O, dos versiones, cuál es mayor; G, una versión y la lista firmada de sus ficheros.
+# almacén y si vale como firma; E, cuánto pide que se espere quien dice que se le pide demasiado; O, dos versiones, cuál es mayor; G, una versión y la lista firmada de sus ficheros.
+import "../red/freno.dash"
 import "../red/http.dash"
 import "../red/lectura.dash"
 import "../red/nombres.dash"
@@ -14,7 +15,17 @@ import "../red/novedad.dash"
 func cabecera(memoria: Int, n: Int)
     # Llega a trozos: lo que diga con todo tiene que ser lo que diga sin prisa.
     r = cab_lee(memoria, n)
-    Print "C #{r} #{cab_estado} #{cab_largo} #{cab_sigue} [#{cab_desvio}]"
+    Print "C #{r} #{cab_estado} #{cab_largo} #{cab_sigue} #{freno_pide(cab_espera, cab_fecha)} [#{cab_desvio}]"
+end
+
+func espera(t: String)
+    l = str_split(str_lower(t), "\n")
+    b = ""
+    if l.length > 1
+        b = l[1]
+    end
+    n = freno_pide(l[0], b)
+    Print "E #{n} #{freno_pausa(n, 0)} #{freno_pausa(n, 1)} #{freno_pausa(n, 4)} #{freno_pausa(n, 5)} #{freno_pausa(n, 1000)}"
 end
 
 func lista(t: String)
@@ -149,6 +160,8 @@ Main
                     anuncia(t)
                 elif que == 79
                     compara(t)
+                elif que == 69
+                    espera(t)
                 elif que == 71
                     publicado(t)
                 elif que == 83

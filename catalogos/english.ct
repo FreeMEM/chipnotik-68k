@@ -485,6 +485,15 @@ Downloaded %1 of %2
 MSG_255
 Downloading the list: %1 of %2...
 ; Bajando la lista: %1 de %2...
+MSG_256
+Modland asks us to wait a minute
+; Modland pide que esperemos un minuto
+MSG_257
+Modland asks us to wait %1 minutes
+; Modland pide que esperemos %1 minutos
+MSG_258
+Modland asks us to wait %1 hours
+; Modland pide que esperemos %1 horas
 MSG_302
 %1, offline
 ; %1, sin red

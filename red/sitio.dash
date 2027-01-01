@@ -12,6 +12,10 @@
 #
 # Con un fichero abierto en vez del 0, lo que llega va al fichero según llega. Una conexión en un 68020 cuesta más de diez
 # segundos, así que se guarda abierta un rato para la siguiente petición.
+#
+# A los que no son nuestros (sitio_cuida) se les dice quién llama, y si contestan que se les pide demasiado, no se les vuelve a
+# llamar hasta que pase lo que pidan: sitio_pide() falla sin llamar, y sitio_descansa() dice cuánto falta.
+import "freno.dash"
 import "http.dash"
 
 const SITIO_NADA = 0
@@ -33,6 +37,8 @@ const FALLA_MEMORIA = 11
 const FALLA_SEGURA = 12
 # La llave ya no vale.
 const FALLA_LLAVE = 13
+# Ha dicho que se le pide demasiado: no se le llama hasta que pase lo que dice sitio_descansa().
+const FALLA_DESCANSO = 14
 
 # Lo que se espera a que pase algo, y a que la conexión esté lista: comprobar un certificado en un 68020 lleva su tiempo.
 const _ESPERA = 45000
@@ -72,6 +78,13 @@ struct Sitio
     desvio: String = ""
     visto: Int = 0
     fase: Int = 0
+    # Los de otros (sitio_cuida): con qué nombre se les llama, y si han pedido descanso, desde cuándo, cuánto y cuántas veces
+    # seguidas. En milésimas.
+    cuida: Bool = false
+    agente: String = ""
+    calla_desde: Int = 0
+    calla: Int = 0
+    seguidas: Int = 0
 end
 
 # Lo que se dice de quien pide.
@@ -80,6 +93,37 @@ var sitio_agente: String = "Chipnotik (AmigaOS 68k)"
 func sitio_es(s: Sitio, servidor: String, puerto: Int)
     s.servidor = servidor
     s.puerto = puerto
+end
+
+# Un servidor que no es nuestro: se le dice quién llama y, si pide descanso, se le hace caso.
+func sitio_cuida(s: Sitio, agente: String)
+    s.cuida = true
+    s.agente = agente
+end
+
+# Los segundos que faltan para poder volver a llamarlo; 0, ninguno.
+func sitio_descansa(s: Sitio) -> Int
+    if s.calla == 0
+        return 0
+    end
+    van = time_ms() - s.calla_desde
+    # time_ms() cuenta desde que empezó el programa: no le afecta que se cambie la hora del Amiga.
+    if van < 0 or van >= s.calla
+        s.calla = 0
+        return 0
+    end
+    return (s.calla - van + 999) / 1000
+end
+
+# Con un rato más al azar, para que no vuelvan todos los Chipnotik a la vez.
+func _a_descansar(s: Sitio)
+    s.calla_desde = time_ms()
+    azar = s.calla_desde % (FRENO_POCO * 500 + 1)
+    if azar < 0
+        azar = -azar
+    end
+    s.calla = freno_pausa(freno_pide(cab_espera, cab_fecha), s.seguidas) * 1000 + azar
+    s.seguidas = s.seguidas + 1
 end
 
 func _cuelga(s: Sitio)
@@ -168,6 +212,10 @@ func _empieza(s: Sitio, metodo: String, camino: String, cuerpo: String, llave: S
     s.cab_van = 0
     s.sigue = false
     s.desvio = ""
+    if sitio_descansa(s) > 0
+        s.falla = FALLA_DESCANSO
+        return false
+    end
     if s.cab == 0
         s.cab = buffer_alloc(CABECERA_MAX)
         if s.cab == 0
@@ -179,7 +227,11 @@ func _empieza(s: Sitio, metodo: String, camino: String, cuerpo: String, llave: S
     if s.puerto != 443
         quien = quien + ":#{s.puerto}"
     end
-    s.peticion = metodo + camino + " HTTP/1.0\r\nHost: " + quien + "\r\nUser-Agent: " + sitio_agente + "\r\nAccept-Encoding: identity\r\nConnection: keep-alive\r\n"
+    agente = sitio_agente
+    if s.agente != ""
+        agente = s.agente
+    end
+    s.peticion = metodo + camino + " HTTP/1.0\r\nHost: " + quien + "\r\nUser-Agent: " + agente + "\r\nAccept-Encoding: identity\r\nConnection: keep-alive\r\n"
     if llave != ""
         s.peticion = s.peticion + "Authorization: Bearer " + llave + "\r\n"
     end
@@ -239,9 +291,14 @@ func _empieza_datos(s: Sitio, n: Int) -> Int
         s.van = 0
         return 0
     end
+    if s.cuida and (cab_estado == 429 or cab_estado == 503)
+        _a_descansar(s)
+        return _falla(s, FALLA_DESCANSO, "#{cab_estado}")
+    end
     if cab_estado != 200
         return _falla(s, FALLA_NO_ENTIENDO, "#{cab_estado}")
     end
+    s.seguidas = 0
     if cab_largo > s.tope
         return _falla(s, FALLA_GRANDE, "#{cab_largo}")
     end

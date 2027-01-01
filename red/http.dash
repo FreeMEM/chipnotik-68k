@@ -21,6 +21,9 @@ var cab_error: String = ""
 # A dónde manda, tal como lo dice; "" si no lo dice o si lleva algo que una dirección no puede llevar.
 var cab_desvio: String = ""
 const _DESVIO_MAX = 2000
+# Cuándo dice que se vuelva a pedir, y qué hora es allí; en letras pequeñas, y "" si no lo dice. Lo entiende red/freno.dash.
+var cab_espera: String = ""
+var cab_fecha: String = ""
 
 # Un trozo de esa memoria como texto, sin letras grandes ni espacios alrededor.
 func _llano(memoria: Int, de: Int, a: Int) -> String
@@ -77,6 +80,8 @@ func cab_lee(memoria: Int, bytes: Int) -> Int
     cab_sigue = false
     cab_error = ""
     cab_desvio = ""
+    cab_espera = ""
+    cab_fecha = ""
     if bytes < 5
         return 0
     end
@@ -110,6 +115,8 @@ func cab_lee(memoria: Int, bytes: Int) -> Int
     if cab_estado < 100 or buffer_get_byte(memoria, 12) > 32
         return _mal("el estado no se entiende")
     end
+    # De quien dice que se vuelva luego no se lee el fichero: da igual cómo venga.
+    luego = cab_estado == 429 or cab_estado == 503
     # Las demás líneas: "Nombre: valor".
     linea = 0
     i = 0
@@ -127,7 +134,13 @@ func cab_lee(memoria: Int, bytes: Int) -> Int
             # Los nombres que importan no pasan de 17 letras.
             if dos > linea and dos - linea <= 17
                 nombre = _llano(memoria, linea, dos)
-                if nombre == "content-length"
+                if nombre == "retry-after"
+                    cab_espera = _llano(memoria, dos + 1, i)
+                elif nombre == "date"
+                    cab_fecha = _llano(memoria, dos + 1, i)
+                elif luego
+                    # Lo demás no importa.
+                elif nombre == "content-length"
                     n = cab_numero(_llano(memoria, dos + 1, i))
                     if n < 0 or (cab_largo >= 0 and n != cab_largo)
                         return _mal("no se entiende lo que mide")

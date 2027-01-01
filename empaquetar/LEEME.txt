@@ -116,6 +116,10 @@ comprobar, no se conecta. Manda lo que buscas y, cuando llevas medio minuto
 escuchando una canción de la web, su número, para que cuente como escuchada; eso
 se puede quitar en las preferencias. No manda ningún nombre.
 
+Modland es de todos: se le pide una canción cada vez, con un respiro entre una y
+otra. Si contesta que es demasiado, Chipnotik espera lo que pida, al menos cinco
+minutos, y te dice cuánto falta. Lo que ya está en tu disco sigue sonando.
+
 Con tu cuenta conectada manda además tus favoritas y tus listas, pero no las
 canciones de tu disco. Aquí nunca se escribe tu contraseña: lo que se guarda es
 una llave que solo sirve para eso, en ENVARC:Chipnotik.cuenta. Quien use tu

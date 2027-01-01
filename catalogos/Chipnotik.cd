@@ -322,6 +322,12 @@ MSG_254 (254//)
 Bajadas %1 de %2
 MSG_255 (255//)
 Bajando la lista: %1 de %2...
+MSG_256 (256//)
+Modland pide que esperemos un minuto
+MSG_257 (257//)
+Modland pide que esperemos %1 minutos
+MSG_258 (258//)
+Modland pide que esperemos %1 horas
 MSG_302 (302//)
 %1, sin red
 MSG_304 (304//)

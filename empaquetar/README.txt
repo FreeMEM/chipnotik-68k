@@ -117,6 +117,11 @@ be done, it doesn't connect. It sends what you search for and, when you have
 listened to a song from the web for half a minute, that song's number, so that
 it counts as listened to; the preferences can turn that off. It sends no name.
 
+Modland belongs to everyone: songs are asked for one at a time, with a rest in
+between. If it answers that this is too much, Chipnotik waits for as long as it
+says, five minutes at least, and tells you how long is left. What is already on
+your disk keeps playing.
+
 With your account connected it also sends your favourites and your lists, but
 not the songs on your own disk. You never type your password here: what is
 kept is a key that is only good for this, in ENVARC:Chipnotik.cuenta. Whoever

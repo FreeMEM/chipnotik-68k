@@ -10,6 +10,7 @@ dice dónde está el repositorio de Dash; pide clang.
 """
 
 import argparse
+import datetime
 import random
 import re
 import subprocess
@@ -28,7 +29,8 @@ BUENAS = [
     b"HTTP/1.1 301 Moved Permanently\r\nLocation: http://otro.sitio/\r\nContent-Length: 5\r\n\r\nhola!",
     b"HTTP/1.1 302 Found\r\nLocation: https://github.com/FreeMEM/chipnotik-68k/releases/tag/v0.6\r\nContent-Length: 0\r\nConnection: keep-alive\r\n\r\n",
 ]
-RARAS = [
+RARAS = [b"HTTP/1.1 429 Too Many Requests\r\nDate: Fri, 01 Jan 2027 12:00:00 GMT\r\nRetry-After: Fri, 01 Jan 2027 12:20:00 GMT\r\nTransfer-Encoding: chunked\r\n\r\n",
+         b"HTTP/1.0 503 Service Unavailable\r\nRetry-After: 1200\r\nContent-Encoding: gzip\r\n\r\nx", b"HTTP/1.1 503 x\r\nContent-Length: no\r\n\r\n",
     b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhola!\r\n0\r\n\r\n",
     b"HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: 10\r\n\r\n",
     b"HTTP/1.1 200 OK\r\nContent-Length: -1\r\n\r\n", b"HTTP/1.1 200 OK\r\nContent-Length: 4294967297\r\n\r\n",
@@ -82,6 +84,13 @@ PUBLICADOS = [b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 209896 " + HEX * 4
     b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4 + b"\nCHIPNOTIK.GZ 2 " + HEX * 4 + b"\n", b"0.7\nchipnotik m68k-amigaos 0.7\n",
     b"0.7\nchipnotik m68k-amigaos 0.7\n" + b"".join(b"f%d 1 " % i + HEX * 4 + b"\n" for i in range(9)), b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 01 " + HEX * 4 + b"\n",
     b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 0 " + HEX * 4 + b"\n", b"0.7\nchipnotik m68k-amigaos 0.7\nChipnotik.gz 1 " + HEX * 4 + b"\n\n", b"", b"0.7\n"]
+HORA = b"Fri, 01 Jan 2027 12:00:00 GMT"
+ESPERAS = [b"120\n" + HORA, b"0", b"", b"-5", b"299", b"301", b"7201", b"86400", b"86401", b"999999999", b"9999999999999999", b" 60", b"60 ", b"1e3", b"0x10",
+    b"Fri, 01 Jan 2027 12:20:00 GMT\n" + HORA, b"Fri, 01 Jan 2027 11:59:59 GMT\n" + HORA, b"Sat, 02 Jan 2027 00:10:00 GMT\n" + b"Fri, 01 Jan 2027 23:50:00 GMT",
+    b"Mon, 01 Mar 2027 00:10:00 GMT\nSun, 28 Feb 2027 23:55:00 GMT", b"Wed, 01 Mar 2028 00:10:00 GMT\nMon, 28 Feb 2028 23:55:00 GMT", b"Sun, 29 Feb 2027 00:00:00 GMT\n" + HORA,
+    b"Sat, 01 Jan 2028 00:00:30 GMT\nFri, 31 Dec 2027 23:50:00 GMT", b"Fri, 31 Dec 2099 23:59:59 GMT\n" + HORA, b"Fri, 31 Dec 1999 23:59:59 GMT\n" + HORA, b"Fri, 01 Jan 2027 12:20:00 GMT",
+    b"Fri, 01 Jan 2027 12:20:00 GMT\nSun, 01 Jan 1978 00:00:00 GMT", b"Fri, 01 Jan 2027 24:00:00 GMT\n" + HORA, b"Fri, 01 Jan 2027 12:60:00 GMT\n" + HORA, b"Fri, 00 Jan 2027 12:20:00 GMT\n" + HORA,
+    b"Fri, 01 Foo 2027 12:20:00 GMT\n" + HORA, b"Fri Jan  1 12:20:00 2027\n" + HORA, b"Friday, 01-Jan-27 12:20:00 GMT\n" + HORA, b"Fri, 01 Jan 2027 12:20:00 CET\n" + HORA]
 VERSION = rb"(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){1,2}"
 
 
@@ -98,14 +107,21 @@ def entiende(d: bytes):
     m = re.match(rb"HTTP/1\.. (\d\d\d)(?![^\x00-\x20])", d[:fin + 2], re.S)
     if not m or int(m[1]) < 100:
         return -1
-    largo, sigue, desvio = -1, False, b""
+    largo, sigue, desvio, espera, hora = -1, False, b"", b"", b""
+    luego = m[1] in (b"429", b"503")
     for x in lineas[1:]:
         nombre, dos, valor = x.partition(b":")
         if not dos or not nombre or len(nombre) > 17:
             continue
         crudo = valor.lstrip(b" ").rstrip(bytes(range(33)))
         nombre, valor = limpio(nombre), limpio(valor)
-        if nombre == b"content-length":
+        if nombre == b"retry-after":
+            espera = valor
+        elif nombre == b"date":
+            hora = valor
+        elif luego:
+            pass
+        elif nombre == b"content-length":
             if not re.fullmatch(rb"\d{1,9}", valor) or largo not in (-1, int(valor)):
                 return -1
             largo = int(valor)
@@ -117,7 +133,24 @@ def entiende(d: bytes):
             desvio = crudo if re.fullmatch(rb"[!-~]{0,2000}", crudo) else b""
     if int(m[1]) == 200 and largo < 0:
         return -1
-    return fin + 4, int(m[1]), largo, sigue, desvio.decode()
+    return fin + 4, int(m[1]), largo, sigue, pide(espera, hora), desvio.decode()
+
+
+def fecha(b: bytes):
+    m = re.fullmatch(rb".{3}, (\d\d) ([a-z]{3}) (20\d\d) (\d\d):(\d\d):(\d\d) gmt", b, re.S)
+    try:
+        mes = "jan feb mar apr may jun jul aug sep oct nov dec".split().index(m[2].decode()) + 1
+        return datetime.datetime(int(m[3]), mes, int(m[1]), int(m[4]), int(m[5]), int(m[6]))
+    except (TypeError, ValueError):
+        return None
+
+
+def pide(espera: bytes, hora: bytes) -> int:
+    """Lo mismo que freno_pide() de red/freno.dash: segundos, o una fecha frente a la que dice el mismo servidor."""
+    if re.fullmatch(rb"[0-9]+", espera):
+        return min(int(espera), 86400)
+    a, b = fecha(espera), fecha(hora)
+    return min(max(int((a - b).total_seconds()), 0), 86400) if a and b else 0
 
 
 def limpio(b: bytes) -> bytes:
@@ -173,9 +206,9 @@ def main() -> int:
     casos = [(b"C", d) for d in BUENAS + RARAS] + [(b"L", d) for d in LISTAS] + [(b"F", d) for d in FILTROS] + [(b"T", d) for d in fichas] \
         + [(b"S", d) for d in SERVIDORES] + [(b"K", d) for d in CODIGOS] + [(b"M", d) for d in MIRAS] \
         + [(b"Y", d) for d in YOS] + [(b"N", d) for d in NUEVAS] + [(b"D", d) for d in DATOS] \
-        + [(b"V", d) for d in DIRECCIONES] + [(b"O", d) for d in VERSIONES] + [(b"G", d) for d in PUBLICADOS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
+        + [(b"V", d) for d in DIRECCIONES] + [(b"O", d) for d in VERSIONES] + [(b"G", d) for d in PUBLICADOS] + [(b"E", d) for d in ESPERAS] + [(b"C", BUENAS[0][:n]) for n in range(len(BUENAS[0]))]
     for _ in range(ar.veces):
-        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS), (b"Y", YOS), (b"N", NUEVAS), (b"D", DATOS), (b"V", DIRECCIONES), (b"O", VERSIONES), (b"G", PUBLICADOS)])
+        que, de = z.choice([(b"C", BUENAS + RARAS), (b"L", LISTAS), (b"F", FILTROS), (b"T", fichas), (b"S", SERVIDORES), (b"K", CODIGOS), (b"M", MIRAS), (b"Y", YOS), (b"N", NUEVAS), (b"D", DATOS), (b"V", DIRECCIONES), (b"O", VERSIONES), (b"G", PUBLICADOS), (b"E", ESPERAS)])
         casos.append((que, estropea(z, z.choice(de))))
     with tempfile.TemporaryDirectory() as d:
         f = Path(d) / "casos"
@@ -201,7 +234,7 @@ def main() -> int:
         if q == "C":
             e = entiende(x)
             p = cab.split()
-            mio = int(p[1]) if int(p[1]) <= 0 else (int(p[1]), int(p[2]), int(p[3]), p[4].lower() in ("true", "1"), cab.split("[", 1)[1][:-1])
+            mio = int(p[1]) if int(p[1]) <= 0 else (int(p[1]), int(p[2]), int(p[3]), p[4].lower() in ("true", "1"), int(p[5]), cab.split("[", 1)[1][:-1])
             if mio != e:
                 mal.append(f"{x[:200]!r}: {mio} y no {e}")
         elif q == "L":
@@ -270,6 +303,11 @@ def main() -> int:
             c = 0 if None in n else (n[0] > n[1]) - (n[0] < n[1])
             if cab != f"O {c} {-c}":
                 mal.append(f"versiones {x!r}: {cab}")
+        elif q == "E":
+            p = (x.replace(b"\0", b" ").lower().split(b"\n") + [b""])[:2]
+            n = pide(*p)
+            if cab != f"E {n} " + " ".join(str(max(n, min(300 * 2 ** k, 7200))) for k in (0, 1, 4, 5, 1000)):
+                mal.append(f"espera {x!r}: {cab}, y pide {n}")
         elif q == "G":
             v, _, l = x.replace(b"\0", b" ").partition(b"\n")
             m = re.fullmatch(rb"chipnotik m68k-amigaos (" + VERSION + rb")\n((?:[A-Za-z][A-Za-z0-9._-]{0,39} [1-9]\d{0,8} [0-9a-f]{64}\n){1,8})", l)

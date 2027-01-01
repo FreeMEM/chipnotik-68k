@@ -177,6 +177,8 @@ func web_entra() -> Bool
         sitio_es(_archivo, _ARCHIVO, 443)
     end
     sitio_agente = str_replace(program_version(), " ", "/") + " (AmigaOS 68k)"
+    # A Modland, con la dirección, para que sepan a quién escribir. A nuestra web no: toma por un robot a quien la lleva.
+    sitio_cuida(_archivo, str_replace(program_version(), " ", "/") + " (AmigaOS 68k; +https://" + _WEB + ")")
     _dentro = true
     cuenta_prepara(_web.servidor + ":#{_web.puerto}")
     web_explica = tr(222, "La primera vez tarda: comprobar que quien contesta es quien dice ser son muchas cuentas. En un 68020, medio minuto, y otro tanto con la primera canción.")
@@ -283,10 +285,31 @@ func _motivo(s: Sitio) -> String
         return tr(210, "no se puede escribir en el disco")
     elif f == FALLA_MEMORIA
         return txt_memoria()
+    elif f == FALLA_DESCANSO
+        return _que_espere(s)
     elif f == FALLA_LLAVE
         return tr(223, "%1 ya no reconoce a este Chipnotik")
     end
     return tr(211, "%1 no contesta")
+end
+
+# Cuánto queda para poder pedirle otra, con palabras; pocas, que en una ventana de 640 puntos caben 49 letras.
+func _que_espere(s: Sitio) -> String
+    n = (sitio_descansa(s) + 59) / 60
+    if n <= 1
+        return tr(256, "Modland pide que esperemos un minuto")
+    elif n <= 120
+        return hueco(tr(257, "Modland pide que esperemos %1 minutos"), "#{n}")
+    end
+    return hueco(tr(258, "Modland pide que esperemos %1 horas"), "#{(n + 59) / 60}")
+end
+
+# Lo mismo si Modland ha pedido que se le deje en paz, y "" si se le puede pedir otra.
+func web_hay_que_esperar() -> String
+    if sitio_descansa(_archivo) == 0
+        return ""
+    end
+    return _que_espere(_archivo)
 end
 
 func _di_motivo(s: Sitio)
@@ -338,11 +361,11 @@ func _no_baja(motivo: String)
     _suelta_la_que_baja()
     if _callando
         _callando = false
-        if _sin_conexion(_web.falla) or _sin_conexion(_archivo.falla)
-            # Con las demás pasaría lo mismo.
+        if _sin_conexion(_web.falla) or _sin_conexion(_archivo.falla) or sitio_descansa(_archivo) > 0
+            # Con las demás pasaría lo mismo. Y que se vea por qué, no cuántas.
             _todas.clear()
-        end
-        if _todas.length == 0
+            avisa(motivo)
+        elif _todas.length == 0
             _acaba_todas()
         end
     else
@@ -418,15 +441,20 @@ end
 
 # Toca la primera que pueda sonar desde ese sitio y hacia ese lado.
 func _busca_en(l: [Pieza], desde: Int, hacia: Int) -> Bool
+    espera = web_hay_que_esperar()
+    se_baja = _dentro and not cuenta_sin_red and espera == ""
     n = desde
     while n >= 0 and n < l.length
         if l[n].id == 0 or web_se_toca(l[n].formato)
-            # Sin conexión, solo las que ya están en el disco.
-            if _dentro and not cuenta_sin_red or file_size(web_donde(l[n])) > 0
+            # Sin conexión, o si Modland ha pedido descanso, solo las que ya están en el disco.
+            if se_baja or file_size(web_donde(l[n])) > 0
                 return _toca(l[n], n)
             end
         end
         n = n + hacia
+    end
+    if espera != ""
+        _di(espera)
     end
     return false
 end
@@ -501,6 +529,11 @@ func _baja(x: Pieza) -> Bool
     end
     if x.id == 0
         _no_baja(hueco(tr(252, "%1 ya no está en el disco"), x.titulo))
+        return false
+    end
+    espera = web_hay_que_esperar()
+    if espera != ""
+        _no_baja(espera)
         return false
     end
     if not web_entra()
@@ -626,6 +659,11 @@ func _pide_cancion()
     end
     camino = _camino
     _camino = ""
+    espera = web_hay_que_esperar()
+    if espera != ""
+        _no_baja(espera)
+        return
+    end
     _haz_cajones(_destino)
     _salida = file_open(cajon_de(_destino) + _PROVISIONAL, 1006)
     if _salida == 0

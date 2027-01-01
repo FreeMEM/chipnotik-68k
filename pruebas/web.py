@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """La pestaña de la web, en un Amiga emulado, contra una web y un Modland de mentira (pruebas/web_falsa.py), por https.
 
-    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena entera sin_llave sin_conexion buena mala rara cortada filtros listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
+    pruebas/web.py Chipnotik [--solo conecta dicen_que_no llave_rara cambia ordena entera descansa vuelve_luego sin_llave sin_conexion buena mala rara cortada filtros listas nombres impostor impostor_modland sin_amissl sin_red] [--fotos CARPETA]
 
 Se maneja la ventana con el ratón y se mira qué suena, qué dice, qué se le ha pedido a la web y qué ha quedado en el disco. Lo
 que manda mal la de mentira no puede acabar ni sonando ni en el disco, y a quien no demuestra quién es no se le pide nada.
@@ -11,14 +11,17 @@ Quiere las variables de pruebas/amiga.py y DASH_EMU_SYS_MUISSL. No sale a intern
 import argparse
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
+import time
+from email.utils import formatdate
 from pathlib import Path
 
 import amiga
 from hace_mod import azar
-from ventana import QUITA, linea, pide, sitio
+from ventana import QUITA, TODAS as TOCA_TODAS, linea, pide, sitio
 from web_falsa import LLAVE, SECRETO, Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
@@ -55,7 +58,7 @@ def corre(programa, web, archivo, pasos, maquina="muissl", fotos=None, nombre=""
             (d / f).write_bytes(x)
         van = [d / "uno.mod"] + [d / x for x in sorted({f.split("/")[0] for f in lleva or {}})]
         r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 100", *pasos, "QUIT"), van, maquina, tope=tope, fondo=[orden], guarda=d / "disco",
-                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (30, 45, 60, 72, 110, 140) if x < tope - 25] if fotos else None)
+                        foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (30, 45, 60, 72, 84, 96, 110, 140) if x < tope - 25] if fotos else None)
         hay = {str(f.relative_to(d / "disco")): f.read_bytes() for f in (d / "disco").rglob("*") if f.is_file() and not f.name.endswith(".uaem")}
         sale = "".join(x.output or "" for x in r)
         if any(x.timed_out for x in r):
@@ -83,6 +86,17 @@ def busca(palabras):
     return [BUSCA, *["@RAW 65"] * 14, f"@ESCRIBE {palabras}", "@RAW 68"]
 
 
+def _a_modland(s):
+    return [p for p in s.pedidos if p[1].startswith("/pub/")]
+
+
+def _se_presenta(s, mal):
+    """A Modland le dice dónde encontrarnos. A nuestra web no: tomaría por un robot a quien lleva una dirección."""
+    for p in s.pedidos:
+        if not re.fullmatch(r"Chipnotik/[\d.]+ \(AmigaOS 68k" + (r"; \+https://chipnotik\.freemem\.space" if p[1].startswith("/pub/") else "") + r"\)", p[2]):
+            mal.append(f"para {p[1]} se presenta como {p[2]!r}")
+
+
 def buena(programa, fotos):
     """Entra, toca una corta, pasa sola a la siguiente, y al medio minuto avisa de esa y no de la otra."""
     s = Servidor().empieza()
@@ -97,8 +111,7 @@ def buena(programa, fotos):
     caminos = [p[1] for p in s.pedidos]
     if [p for p in caminos if "/oida/" in p] != ["/api/escritorio/oida/102"]:
         mal.append(f"oídas: {[p for p in caminos if '/oida/' in p]}")
-    if any(not re.fullmatch(r"Chipnotik/[\d.]+ \(AmigaOS 68k\)", p[2]) for p in s.pedidos):
-        mal.append(f"se presenta como {s.pedidos[0][2]!r}")
+    _se_presenta(s, mal)
     if s.conexiones > 4:
         mal.append(f"{s.conexiones} conexiones para {len(s.pedidos)} peticiones")
     return mal
@@ -388,8 +401,58 @@ def entera(programa, fotos):
     return mal
 
 
+ESPERAD = "Modland pide que esperemos"
+
+
+def descansa(programa, fotos):
+    """Modland pide veinte minutos mientras se baja una lista: no se le pide nada más, lo dice, y suena lo que ya está en el disco."""
+    s, cuenta = _con_cuenta()
+    s.favoritas = [101, 102, 105]
+    # Con una fecha, y el Amiga en otro año: cuenta la del servidor.
+    s.niega = [(503, {"Retry_After": formatdate(time.time() + 1200 + 60, usegmt=True)})]
+    lleva = {"Listas/bajadas": b"105\tDH0:Modland/segunda.mod\n", "Modland/segunda.mod": azar(105, 6)}
+    pasos = [cuenta, *ABRE_LISTA(0), "@HASTA GETWEB Canciones: 3", "@ESPERA 50", "@MENU 3 3", f"@HASTA GETWEB {ESPERAD}", "GETWEB", "@ESPERA 400",
+             f"@DOBLE {linea(1)}", "@ESPERA 100", "GETWEB", "GETFILE", TOCA_TODAS, "@HASTA GETFILE segunda.mod", "@MENU 3 3", "@ESPERA 300", "GETWEB", "GETSTATE"]
+    c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="descansa", tope=110, lleva=lleva)
+    mal = []
+    dice = ESPERAD + r" (1[89]|2[0-4]) minutos$"
+    espera(mal, c, [dice, dice, r"^uno\.mod$", dice, "PLAYING"], sale)
+    if len(_a_modland(s)) != 1 or sum("/api/escritorio/c/" in p[1] for p in s.pedidos) != 1:
+        mal.append(f"pide {[p[:2] for p in s.pedidos]}")
+    if de_la_web(hay) != ["Modland/segunda.mod"]:
+        mal.append(f"en el disco: {de_la_web(hay)}")
+    _se_presenta(s, mal)
+    return mal
+
+
+def vuelve_luego(programa, fotos):
+    """Con un descanso de diez segundos en vez de cinco minutos: al acabar se le vuelve a llamar, y si repite, se espera el doble."""
+    with tempfile.TemporaryDirectory() as t:
+        d = Path(t)
+        for x in ("amiga", "musica", "red", "chipnotik.dash"):
+            (shutil.copytree if (AQUI / x).is_dir() else shutil.copy)(AQUI / x, d / x)
+        f = d / "red/freno.dash"
+        assert "FRENO_POCO = 300\n" in f.read_text()
+        f.write_text(f.read_text().replace("FRENO_POCO = 300\n", "FRENO_POCO = 10\n"))
+        subprocess.run([Path(os.environ["DASH"]) / "dash", d / "chipnotik.dash", "-o", d / "Chipnotik"], check=True)
+        s = Servidor().empieza()
+        s.niega = [(429, {}), (429, {"Retry_After": "1"})]
+        otra = [FILAS[0], "@ESPERA 250"]
+        pasos = [*ENTRA, FILAS[0], f"@HASTA GETWEB {ESPERAD}", *otra, "GETWEB", "@ESPERA 650", *otra, f"@HASTA GETWEB {ESPERAD}", "@ESPERA 400", *otra, "GETWEB",
+                 "@ESPERA 800", FILAS[0], "@HASTA GETFILE primera.mod"]
+        c, hay, sale = corre(d / "Chipnotik", s, s, pasos, fotos=fotos, nombre="vuelve_luego", tope=130)
+    mal = []
+    espera(mal, c, [ESPERAD, ESPERAD], sale)
+    van = [p[0] for p in _a_modland(s)]
+    if len(van) != 3 or van[1] - van[0] < 10 or van[2] - van[1] < 20:
+        mal.append(f"llama a Modland a los {van} segundos")
+    if de_la_web(hay) != ["Modland/Protracker/Ana/primera.mod"]:
+        mal.append(f"en el disco: {de_la_web(hay)}")
+    return mal
+
+
 def main() -> int:
-    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, entera, sin_llave, sin_conexion, buena, a_mi_gusto, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
+    pruebas = [conecta, dicen_que_no, llave_rara, cambia, ordena, entera, descansa, vuelve_luego, sin_llave, sin_conexion, buena, a_mi_gusto, mala, rara, cortada, filtros, listas, nombres, impostor, impostor_modland, sin_amissl, sin_red]
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("programa")
     ap.add_argument("--fotos")

@@ -2151,6 +2151,8 @@ func _toca_todas()
     _fallan = 0
     if web_toca_todas(_vista)
         _elige_la_que_va()
+    elif web_hay_que_esperar() != ""
+        avisa(web_hay_que_esperar())
     else
         avisa(tr(456, "Ninguna de estas se puede tocar ahora"))
     end
