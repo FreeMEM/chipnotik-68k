@@ -9,7 +9,7 @@
 # Modland por otros.
 #
 # Solo hay una copia abierta: la segunda le pasa los ficheros a la primera y se va; sin ficheros, le hace enseñar su ventana.
-@version "Chipnotik 0.6"
+@version "Chipnotik 0.7"
 # Solo se escribe ahí si no hay ventana que abrir.
 @workbench_output "CON:0/20/600/80/Chipnotik/AUTO/CLOSE/WAIT"
 
