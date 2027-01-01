@@ -1,10 +1,11 @@
 # Un ahi.device de mentira que no suena, pero gasta el sonido como algunos de verdad: en bloques largos. De cada bloque coge lo
 # que haya en la cola y, si no llega, el resto es silencio. Así se prueba sin Bluetooth lo que le pasó a Ferrán García con él.
 #
-#     ahi_bloques TICS SEGUNDOS
+#     ahi_bloques TICS SEGUNDOS [CADA]
 #
 # Pide un bloque cada TICS cincuentavos de segundo. Al acabar dice cuánto sonido le han dado de cada cien partes que ha pedido, en
-# la primera mitad y en la segunda, y lo que duraba el último encargo, en milésimas. Solo para el emulador: si hay un AHI de
+# la primera mitad y en la segunda, y lo que duraba el último encargo, en milésimas. Con CADA, al acabar uno de cada tantos encargos
+# largos se queda el procesador para él solo 300 milésimas, mientras se está mezclando el siguiente. Solo para el emulador: si hay un AHI de
 # verdad, no hace nada.
 import "../amiga/exec.dash"
 
@@ -131,6 +132,12 @@ Main
     file_write_text("DEVS:ahi.device", "de mentira")
     bloque = Int(arg(0))
     vida = Int(arg(1)) * 1000
+    cada = 0
+    if arg_count() > 2
+        cada = Int(arg(2))
+    end
+    acabados = 0
+    estorba = false
     m = buffer_alloc(ENTRADAS + COLA + 16)
     buffer_fill(m, 0, ENTRADAS + COLA + 16, 0)
     d = m + ENTRADAS
@@ -180,12 +187,24 @@ Main
                 quita_nodo(p)
                 contesta(p)
                 p = sigue
+                if cada > 0 and ultimo > 300
+                    acabados = acabados + 1
+                    estorba = estorba or acabados % cada == 0
+                end
             else
                 poke_long(p + DADO, peek_long(p + DADO) + falta / 64 * ritmo / 1000 * 4)
                 falta = 0
             end
         end
         todos()
+        if estorba
+            # Un momento, para que la mezcla haya empezado.
+            estorba = false
+            time_delay(1)
+            desde = time_ms()
+            while time_ms() - desde < 300
+            end
+        end
         if ultimo > 0 and peek_word(d + 32) > 0
             if ahora - empieza < vida / 2
                 pedido1 = pedido1 + pide

@@ -130,8 +130,11 @@ func _mira_ahogo(ms: Int)
                 paula_ahoga()
             end
         end
-    elif _ahogo > 0
-        _ahogo = _ahogo - 1
+    elif _ahogo > _veces
+        # Se resta lo mismo que se suma: con encargos largos, uno malo de cada pocos no es ahogarse.
+        _ahogo = _ahogo - _veces
+    else
+        _ahogo = 0
     end
 end
 
