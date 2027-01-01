@@ -8,6 +8,11 @@
 #
 # Se le dan dos encargos encadenados, uno sonando y otro esperando. Con más, AHI pierde la cadena (lo encontró chipnotik-ppc).
 #
+# Cada encargo dura 46 milésimas, para que la pausa y el volumen se noten enseguida. Pero hay salidas que piden el sonido en
+# bloques más largos, como puede pasar con el Bluetooth: se comen los dos encargos de una vez, lo que falta sale callado y la
+# canción va a la mitad de su velocidad (le pasó a Ferrán García). Cuando eso se repite, se mandan el doble de largos, hasta
+# que llegan.
+#
 # Que una unidad se abra no quiere decir que suene: las que no tienen nada elegido en las preferencias de AHI se abren y luego
 # rechazan el sonido. Por eso antes se le manda un trocito de silencio.
 import "exec.dash"
@@ -38,12 +43,17 @@ const _S16 = 3
 const _TAM_TAREA = 92
 const _PILA = 8192
 const _PRIORIDAD = 10
-# Lo que dura cada encargo es esto dividido por el ritmo: 46 milésimas a cualquiera de los tres.
+# Lo que dura cada encargo, mientras no haga falta más, es esto dividido por el ritmo: 46 milésimas a cualquiera de los tres.
 const _POR_ENCARGO = 512
 const _DURA_MS = 46
 const _LENTO = 11025
 # Los encargos que casi no llegan a tiempo, menos los que sí.
 const _AHOGO_MAX = 40
+# Hasta cuántas veces más largos se mandan: 371 milésimas cada uno.
+const _VECES_MAX = 8
+# Lo que suma llegar tarde, contra el 1 que resta llegar a tiempo, y cuándo se alargan. A cinco seguidas, o una de cada pocas.
+const _TARDE_SUMA = 8
+const _TARDE_MAX = 40
 
 # Si se ha dejado de poder mandar sonido, y por eso está callado: que el programa ponga otra salida.
 var ahi_roto: Bool = false
@@ -65,6 +75,8 @@ var _b2: Int = 0
 var _cerrojo: Int = 0
 var _tarea: Int = 0
 var _trozo: Int = 0
+var _veces: Int = 1
+var _tardanza: Int = 0
 var _por_periodo: Int = 0
 var _nombre: Int = 0
 
@@ -96,7 +108,7 @@ end
 
 func _pon_ritmo(ritmo: Int)
     ahi_ritmo = ritmo
-    _trozo = _POR_ENCARGO * (ritmo / _LENTO)
+    _trozo = _POR_ENCARGO * (ritmo / _LENTO) * _veces
     # Los pulsos que dura una muestra, por 256.
     _pulsos_muestra = (paula_segundo() << 8) / ritmo
     _por_periodo = mez_por_periodo(paula_segundo() * 5, ritmo)
@@ -107,9 +119,9 @@ end
 # ser, se para la canción: seguir sería dejar el ordenador colgado.
 func _mira_ahogo(ms: Int)
     _suma = _suma + ms
-    _hechos = _hechos + 1
-    if ms * 4 > _DURA_MS * 3
-        _ahogo = _ahogo + 1
+    _hechos = _hechos + _veces
+    if ms * 4 > _DURA_MS * _veces * 3
+        _ahogo = _ahogo + _veces
         if _ahogo > _AHOGO_MAX
             _ahogo = 0
             if ahi_ritmo > _LENTO
@@ -120,6 +132,22 @@ func _mira_ahogo(ms: Int)
         end
     elif _ahogo > 0
         _ahogo = _ahogo - 1
+    end
+end
+
+# Si el otro encargo ya había acabado al mandar este, ha habido un hueco sin sonido. Uno suelto no es nada; si se repiten, la
+# salida pide más de una vez de lo que se le da.
+func _mira_margen(tarde: Bool)
+    if tarde
+        ahi_tarde = ahi_tarde + 1
+        _tardanza = _tardanza + _TARDE_SUMA
+        if _tardanza >= _TARDE_MAX and _veces < _VECES_MAX
+            _tardanza = 0
+            _veces = _veces * 2
+            _trozo = _trozo * 2
+        end
+    elif _tardanza > 0
+        _tardanza = _tardanza - 1
     end
 end
 
@@ -264,9 +292,8 @@ func ahi_tarea()
         if va_otro
             if exec_acabado(otro) == 0
                 detras = otro
-            else
-                ahi_tarde = ahi_tarde + 1
             end
+            _mira_margen(detras == 0)
         end
         _prepara(este, datos, n, ritmo, detras)
         exec_manda(este)
@@ -373,12 +400,11 @@ func ahi_abre(unidad: Int) -> Bool
         _p2 = exec_crea_peticion(_puerto, _TAM)
     end
     _tabla = buffer_alloc(MEZ_TABLA)
-    _b1 = buffer_alloc(MEZ_TROZO * 4)
-    _b2 = buffer_alloc(MEZ_TROZO * 4)
+    _b1 = buffer_alloc(_POR_ENCARGO * 4)
     _cerrojo = buffer_alloc(46)
     _tarea = buffer_alloc(_TAM_TAREA + _PILA)
     _nombre = buffer_alloc(16)
-    if _p1 == 0 or _p2 == 0 or _tabla == 0 or _b1 == 0 or _b2 == 0 or _cerrojo == 0 or _tarea == 0 or _nombre == 0
+    if _p1 == 0 or _p2 == 0 or _tabla == 0 or _b1 == 0 or _cerrojo == 0 or _tarea == 0 or _nombre == 0
         return _no_puede(txt_memoria())
     end
     mez_haz_tabla(_tabla)
@@ -386,20 +412,37 @@ func ahi_abre(unidad: Int) -> Bool
     if ahi_ritmo == 0
         return _no_puede(tr(110, "este procesador no llega a mezclar el sonido"))
     end
+    # Del mayor tamaño que puedan llegar a tener los encargos: la tarea no puede pedir memoria.
+    bytes = _POR_ENCARGO * (ahi_ritmo / _LENTO) * 4 * _VECES_MAX
+    _b1 = com_suelta(_b1)
+    _b1 = buffer_alloc(bytes)
+    _b2 = buffer_alloc(bytes)
+    if _b1 == 0 or _b2 == 0
+        return _no_puede(txt_memoria())
+    end
     poke_word(_p1 + _VERSION, 4)
     if exec_abre_dispositivo("ahi.device", unidad, _p1) != 0
         return _no_puede(tr(111, "no se abre"))
     end
     _abierto = true
     paula_mira_reloj()
+    _veces = 1
+    _tardanza = 0
     _pon_ritmo(ahi_ritmo)
-    buffer_fill(_b1, 0, MEZ_TROZO * 4, 0)
+    buffer_fill(_b1, 0, bytes, 0)
     _prepara(_p1, _b1, _trozo, ahi_ritmo, 0)
-    antes = time_ms()
-    if exec_encarga(_p1) != 0
-        return _no_puede(tr(112, "no tiene ninguna salida elegida en las preferencias de AHI, o la usa otro programa"))
+    # Tres veces como mucho: la que pide bloques largos puede llevarse el primero nada más llegar, y no es que se lo trague.
+    ms = 0
+    veces = 0
+    while ms < 10 and veces < 3
+        antes = time_ms()
+        if exec_encarga(_p1) != 0
+            return _no_puede(tr(112, "no tiene ninguna salida elegida en las preferencias de AHI, o la usa otro programa"))
+        end
+        ms = time_ms() - antes
+        veces = veces + 1
     end
-    if time_ms() - antes < 10
+    if ms < 10
         return _no_puede(tr(113, "se traga el sonido sin tocarlo"))
     end
     # El otro encargo va al mismo sitio: su dispositivo, su unidad y su versión.

@@ -1,0 +1,206 @@
+# Un ahi.device de mentira que no suena, pero gasta el sonido como algunos de verdad: en bloques largos. De cada bloque coge lo
+# que haya en la cola y, si no llega, el resto es silencio. Así se prueba sin Bluetooth lo que le pasó a Ferrán García con él.
+#
+#     ahi_bloques TICS SEGUNDOS
+#
+# Pide un bloque cada TICS cincuentavos de segundo. Al acabar dice cuánto sonido le han dado de cada cien partes que ha pedido, en
+# la primera mitad y en la segunda, y lo que duraba el último encargo, en milésimas. Solo para el emulador: si hay un AHI de
+# verdad, no hace nada.
+import "../amiga/exec.dash"
+
+# Las seis entradas de un dispositivo, antes de su struct Library; y detrás, la cola de encargos.
+const ENTRADAS = 36
+const COLA = 34
+# struct IORequest y AHIRequest.
+const TIPO = 8
+const ERROR = 31
+const DADO = 32
+const LARGO = 36
+const RITMO = 64
+
+# --- Lo que llama exec: a6 es el dispositivo, a1 el encargo ---
+
+asm func f_abre()
+    addq.w  #1,32(a6)
+    clr.b   31(a1)
+    moveq   #0,d0
+end
+
+asm func f_cierra()
+    subq.w  #1,32(a6)
+    moveq   #0,d0
+end
+
+asm func f_nada()
+    moveq   #0,d0
+end
+
+asm func f_empieza()
+    move.l  a6,-(sp)
+    move.b  #5,8(a1)            ; NT_MESSAGE: sin acabar
+    bclr    #0,30(a1)           ; IOF_QUICK
+    clr.b   31(a1)
+    clr.l   32(a1)
+    lea     34(a6),a0
+    move.l  SysBase,a6
+    jsr     -120(a6)            ; Disable
+    jsr     -246(a6)            ; AddTail
+    jsr     -126(a6)            ; Enable
+    move.l  (sp)+,a6
+end
+
+asm func f_corta()
+    movem.l a2/a6,-(sp)
+    move.l  a1,a2
+    move.l  SysBase,a6
+    jsr     -120(a6)            ; Disable
+    cmpi.b  #5,8(a2)
+    bne.s   .ya
+    move.l  a2,a1
+    jsr     -252(a6)            ; Remove
+    move.b  #-2,31(a2)
+    move.l  a2,a1
+    jsr     -378(a6)            ; ReplyMsg
+.ya:
+    jsr     -126(a6)            ; Enable
+    moveq   #0,d0
+    movem.l (sp)+,a2/a6
+end
+
+# --- Desde aquí ---
+
+asm func donde(cual: Int) -> Int in d0 = cual uses a0
+    lsl.l   #2,d0
+    lea     .tabla(pc),a0
+    move.l  (a0,d0.l),d0
+    bra.s   .fin
+    even
+.tabla:
+    dc.l    f_abre,f_cierra,f_nada,f_nada,f_empieza,f_corta
+.fin:
+end
+
+asm func pon_dispositivo(d: Int) in a2 = d uses d0/d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -636(a6)            ; CacheClearU
+    move.l  a2,a1
+    jsr     -432(a6)            ; AddDevice
+end
+
+asm func quita_nodo(n: Int) in a1 = n uses d0/d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -252(a6)            ; Remove
+end
+
+asm func contesta(p: Int) in a1 = p uses d0/d1/a0/a6
+    move.l  SysBase,a6
+    jsr     -378(a6)            ; ReplyMsg
+end
+
+asm func solo_yo() uses d0/d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -120(a6)            ; Disable
+end
+
+asm func todos() uses d0/d1/a0/a1/a6
+    move.l  SysBase,a6
+    jsr     -126(a6)            ; Enable
+end
+
+asm func mi_prioridad(n: Int) in d0 = n uses d1/a0/a1/a2/a6
+    move.l  d0,a2
+    suba.l  a1,a1
+    move.l  SysBase,a6
+    jsr     -294(a6)            ; FindTask
+    move.l  d0,a1
+    move.l  a2,d0
+    jsr     -300(a6)            ; SetTaskPri
+end
+
+# Las milésimas que duran n bytes a ese ritmo, por 64: en 4 bytes van los dos lados.
+func dura(n: Int, ritmo: Int) -> Int
+    return n / 4 * 1000 / ritmo * 64
+end
+
+Main
+    dos_requesters(false)
+    if file_exists("DEVS:ahi.device")
+        Print "aquí hay un AHI de verdad"
+        return
+    end
+    file_write_text("DEVS:ahi.device", "de mentira")
+    bloque = Int(arg(0))
+    vida = Int(arg(1)) * 1000
+    m = buffer_alloc(ENTRADAS + COLA + 16)
+    buffer_fill(m, 0, ENTRADAS + COLA + 16, 0)
+    d = m + ENTRADAS
+    i = 0
+    while i < 6
+        poke_word(d - 6 * (i + 1), 0x4EF9)
+        poke_long(d - 6 * (i + 1) + 2, donde(i))
+        i = i + 1
+    end
+    nombre = buffer_alloc(16)
+    str_to_buffer("ahi.device", nombre, 0)
+    poke_byte(d + 8, 3)
+    poke_long(d + 10, nombre)
+    poke_word(d + 16, ENTRADAS)
+    poke_word(d + 18, COLA)
+    poke_word(d + 20, 4)
+    cola = d + COLA
+    poke_long(cola, cola + 4)
+    poke_long(cola + 8, cola)
+    pon_dispositivo(d)
+    mi_prioridad(20)
+    empieza = time_ms()
+    antes = empieza
+    # Lo pedido y lo dado, en milésimas, de cada mitad. Cuenta desde el primer encargo.
+    pedido1 = 0
+    dado1 = 0
+    pedido2 = 0
+    dado2 = 0
+    ultimo = 0
+    while time_ms() - empieza < vida
+        time_delay(bloque)
+        ahora = time_ms()
+        pide = ahora - antes
+        antes = ahora
+        falta = pide * 64
+        solo_yo()
+        p = peek_long(cola)
+        while falta > 0 and peek_long(p) != 0
+            ritmo = peek_long(p + RITMO)
+            quedan = peek_long(p + LARGO) - peek_long(p + DADO)
+            largo = dura(quedan, ritmo)
+            if largo <= falta
+                sigue = peek_long(p)
+                poke_long(p + DADO, peek_long(p + LARGO))
+                ultimo = dura(peek_long(p + LARGO), ritmo) / 64
+                falta = falta - largo
+                quita_nodo(p)
+                contesta(p)
+                p = sigue
+            else
+                poke_long(p + DADO, peek_long(p + DADO) + falta / 64 * ritmo / 1000 * 4)
+                falta = 0
+            end
+        end
+        todos()
+        if ultimo > 0 and peek_word(d + 32) > 0
+            if ahora - empieza < vida / 2
+                pedido1 = pedido1 + pide
+                dado1 = dado1 + pide - falta / 64
+            else
+                pedido2 = pedido2 + pide
+                dado2 = dado2 + pide - falta / 64
+            end
+        end
+    end
+    mi_prioridad(0)
+    if pedido1 == 0 or pedido2 == 0
+        Print "no le ha llegado nada"
+    else
+        Print "primera mitad #{dado1 * 100 / pedido1} %, segunda #{dado2 * 100 / pedido2} %, encargos de #{ultimo} ms"
+    end
+    # El dispositivo se queda puesto, y nadie suelta su memoria: el emulador se apaga enseguida.
+end
