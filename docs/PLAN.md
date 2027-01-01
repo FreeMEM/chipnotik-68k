@@ -149,7 +149,7 @@ Las favoritas y las que cada uno haga, con canciones de la web y con ficheros de
 
 **Un instalador** (`empaquetar/Instalar`), para el Installer del sistema. No hace falta: arrastrar el cajón vale igual. Dice lo que le falta a ese Amiga, pregunta dónde, pone al día el que haya sin tocar su música ni sus listas, y apunta el sitio en `ENVARC:Chipnotik.donde`.
 
-- Al acabar puede proponer Hangar y otros programas, con las casillas sin marcar. Eso lo hace `Ofrece`, un programa de Hangar que todavía no va en el paquete.
+- Al acabar puede proponer Hangar y otros programas, con las casillas sin marcar. Eso lo hace `Ofrece`, un programa de Hangar que va en el paquete desde la 0.8, con su licencia (GPL 3); `empaquetar/ofrece.sha256` dice cuál es.
 - `pruebas/instalador.py` pulsa los botones de un Installer 44.10 de verdad, en AmigaOS 3.1 emulado: nuevo, encima de otro, sobre el mismo cajón, lanzado por Hangar, sin AmiSSL, en español y simulando. Sin probar con otros Installer ni en AmigaOS 3.2.
 
 ## Lo que viene

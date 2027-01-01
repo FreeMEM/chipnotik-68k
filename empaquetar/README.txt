@@ -23,6 +23,15 @@ INSTALLING
 Drag the Chipnotik drawer wherever you like. That's all. Or double-click
 Instalar, which does it for you, tells you if anything is missing, and brings an
 older Chipnotik up to date without touching your music or your lists.
+@SI_LLEVA_OFRECE
+
+When it ends, on a 68020 or better, it opens Ofrece, a small program that offers
+Hangar and other free programs by the same author. Nothing is ticked: if you
+don't want any, say no and that's it. If you do, it downloads them from
+hangar.freemem.space and checks their signature before installing them. It does
+not open if it is Hangar that is installing Chipnotik, nor if you drag the
+drawer.
+@FIN_OFRECE
 
 To remove it, delete the drawer. Elsewhere it only keeps your choices, in
 ENVARC:, in files whose names start with "Chipnotik.": the volume, the drawer
@@ -89,6 +98,11 @@ the channels with the processor: the program measures yours and picks 44100,
 22050 or 11025 samples per second. A 68020 may reach 22050 if it has fast
 memory, and 11025 if not: it sounds duller than Paula. If the unit does not
 play, it says so and carries on through Paula.
+
+Some outputs, such as Bluetooth speakers, ask for the sound in longer pieces. If
+that happens, Chipnotik notices in the first seconds and sends them longer, so
+that the song goes at its own speed; pausing and the volume then take up to
+three quarters of a second to be heard.
 
 The first connection takes a while, because checking that the other end is who
 it says it is means a lot of sums. On an emulated A1200 it takes half a minute
@@ -162,3 +176,9 @@ people who made them.
 By FreeMEM. Written in Dash (https://dash.freemem.space). Free software, under
 the MIT or Apache 2.0 license, whichever you prefer: they are in the
 "Licenses" drawer. The code is at https://github.com/FreeMEM/chipnotik-68k
+@SI_LLEVA_OFRECE
+
+Ofrece belongs to Hangar and has its own license, the GNU GPL, version 3 or
+later: it is in "Licenses/GPL-3-Ofrece". Its code is src/ofrece.dash, at
+https://github.com/FreeMEM/hangar (commit f7c7dc2).
+@FIN_OFRECE

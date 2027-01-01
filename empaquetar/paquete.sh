@@ -2,7 +2,10 @@
 # Hace build/Chipnotik.lha, lo que se baja: el cajón con el programa, sus iconos, el catálogo en inglés, los textos en los dos
 # idiomas, las licencias y el instalador; y al lado, build/Chipnotik.readme, para Aminet.
 #
-#     [OFRECE=fichero] empaquetar/paquete.sh [prueba 0.7]
+#     [OFRECE=fichero] empaquetar/paquete.sh [prueba 0.9]
+#
+# OFRECE es el programa que propone Hangar al acabar el instalador. Tiene que ser el que dice empaquetar/ofrece.sha256, que sale del
+# código que se cita en los textos del paquete; va con su licencia, que no es la de Chipnotik.
 #
 # Con "prueba" y el número que tendrá, hace build/Chipnotik-prueba.lha, para enseñarlo antes de publicarlo: va en un cajón con
 # ese nombre, al lado del bueno, y en Acerca de dice que es de prueba y de qué commit sale.
@@ -17,7 +20,7 @@ V=$(sed -n 's/^@version "Chipnotik \([0-9.]*\)"$/\1/p' chipnotik.dash)
 N=Chipnotik
 FUENTE=chipnotik.dash
 if [ "$1" = prueba ]; then
-    [ -n "$2" ] || { echo "falta el número: empaquetar/paquete.sh prueba 0.7" >&2; exit 1; }
+    [ -n "$2" ] || { echo "falta el número: empaquetar/paquete.sh prueba 0.9" >&2; exit 1; }
     [ -z "$(git status --porcelain)" ] || { echo "hay cambios sin guardar: no se sabría de dónde sale" >&2; exit 1; }
     V="$2"
     N=Chipnotik-prueba
@@ -40,6 +43,13 @@ if grep -q '^const CLAVE_PUBLICA = ""$' amiga/clave.dash; then
 else
     CUENTA='/^@SI_LLEVA_CLAVE$/d; /^@FIN$/d'
 fi
+# Y lo de Ofrece, solo si va.
+if [ -n "$OFRECE" ] && [ "$N" = Chipnotik ]; then
+    [ "$(sha256sum < "$OFRECE" | cut -d' ' -f1)" = "$(cut -d' ' -f1 empaquetar/ofrece.sha256)" ] || { echo "$OFRECE no es el de empaquetar/ofrece.sha256" >&2; exit 1; }
+    CUENTA="$CUENTA; /^@SI_LLEVA_OFRECE\$/d; /^@FIN_OFRECE\$/d"
+else
+    CUENTA="$CUENTA; /^@SI_LLEVA_OFRECE\$/,/^@FIN_OFRECE\$/d"
+fi
 for t in README LEEME; do
     # MultiView no lee UTF-8.
     sed "s/@VERSION@/$V/; $CUENTA" "empaquetar/$t.txt" | iconv -f UTF-8 -t LATIN1 > "$B/$t"
@@ -52,6 +62,7 @@ if [ "$N" = Chipnotik ]; then
     # El programa que propone Hangar al acabar es de Hangar, y no está en este repositorio. Sin él, el instalador no propone nada.
     if [ -n "$OFRECE" ]; then
         cp "$OFRECE" "$B/Ofrece"
+        iconv -f UTF-8 -t LATIN1 empaquetar/LICENCIA-OFRECE > "$B/Licenses/GPL-3-Ofrece"
     fi
 fi
 python3 empaquetar/iconos.py "$B"

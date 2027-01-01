@@ -22,6 +22,14 @@ INSTALARLO
 Arrastra el cajón Chipnotik adonde quieras. Ya está. O doble clic en Instalar,
 que lo hace por ti, te dice si falta algo, y pone al día un Chipnotik anterior
 sin tocar tu música ni tus listas.
+@SI_LLEVA_OFRECE
+
+Al acabar, en un 68020 o mejor, abre Ofrece, un programa pequeño que propone
+Hangar y otros programas gratuitos del mismo autor. No hay nada marcado: si no
+quieres ninguno, dices que no y ya está. Si quieres alguno, lo baja de
+hangar.freemem.space y comprueba su firma antes de instalarlo. No se abre si es
+Hangar quien instala Chipnotik, ni si arrastras el cajón.
+@FIN_OFRECE
 
 Para quitarlo, borra el cajón. En otro sitio solo guarda lo que hayas elegido,
 en ENVARC:, en ficheros que empiezan por "Chipnotik.": el volumen, el cajón para
@@ -87,6 +95,11 @@ eso hay que mezclar los canales con el procesador: el programa mide lo que da el
 tuyo y elige 44100, 22050 o 11025 muestras por segundo. Un 68020 puede llegar a
 22050 si tiene memoria rápida, y a 11025 si no: suena más apagado que por Paula.
 Si la unidad no suena, lo dice y sigue por Paula.
+
+Hay salidas, como unos altavoces Bluetooth, que piden el sonido en trozos más
+largos. Si pasa, Chipnotik lo nota en los primeros segundos y se los manda más
+largos, para que la canción vaya a su velocidad; entonces la pausa y el volumen
+tardan en oírse hasta tres cuartos de segundo.
 
 La primera conexión tarda, porque comprobar que el otro es quien dice ser
 lleva muchas cuentas. En un A1200 emulado, medio minuto con la web y otro tanto
@@ -160,3 +173,9 @@ hicieron.
 De FreeMEM. Escrito en Dash (https://dash.freemem.space). Es software libre, con
 licencia MIT o Apache 2.0, a elegir: están en el cajón "Licenses". El código
 está en https://github.com/FreeMEM/chipnotik-68k
+@SI_LLEVA_OFRECE
+
+Ofrece es de Hangar y tiene su propia licencia, la GPL de GNU, versión 3 o
+posterior: está en "Licenses/GPL-3-Ofrece". Su código es src/ofrece.dash, en
+https://github.com/FreeMEM/hangar (commit f7c7dc2).
+@FIN_OFRECE
