@@ -132,16 +132,12 @@ MSG_115 (115//)
 ha dejado de aceptar sonido
 MSG_116 (116//)
 por AHI a %1 muestras por segundo, y %2 veces tarde
-MSG_120 (120//)
-Añadir...
 MSG_121 (121//)
 Acerca de...
 MSG_122 (122//)
 Esconder
 MSG_123 (123//)
 Salir
-MSG_124 (124//)
-Canciones
 MSG_125 (125//)
 Tocar o pausar
 MSG_126 (126//)
@@ -150,26 +146,14 @@ MSG_127 (127//)
 Anterior
 MSG_128 (128//)
 Siguiente
-MSG_129 (129//)
-Quitar de la lista
-MSG_130 (130//)
-Vaciar la lista
-MSG_131 (131//)
-A_nterior
 MSG_132 (132//)
 _Tocar
-MSG_133 (133//)
-_Parar
-MSG_134 (134//)
-_Siguiente
 MSG_135 (135//)
-_Añadir...
+_Añadir
 MSG_136 (136//)
 _Quitar
 MSG_138 (138//)
 Repetir
-MSG_139 (139//)
-Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos.
 MSG_140 (140//)
 Acerca de Chipnotik
 MSG_141 (141//)
@@ -180,8 +164,6 @@ MSG_143 (143//)
 Suelta aquí tus canciones
 MSG_144 (144//)
 Parado
-MSG_145 (145//)
-Tocar
 MSG_146 (146//)
 Pausa
 MSG_147 (147//)
@@ -204,10 +186,6 @@ MSG_155 (155//)
 %1/%2
 MSG_158 (158//)
 _Buscar
-MSG_159 (159//)
-_Más
-MSG_160 (160//)
-Doble clic para bajar una canción y tocarla. Se queda en tu lista y en tu disco.
 MSG_161 (161//)
 no suena aquí
 MSG_162 (162//)
@@ -218,34 +196,16 @@ MSG_164 (164//)
 Eso no es un cajón
 MSG_165 (165//)
 %1 canciones, de más de 10.000
-MSG_166 (166//)
-Dibujo, sí o no
-MSG_168 (168//)
-Favorita, sí o no
-MSG_169 (169//)
-Guardar en una lista...
-MSG_170 (170//)
-_Favorita
 MSG_171 (171//)
 Pidiendo un código...
 MSG_172 (172//)
 En el móvil o en otro ordenador, abre\nchipnotik.freemem.space/conectar\ny escribe allí este código:
-MSG_173 (173//)
-Hace favorita la canción elegida, o la que suena. Otra vez, y deja de serlo.
 MSG_174 (174//)
 Mete la canción elegida, o la que suena, en una de tus listas o en una nueva.
-MSG_175 (175//)
-+ _Lista
 MSG_176 (176//)
 _Desconectar
-MSG_177 (177//)
-Tu música|En la web|Tus listas|A la vista|Datos
-MSG_178 (178//)
-Guardar en una lista
 MSG_179 (179//)
 O en una nueva:
-MSG_180 (180//)
-_Guardar
 MSG_181 (181//)
 _Cancelar
 MSG_182 (182//)
@@ -256,32 +216,14 @@ MSG_184 (184//)
 Desconectar
 MSG_185 (185//)
 Favoritas
-MSG_186 (186//)
-Sin cuenta
-MSG_187 (187//)
-Listas
 MSG_188 (188//)
 Lista nueva...
-MSG_189 (189//)
-Cambiarle el nombre...
 MSG_190 (190//)
 Borrar la lista...
-MSG_191 (191//)
-Subir la canción
-MSG_192 (192//)
-Bajar la canción
-MSG_193 (193//)
-Tenerla entera en el disco, sí o no
-MSG_194 (194//)
-Como están
 MSG_195 (195//)
 Por título
 MSG_196 (196//)
 Por autor
-MSG_197 (197//)
-N_ueva...
-MSG_198 (198//)
-Doble clic para tocar. En cursiva, las que hay que bajar antes; con un asterisco, tus favoritas.
 MSG_199 (199//)
 ¿Cómo se va a llamar la lista?
 MSG_200 (200//)
@@ -344,8 +286,6 @@ MSG_230 (230//)
 Ya no es favorita: %1
 MSG_231 (231//)
 Favorita: %1
-MSG_233 (233//)
-Guardada en %1
 MSG_234 (234//)
 Ya estaba en %1
 MSG_236 (236//)
@@ -382,32 +322,20 @@ MSG_254 (254//)
 Bajadas %1 de %2
 MSG_255 (255//)
 Bajando la lista: %1 de %2...
-MSG_300 (300//)
-solo aquí
-MSG_301 (301//)
-%1, sin conectar
 MSG_302 (302//)
 %1, sin red
-MSG_303 (303//)
-Aquí no hay nada todavía. Elige una canción en otra pestaña y pulsa Favorita o + Lista.
 MSG_304 (304//)
 No caben más
 MSG_305 (305//)
 No se puede escribir en el cajón de las listas: al salir se perderá
 MSG_306 (306//)
 Ya está entera en el disco
-MSG_307 (307//)
-Las favoritas no cambian de nombre ni se borran
-MSG_308 (308//)
-¿Borrar la lista %1?
 MSG_309 (309//)
 No se puede llamar %1: ya la hay, o no caben más
 MSG_310 (310//)
 Lista nueva: %1
 MSG_311 (311//)
 Borrada: %1
-MSG_312 (312//)
-Solo en una lista tuya, y \"como están\"
 MSG_320 (320//)
 Toca una canción, y aquí saldrá lo que se sabe de ella.
 MSG_321 (321//)
@@ -532,3 +460,109 @@ MSG_398 (398//)
 _Ponerla
 MSG_399 (399//)
 _Cerrar
+MSG_400 (400//)
+Conectado a la cuenta de %1.\nTus favoritas y tus listas son las mismas aquí y en la web.\nSi te desconectas, se quedan en la web y se van de aquí.
+MSG_401 (401//)
+Las favoritas y las listas valen sin cuenta.\nCon una cuenta de chipnotik.freemem.space son además\nlas mismas en todos tus ordenadores.
+MSG_402 (402//)
+Tu cuenta
+MSG_403 (403//)
+C_errar
+MSG_406 (406//)
+Cola
+MSG_407 (407//)
+En este Amiga
+MSG_411 (411//)
+Añadir canciones...
+MSG_412 (412//)
+Tu cuenta...
+MSG_413 (413//)
+Música
+MSG_414 (414//)
+Canción
+MSG_415 (415//)
+Añadir a favoritas
+MSG_416 (416//)
+Añadir a una lista...
+MSG_417 (417//)
+Quitar de aquí
+MSG_418 (418//)
+Mover hacia arriba
+MSG_419 (419//)
+Mover hacia abajo
+MSG_420 (420//)
+Lista
+MSG_421 (421//)
+Tocar todas
+MSG_422 (422//)
+Bajarlas todas al disco
+MSG_423 (423//)
+Cambiar el nombre...
+MSG_424 (424//)
+En su orden
+MSG_425 (425//)
+Vaciar la cola
+MSG_426 (426//)
++ Lista n_ueva...
+MSG_428 (428//)
+T_odas
+MSG_429 (429//)
+Elige qué canciones se ven a la derecha. Con doble clic, suenan todas.
+MSG_430 (430//)
+Doble clic para tocar una canción. Las que llevan un disco ya están en este Amiga; las demás se bajan al tocarlas.
+MSG_431 (431//)
+La quita de aquí. El fichero sigue en el disco.
+MSG_433 (433//)
++ _Lista
+MSG_434 (434//)
+Pone la canción elegida, o la que suena, en tus favoritas. Con el corazón lleno, ya lo está, y la quita.
+MSG_435 (435//)
+Tu biblioteca|Buscar|Dibujo|Esta canción
+MSG_436 (436//)
+Ver _más
+MSG_437 (437//)
+Doble clic para bajar una canción y tocarla. Las que llevan un disco ya están en este Amiga.
+MSG_438 (438//)
+Añadir a una lista
+MSG_439 (439//)
+_Añadir
+MSG_440 (440//)
+Con una marca, las listas en las que ya está. Doble clic para meterla o para sacarla.
+MSG_443 (443//)
+Dejar de bajarlas
+MSG_444 (444//)
+Quitar de favoritas
+MSG_445 (445//)
+Mirando qué canciones hay en %1...
+MSG_446 (446//)
+Aquí salen las canciones que bajes de la web y las que pongas en %1. El cajón se cambia en las preferencias.
+MSG_447 (447//)
+Todavía no tienes favoritas. Elige una canción y pulsa el botón del corazón.
+MSG_448 (448//)
+Esta lista está vacía. Elige una canción en otro sitio y pulsa + Lista, o añade las de tus discos con Añadir.
+MSG_449 (449//)
+Quitada de %1
+MSG_450 (450//)
+Añadida a %1
+MSG_451 (451//)
+Elige antes una de tus listas
+MSG_452 (452//)
+¿Borrar la lista %1?\nSus canciones no se borran del disco.
+MSG_453 (453//)
+Solo en una de tus listas, y en su orden
+MSG_454 (454//)
+Posición %1, de %2
+MSG_455 (455//)
+Aquí no hay canciones que tocar
+MSG_456 (456//)
+Ninguna de estas se puede tocar ahora
+MSG_457 (457//)
+La cola está vacía. Pulsa Añadir, suelta aquí canciones o cajones, o elige una en Buscar.
+MSG_458 (458//)
+Canciones añadidas a %1: %2
+MSG_459 (459//)
+Añade canciones o cajones de tus discos a lo que se está viendo. También se pueden soltar aquí sus iconos.
+MSG_460 (460//)
+Espera: todavía está buscando canciones en el otro cajón
+MSG_461 (461//)
+Borrar

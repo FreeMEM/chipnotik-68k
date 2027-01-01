@@ -55,6 +55,8 @@ class Amiga:
                 self.listas[-1].setdefault("marcas", []).append((int(p[1]), p[4] in ("true", "1")))
             elif p[0] == "apunte":
                 self.apuntes.append((int(p[1]), int(p[2]), int(p[3]), p[4]))
+            elif p[0] == "asoma":
+                mal(f"al asomarse: {p[1]}")
             elif p[0] == "fin" and p[1] in ("true", "1"):
                 mal("dice que no ha podido escribir")
         if not self.listas or self.listas[0]["numero"] != 0:
@@ -168,12 +170,17 @@ def ronda(z, d):
             cual = z.randrange(cuantas)
             x = (z.randint(1, 12), "t") if z.random() < 0.75 else (0, f"DH0:mu/{z.randint(1, 5)}.mod")
             o = z.choice([("mete", cual, *x)] * 6 + [("saca", cual, *x)] * 2 + [("abre", cual), ("mueve", z.randrange(8), z.choice((-1, 1))), ("mueve", z.randrange(8), z.choice((-1, 1))),
-                          ("nueva", f"L{z.randint(1, 9)}"), ("nueva", f"L{z.randint(1, 9)}"), ("nombra", cual, f"L{z.randint(1, 9)}"), ("borra", cual)])
+                          ("nueva", f"L{z.randint(1, 9)}"), ("nueva", f"L{z.randint(1, 9)}"), ("nombra", cual, f"L{z.randint(1, 9)}"), ("borra", cual),
+                          ("varias", cual, *(f"DH0:mu/{z.randint(1, 5)}.mod" for _ in range(z.randint(0, 4))))])
             antes = {g["numero"]: g for g in am.listas}
             numero = am.listas[cual]["numero"]
             da = am.hace(o)[0]
             if o[0] == "mete" and x[0] == 0 and da == "1":
                 disco[numero].add(x[1])
+            elif o[0] == "varias":
+                if int(da) != len(set(o[2:]) - disco[numero]):
+                    mal(f"{o} mete {da}")
+                disco[numero] |= set(o[2:])
             elif o[0] == "saca" and x[0] == 0:
                 disco[numero].discard(x[1])
             elif o[0] == "borra" and cual:
@@ -186,6 +193,11 @@ def ronda(z, d):
                     mal(f"tras {o}: del disco hay {hay} y tenía que haber {disco.get(g['numero'])}")
                 if g["numero"] in antes and o[0] == "mueve" and sorted(g["cosas"]) != sorted(antes[g["numero"]]["cosas"]):
                     mal(f"al mover se pierde algo: {o}")
+            # Preguntar en qué listas está una no abre ninguna, y dice lo mismo que mirarlas.
+            tienen = " ".join(str(g["numero"]) for g in am.listas if any((i == x[0] if x[0] else r == x[1]) for i, r in g["cosas"]))
+            dice = am.hace(("tiene", *x))[0].split()
+            if dice[:2] not in (["false"] * 2, ["0"] * 2) or " ".join(dice[2:]) != tienen:
+                mal(f"{x} está en {tienen!r} y dice {dice}")
             if not conectado and am.apuntes:
                 mal(f"sin cuenta apunta {am.apuntes}")
         # Alguien toca lo mismo en la web, desde otro sitio.

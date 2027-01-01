@@ -33,7 +33,7 @@ func mete(ruta: String, nueva: Bool) -> Bool
         return _no(tr(77, "falta el fichero"))
     end
     if cajon_es(ruta)
-        if nueva
+        if nueva or cajon_aparte
             cajon_olvida()
         end
         cajon_pide(ruta)

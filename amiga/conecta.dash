@@ -1,0 +1,109 @@
+# La ventana de la cuenta de la web: para qué sirve, conectarse con un código y desconectarse. Lo que hace de verdad está en
+# cuenta.dash; aquí solo se enseña. Va aparte de las listas porque casi nunca hace falta: las listas valen sin cuenta.
+import "aviso.dash"
+import "cuenta.dash"
+import "letrero.dash"
+import "../musica/listas.dash"
+import "../musica/textos.dash"
+
+const ID_CUENTA = 80
+const ID_CONECTA = 81
+const ID_CANCELA = 82
+const ID_CIERRA_CUENTA = 83
+
+var _win: Int = 0
+var _o_dice: Int = 0
+var _o_letrero: Int = 0
+var _o_conecta: Int = 0
+var _o_cancela: Int = 0
+var _v: Int = -1
+
+# Al abrir otra vez la ventana del programa, la de antes ya no existe.
+func conecta_olvida()
+    _win = 0
+end
+
+func _conectandose() -> Bool
+    return cuenta_estado == CUENTA_PIDE or cuenta_estado == CUENTA_ESPERA
+end
+
+# Siempre de tres líneas, para que la ventana no cambie de alta.
+func _texto() -> String
+    if cuenta_estado == CUENTA_PIDE
+        return tr(171, "Pidiendo un código...") + "\n\n"
+    elif cuenta_estado == CUENTA_ESPERA
+        return tr(172, "En el móvil o en otro ordenador, abre\nchipnotik.freemem.space/conectar\ny escribe allí este código:")
+    elif cuenta_estado == CUENTA_SI
+        quien = listas_cuenta
+        if cuenta_sin_red
+            quien = hueco(tr(302, "%1, sin red"), quien)
+        end
+        return hueco(tr(400, "Conectado a la cuenta de %1.\nTus favoritas y tus listas son las mismas aquí y en la web.\nSi te desconectas, se quedan en la web y se van de aquí."), quien)
+    end
+    return tr(401, "Las favoritas y las listas valen sin cuenta.\nCon una cuenta de chipnotik.freemem.space son además\nlas mismas en todos tus ordenadores.")
+end
+
+func _haz()
+    _win = mui_window_begin(tr(402, "Tu cuenta"), 6)
+        _o_dice = mui_text("\33c" + tr(401, "Las favoritas y las listas valen sin cuenta.\nCon una cuenta de chipnotik.freemem.space son además\nlas mismas en todos tus ordenadores."))
+        _o_letrero = letrero_pon()
+        mui_hgroup_begin()
+            _o_conecta = mui_button(tr(176, "_Desconectar"))
+            _o_cancela = mui_button(tr(181, "_Cancelar"))
+            cierra = mui_button(tr(403, "C_errar"))
+        mui_group_end()
+    mui_window_end()
+    if _win == 0
+        return
+    end
+    letrero_prepara()
+    mui_on_press(_o_conecta, ID_CONECTA)
+    mui_on_press(_o_cancela, ID_CANCELA)
+    mui_on_press(cierra, ID_CIERRA_CUENTA)
+    mui_on_close(_win, ID_CIERRA_CUENTA)
+    _v = -1
+end
+
+func conecta_abre()
+    if _win == 0
+        _haz()
+    end
+    if _win == 0
+        avisa(txt_memoria())
+        return
+    end
+    conecta_al_dia()
+    mui_window_open(_win)
+    mui_window_activate(_win)
+end
+
+# Cerrarla mientras se espera al código es dejarlo.
+func conecta_cierra()
+    cuenta_no_conecta()
+    if _win != 0
+        mui_window_close(_win)
+    end
+end
+
+func conecta_al_dia()
+    if _win == 0
+        return
+    end
+    van = cuenta_van * 2
+    if cuenta_sin_red
+        van = van + 1
+    end
+    if van == _v
+        return
+    end
+    _v = van
+    mui_set_text(_o_dice, "\33c" + _texto())
+    letrero_dice(cuenta_codigo)
+    if cuenta_estado == CUENTA_SI
+        mui_set_text(_o_conecta, tr(184, "Desconectar"))
+    else
+        mui_set_text(_o_conecta, tr(183, "Conectar..."))
+    end
+    mui_set_enabled(_o_conecta, not _conectandose())
+    mui_set_enabled(_o_cancela, _conectandose())
+end

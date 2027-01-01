@@ -41,7 +41,7 @@ Lo que falta:
 
 ## Cómo quedó el dibujo
 
-Las barras de las frecuencias, siempre a la vista junto al título, y una tercera pestaña, "A la vista", con ellas en grande y las ondas de los cuatro canales. Se quita y se pone en el menú.
+Las barras de las frecuencias, siempre a la vista junto al título, y la pestaña "Dibujo", con ellas en grande y las ondas de los cuatro canales. Se quita y se pone en el menú.
 
 - **Es lo que suena:** Paula no dice por dónde va leyendo, así que la interrupción apunta qué le manda a cada canal y cuándo. Con eso se leen las mismas muestras, se juntan los cuatro canales y se saca el espectro de 256 muestras, 62,5 Hz por barra en los graves. Un tono de 259 Hz enciende su barra y las de sus armónicos.
 - La transformada va en enteros y da lo mismo que una de verdad (`pruebas/espectro.py`), y en ensamblador, lo mismo que en Dash (`pruebas/cuentas.dash`): 11 milésimas en un A1200, y 5 más leer los cuatro canales.
@@ -84,7 +84,7 @@ Cada formato tiene su lector, y `musica/motor.dash` reparte. Lo que comparten es
 
 ## Cómo quedó la web
 
-En la segunda pestaña de la ventana, "En la web", se busca, se elige por los filtros que manda la web y, con doble clic, la canción se baja de Modland, se queda en la lista y suena; al acabar, sigue con la siguiente. `red/` entiende lo que llega y no toca la máquina; `amiga/web.dash` pide y guarda.
+En la pestaña "Buscar" se busca, se elige por los filtros que manda la web y, con doble clic, la canción se baja de Modland, se queda en la lista y suena; al acabar, sigue con la siguiente. `red/` entiende lo que llega y no toca la máquina; `amiga/web.dash` pide y guarda.
 
 - Lo bajado va a `PROGDIR:Modland`, o al cajón que se elija, con las carpetas de Modland: no se baja dos veces. Llega con un nombre provisional y solo se queda si es una canción que se sepa abrir. Los nombres que en el Amiga no pueden ser se cambian, y llevan detrás el número de la canción.
 - Solo se enseñan canciones de Amiga de los formatos que toca. Entre una bajada de Modland y otra pasan al menos dos segundos.
@@ -96,19 +96,30 @@ En la segunda pestaña de la ventana, "En la web", se busca, se elige por los fi
 
 Lo que falta: los formatos que llevan ficheros al lado.
 
+## Cómo quedó la biblioteca
+
+La ventana empezó con cinco pestañas: "Tu música", "En la web", "Tus listas", "A la vista" y "Datos". No se distinguía la cola de las listas, había que aprenderse lo que decían la cursiva y los asteriscos, y la cuenta ocupaba el sitio de los botones. Ahora es como en los programas que usa todo el mundo:
+
+- **Un sitio para todo lo de uno.** A la izquierda, la cola, las favoritas, lo bajado en este Amiga y cada lista, con su dibujo y, si cabe, cuántas lleva (si falta sitio se quita el número, no el nombre, que es lo que las distingue); a la derecha, sus canciones, siempre en la misma lista de MUI: con una para cada cosa, la ventana se recolocaba a la vista.
+- **La cola se llama cola**, porque se vacía al salir y ARexx la cambia entera.
+- **Cada cosa dice lo que hace:** "Añadir a favoritas" o "Quitar de favoritas", según toque; en "Añadir a una lista" llevan una marca las que ya la tienen; el botón de borrar pone "Borrar".
+- **Los dibujos** (`amiga/dibujos.dash`) los pinta MUI dentro de los textos. Los quiere en un fichero, así que se escriben en `T:` al abrir: ni el paquete ni la actualización llevan nada nuevo. Cuestan unas tres décimas de segundo al arrancar en un 68020.
+- **Tocar una lista** es tocarla entera, aunque alguna de sus canciones esté también en la cola. Antes se pasaba a la cola al acabar esa, y con Repetir no salía de la primera.
+- **Lo que cuesta:** en un 68020 emulado, la ventana se abre en 4,3 segundos (la de cinco pestañas, en 3,6), y con la primera canción puesta y todo pintado contesta a los 5,8 (antes, a los 4,4). Casi todo es MUI, que tiene más piezas que preparar; lo demás se hace antes de abrirla, y las listas se leen después.
+
 ## Cómo quedaron las listas y la cuenta
 
-Tercera pestaña, "Tus listas": las favoritas y las que cada uno haga, con canciones de la web y con ficheros del disco.
+Las favoritas y las que cada uno haga, con canciones de la web y con ficheros del disco. Están en la pestaña "Tu biblioteca"; la cuenta, en su ventana, desde el menú.
 
 - **Viven en el disco** (`musica/listas.dash`, en `PROGDIR:Listas`, o donde diga `ENV:Chipnotik.listas`), así que valen sin cuenta y sin red. Cada fichero se escribe con otro nombre y se cambia de una vez: apagar a medias no lo deja cortado.
 - **Con cuenta, son las mismas que en la web.** Aquí no se escribe ninguna contraseña: el programa enseña un código, se escribe en la web desde el móvil o desde otro ordenador, y la web le da una llave que se quita desde el perfil. La llave se guarda en `ENVARC:Chipnotik.cuenta`, solo se manda a la web que la dio, y nunca en una dirección ni en pantalla. En un Amiga no hay dónde esconderla: quien use el ordenador la puede leer.
-- **Sin conexión** se ve la última copia, suena lo que esté bajado (lo que no, sale en cursiva) y lo que se cambie se apunta y se manda en orden cuando vuelve la red. Una lista se puede bajar entera, a una canción cada dos segundos.
+- **Sin conexión** se ve la última copia, suena lo que esté bajado (lleva un disco delante) y lo que se cambie se apunta y se manda en orden cuando vuelve la red. Una lista se puede bajar entera, a una canción cada dos segundos.
 - Si una lista desaparece de la web, se queda en el Amiga y se dice. Los ficheros del disco no suben, y se marcan con "solo aquí".
 - `pruebas/listas.py` hace cambios al azar por los dos lados, con cortes, y al final tiene que haber lo mismo en los dos: 150 rondas sin una diferencia, también con los ficheros estropeados. `pruebas/web.py` lo maneja desde la ventana, contra una web de mentira. Con la web de verdad no se ha probado todavía.
 
 **El volumen**, de 0 a 64, multiplica el de cada canal en la interrupción. Grabado del emulador, a 32 suena a la mitad (`pruebas/volumen.py`). Se recuerda en `ENVARC:Chipnotik.volumen`.
 
-**Los datos** (`musica/datos.dash`), en la quinta pestaña: formato, duración, tamaños y los nombres de los instrumentos, que es donde se ponían los saludos. Si la canción vino de la web y hay conexión, también lo que sabe la web. 1200 copias rotas sin leer nada fuera de su sitio.
+**Los datos** (`musica/datos.dash`), en la pestaña "Esta canción": formato, duración, tamaños y los nombres de los instrumentos, que es donde se ponían los saludos. Si la canción vino de la web y hay conexión, también lo que sabe la web. 1200 copias rotas sin leer nada fuera de su sitio.
 
 **Las preferencias** (`amiga/ajustes.dash` y `amiga/preferencias.dash`), con Guardar, Usar y Cancelar: el filtro de agudos, seguir con la siguiente de la web, contar lo escuchado, el cajón de las canciones, el dibujo y abrirse como icono. La pantalla y las letras las lleva MUI. Por Paula no hay separación estéreo que elegir: tiene dos canales a cada lado.
 

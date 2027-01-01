@@ -24,7 +24,7 @@ from ventana import PARA, TOCA, pide
 
 AQUI = Path(__file__).resolve().parent.parent
 BARRAS = 24
-DIBUJO, VISTA = "@MENU 1 11", "@CLIC 358 99"
+DIBUJO, VISTA = "@MENU 1 8", "@CLIC 320 99"
 # Los huecos del dibujo en una pantalla de 640x256: x, y, ancho y alto.
 CHICO, GRANDE = (450, 26, 111, 35), (82, 113, 476, 103)
 # Lo que se hace antes de cada captura.

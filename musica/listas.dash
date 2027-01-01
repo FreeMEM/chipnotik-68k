@@ -66,7 +66,7 @@ var _hechas: Bool = false
 
 # ---- Números que están o no están: una tabla que se mira por el resto, y al chocar, la casilla siguiente
 
-const _CASILLAS = 8192
+const _CASILLAS_MIN = 256
 var _marcas: [Int] = []
 var _marcas_rutas: [String] = []
 # Cambia cuando cambia cuáles son favoritas.
@@ -77,27 +77,26 @@ var listas_van_bajadas: Int = 0
 var _baj_ids: [Int] = []
 var _baj_rutas: [String] = []
 
-func _tabla(t: [Int])
-    if t.length == 0
-        i = 0
-        while i < _CASILLAS
-            t.push(0)
-            i = i + 1
-        end
-    else
-        i = 0
-        while i < _CASILLAS
-            t[i] = 0
-            i = i + 1
-        end
+# Una tabla vacía en la que quepan esas con sitio de sobra. A la medida: rellenar una grande es lo que más tarda al arrancar.
+func _tabla(cuantas: Int) -> [Int]
+    n = _CASILLAS_MIN
+    while n < cuantas * 2 + 2
+        n = n * 2
     end
+    var t: [Int] = []
+    i = 0
+    while i < n
+        t.push(0)
+        i = i + 1
+    end
+    return t
 end
 
 func _casilla(t: [Int], id: Int) -> Int
-    i = id % _CASILLAS
+    i = id % t.length
     while t[i] != 0 and t[i] != id
         i = i + 1
-        if i == _CASILLAS
+        if i == t.length
             i = 0
         end
     end
@@ -105,7 +104,7 @@ func _casilla(t: [Int], id: Int) -> Int
 end
 
 func _remarca(cosas: [Pieza])
-    _tabla(_marcas)
+    _marcas = _tabla(cosas.length)
     _marcas_rutas.clear()
     for x in cosas
         if x.id > 0
@@ -125,6 +124,25 @@ func listas_es_favorita(x: Pieza) -> Bool
         return x.ruta in _marcas_rutas
     end
     return _marcas[_casilla(_marcas, x.id)] != 0
+end
+
+# Dónde están en este disco las favoritas que están.
+func listas_rutas_favoritas() -> [String]
+    var r: [String] = []
+    if not _hechas
+        return r
+    end
+    for ruta in _marcas_rutas
+        r.push(ruta)
+    end
+    i = 0
+    while i < _baj_ids.length
+        if _marcas[_casilla(_marcas, _baj_ids[i])] != 0
+            r.push(_baj_rutas[i])
+        end
+        i = i + 1
+    end
+    return r
 end
 
 # ---- El disco
@@ -343,8 +361,8 @@ end
 # La casilla de cada número en _baj_tabla dice en _sitios cuál es de _baj_rutas.
 var _baj_tabla: [Int] = []
 func _reparte_bajadas()
-    _tabla(_baj_tabla)
-    _tabla(_sitios)
+    _baj_tabla = _tabla(_baj_ids.length)
+    _sitios = _tabla(_baj_ids.length)
     i = 0
     while i < _baj_ids.length
         k = _casilla(_baj_tabla, _baj_ids[i])
@@ -380,6 +398,9 @@ func listas_apunta_bajada(id: Int, ruta: String)
         _baj_rutas.push(ruta)
         _baj_tabla[k] = id
         _sitios[k] = _baj_ids.length - 1
+        if _baj_ids.length * 2 > _baj_tabla.length
+            _reparte_bajadas()
+        end
         if _al_final("bajadas", "#{id}\t" + ruta)
             return
         end
@@ -406,13 +427,22 @@ func listas_apunta_bajada(id: Int, ruta: String)
     _escribe("bajadas", l)
 end
 
+# Lee solo qué listas hay y cuántas canciones lleva cada una, para enseñarlas cuanto antes. Hasta listas_empieza() no se puede hacer nada
+# más con ellas.
+func listas_asoma(cajon: String)
+    if not _hechas
+        _base = cajon
+        _lee_indice()
+        listas_van = listas_van + 1
+    end
+end
+
 # Lee lo que haya en ese cajón, que acaba en "/" o en ":". Si no hay nada, están las favoritas, vacías.
 func listas_empieza(cajon: String)
     if _hechas
         return
     end
     _base = cajon
-    _tabla(_marcas)
     _lee_indice()
     _lee_apuntes()
     _lee_bajadas()
@@ -472,6 +502,33 @@ func listas_sitio(cosas: [Pieza], x: Pieza) -> Int
         i = i + 1
     end
     return -1
+end
+
+# Si esa canción está en esa lista. De las que no están abiertas mira el texto del fichero sin leerlo entero línea a línea: se pregunta por
+# todas a la vez, y en un 68020 se notaría.
+func listas_tiene(cual: Int, x: Pieza) -> Bool
+    if cual < 0 or cual >= listas_todas.length
+        return false
+    end
+    if cual == listas_va
+        return listas_sitio(listas_cosas, x) >= 0
+    elif cual == 0
+        return listas_es_favorita(x)
+    end
+    nombre = _base + "#{listas_todas[cual].numero}"
+    n = file_size(nombre)
+    if n <= 0 or n > 600000
+        return false
+    end
+    texto = file_read_text(nombre)
+    if texto == nil
+        return false
+    end
+    if x.id == 0
+        # La ruta es lo último de su línea.
+        return x.ruta != "" and str_contains(texto, "\t" + x.ruta + "\n")
+    end
+    return str_starts(texto, "#{x.id}\t") or str_contains(texto, "\n#{x.id}\t")
 end
 
 # ---- Lo que hay que mandar
@@ -615,6 +672,36 @@ func listas_mete(cual: Int, x: Pieza) -> Int
     end
     _cambiada(cual, cosas)
     return 1
+end
+
+# Mete varias de una vez, y escribe el fichero una sola. Da cuántas han entrado: las que ya estaban o no caben, no.
+func listas_mete_varias(cual: Int, piezas: [Pieza]) -> Int
+    if cual < 0 or cual >= listas_todas.length
+        return 0
+    end
+    cosas = _cosas_de(cual)
+    n = 0
+    for x in piezas
+        vale = x.id > 0 or (x.ruta != "" and x.ruta.length <= _RUTA_MAX)
+        if vale and cosas.length < LISTA_COSAS_MAX and listas_sitio(cosas, x) < 0
+            cosas.push(_copia(x))
+            n = n + 1
+            if listas_todas[cual].de_cuenta and x.id > 0
+                if cual == 0
+                    _apunta(APUNTE_FAVORITA, 0, x.id, "")
+                else
+                    _apunta(APUNTE_PON, listas_todas[cual].numero, x.id, "")
+                end
+            end
+        end
+    end
+    if n > 0
+        if listas_todas[cual].de_cuenta
+            _guarda_apuntes()
+        end
+        _cambiada(cual, cosas)
+    end
+    return n
 end
 
 func listas_saca(cual: Int, x: Pieza) -> Bool

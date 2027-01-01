@@ -23,6 +23,8 @@ var toca_error: String = ""
 var toca_repite: Bool = false
 # Si se escribe cuánto trabajo ha dado cada canción.
 var toca_mide: Bool = false
+# Si lo que suena es de una lista de la persona, que sigue por su cuenta: aunque en la cola no haya más, no es la única.
+var toca_de_lista: Bool = false
 
 # Cuántas canciones se han puesto a sonar: quien enseñe la de ahora sabe así que ha cambiado.
 var toca_van: Int = 0
@@ -152,7 +154,7 @@ end
 
 # Con una sola canción, la vuelta la da la interrupción y no se nota.
 func toca_mira_repite()
-    paula_repite = toca_repite and lista_total() == 1
+    paula_repite = toca_repite and lista_total() == 1 and not toca_de_lista
 end
 
 # El fichero que suena, o "".

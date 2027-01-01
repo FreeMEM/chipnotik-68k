@@ -85,17 +85,26 @@ func _raro() -> String
 end
 
 # Donde se guardan las listas.
+func _cajon_de_listas() -> String
+    c = env_get("Chipnotik.listas")
+    if c == "" or c.length > 100
+        c = "PROGDIR:Listas"
+    end
+    if not str_ends(c, "/") and not str_ends(c, ":")
+        c = c + "/"
+    end
+    return c
+end
+
 func cuenta_prepara_listas()
     if not listas_hay()
-        c = env_get("Chipnotik.listas")
-        if c == "" or c.length > 100
-            c = "PROGDIR:Listas"
-        end
-        if not str_ends(c, "/") and not str_ends(c, ":")
-            c = c + "/"
-        end
-        listas_empieza(c)
+        listas_empieza(_cajon_de_listas())
     end
+end
+
+# Solo los nombres, que se leen enseguida.
+func cuenta_asoma_listas()
+    listas_asoma(_cajon_de_listas())
 end
 
 # ---- La llave

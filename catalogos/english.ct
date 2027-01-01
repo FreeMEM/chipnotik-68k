@@ -1,4 +1,4 @@
-## version $VER: Chipnotik.catalog 1.0 (31.12.2026)
+## version $VER: Chipnotik.catalog 1.0 (01.01.2027) (01.01.2027)
 ## language english
 ## codeset 0
 ;
@@ -200,9 +200,6 @@ it has stopped taking sound
 MSG_116
 through AHI at %1 samples per second, and late %2 times
 ; por AHI a %1 muestras por segundo, y %2 veces tarde
-MSG_120
-Add...
-; Añadir...
 MSG_121
 About...
 ; Acerca de...
@@ -212,9 +209,6 @@ Hide
 MSG_123
 Quit
 ; Salir
-MSG_124
-Songs
-; Canciones
 MSG_125
 Play or pause
 ; Tocar o pausar
@@ -227,36 +221,18 @@ Previous
 MSG_128
 Next
 ; Siguiente
-MSG_129
-Remove from the list
-; Quitar de la lista
-MSG_130
-Clear the list
-; Vaciar la lista
-MSG_131
-P_revious
-; A_nterior
 MSG_132
 _Play
 ; _Tocar
-MSG_133
-_Stop
-; _Parar
-MSG_134
-_Next
-; _Siguiente
 MSG_135
-_Add...
-; _Añadir...
+_Add
+; _Añadir
 MSG_136
 Re_move
 ; _Quitar
 MSG_138
 Repeat
 ; Repetir
-MSG_139
-Double-click to play a song. Drop files or drawers here to add them.
-; Doble clic para tocar una canción. Suelta aquí ficheros o cajones para añadirlos.
 MSG_140
 About Chipnotik
 ; Acerca de Chipnotik
@@ -272,9 +248,6 @@ Drop your songs here
 MSG_144
 Stopped
 ; Parado
-MSG_145
-Play
-; Tocar
 MSG_146
 Pause
 ; Pausa
@@ -306,14 +279,8 @@ MSG_155
 %1/%2
 ; %1/%2
 MSG_158
-Sea_rch
+Sear_ch
 ; _Buscar
-MSG_159
-M_ore
-; _Más
-MSG_160
-Double-click to download a song and play it. It stays in your list and on your disk.
-; Doble clic para bajar una canción y tocarla. Se queda en tu lista y en tu disco.
 MSG_161
 can't be played here
 ; no suena aquí
@@ -329,48 +296,21 @@ That isn't a drawer
 MSG_165
 %1 songs, out of more than 10,000
 ; %1 canciones, de más de 10.000
-MSG_166
-Visuals on or off
-; Dibujo, sí o no
-MSG_168
-Favourite, yes or no
-; Favorita, sí o no
-MSG_169
-Save to a list...
-; Guardar en una lista...
-MSG_170
-_Favourite
-; _Favorita
 MSG_171
 Asking for a code...
 ; Pidiendo un código...
 MSG_172
 On your phone or another computer, open\nchipnotik.freemem.space/conectar\nand type this code there:
 ; En el móvil o en otro ordenador, abre\nchipnotik.freemem.space/conectar\ny escribe allí este código:
-MSG_173
-Makes the selected song, or the one playing, a favourite. Again, and it no longer is.
-; Hace favorita la canción elegida, o la que suena. Otra vez, y deja de serlo.
 MSG_174
 Puts the selected song, or the one playing, in one of your lists or in a new one.
 ; Mete la canción elegida, o la que suena, en una de tus listas o en una nueva.
-MSG_175
-+ _List
-; + _Lista
 MSG_176
 _Disconnect
 ; _Desconectar
-MSG_177
-Your music|On the web|Your lists|Visuals|Details
-; Tu música|En la web|Tus listas|A la vista|Datos
-MSG_178
-Save to a list
-; Guardar en una lista
 MSG_179
 Or to a new one:
 ; O en una nueva:
-MSG_180
-_Save
-; _Guardar
 MSG_181
 _Cancel
 ; _Cancelar
@@ -386,45 +326,18 @@ Disconnect
 MSG_185
 Favourites
 ; Favoritas
-MSG_186
-No account
-; Sin cuenta
-MSG_187
-Lists
-; Listas
 MSG_188
 New list...
 ; Lista nueva...
-MSG_189
-Rename...
-; Cambiarle el nombre...
 MSG_190
 Delete the list...
 ; Borrar la lista...
-MSG_191
-Move the song up
-; Subir la canción
-MSG_192
-Move the song down
-; Bajar la canción
-MSG_193
-Keep all of it on disk, yes or no
-; Tenerla entera en el disco, sí o no
-MSG_194
-As they are
-; Como están
 MSG_195
 By title
 ; Por título
 MSG_196
 By author
 ; Por autor
-MSG_197
-N_ew...
-; N_ueva...
-MSG_198
-Double-click to play. In italics, those still to be downloaded; with an asterisk, your favourites.
-; Doble clic para tocar. En cursiva, las que hay que bajar antes; con un asterisco, tus favoritas.
 MSG_199
 What shall the list be called?
 ; ¿Cómo se va a llamar la lista?
@@ -518,9 +431,6 @@ No longer a favourite: %1
 MSG_231
 Favourite: %1
 ; Favorita: %1
-MSG_233
-Saved to %1
-; Guardada en %1
 MSG_234
 It was already in %1
 ; Ya estaba en %1
@@ -575,18 +485,9 @@ Downloaded %1 of %2
 MSG_255
 Downloading the list: %1 of %2...
 ; Bajando la lista: %1 de %2...
-MSG_300
-only here
-; solo aquí
-MSG_301
-%1, not connected
-; %1, sin conectar
 MSG_302
 %1, offline
 ; %1, sin red
-MSG_303
-Nothing here yet. Select a song on another tab and press Favourite or + List.
-; Aquí no hay nada todavía. Elige una canción en otra pestaña y pulsa Favorita o + Lista.
 MSG_304
 No more fit
 ; No caben más
@@ -596,12 +497,6 @@ Can't write to the drawer for the lists: they will be lost on quitting
 MSG_306
 All of it is on the disk already
 ; Ya está entera en el disco
-MSG_307
-The favourites can't be renamed or deleted
-; Las favoritas no cambian de nombre ni se borran
-MSG_308
-Delete the list %1?
-; ¿Borrar la lista %1?
 MSG_309
 It can't be called %1: there is one already, or no more fit
 ; No se puede llamar %1: ya la hay, o no caben más
@@ -611,9 +506,6 @@ New list: %1
 MSG_311
 Deleted: %1
 ; Borrada: %1
-MSG_312
-Only in a list of yours, and \"as they are\"
-; Solo en una lista tuya, y \"como están\"
 MSG_320
 Play a song, and what is known about it will show here.
 ; Toca una canción, y aquí saldrá lo que se sabe de ella.
@@ -800,3 +692,162 @@ _Install
 MSG_399
 _Close
 ; _Cerrar
+MSG_400
+Connected to %1's account.\nYour favourites and your lists are the same here and on the web.\nIf you disconnect, they stay on the web and leave this Amiga.
+; Conectado a la cuenta de %1.\nTus favoritas y tus listas son las mismas aquí y en la web.\nSi te desconectas, se quedan en la web y se van de aquí.
+MSG_401
+Favourites and lists work without an account.\nWith a chipnotik.freemem.space account they are\nalso the same on all your computers.
+; Las favoritas y las listas valen sin cuenta.\nCon una cuenta de chipnotik.freemem.space son además\nlas mismas en todos tus ordenadores.
+MSG_402
+Your account
+; Tu cuenta
+MSG_403
+C_lose
+; C_errar
+MSG_406
+Queue
+; Cola
+MSG_407
+On this Amiga
+; En este Amiga
+MSG_411
+Add songs...
+; Añadir canciones...
+MSG_412
+Your account...
+; Tu cuenta...
+MSG_413
+Music
+; Música
+MSG_414
+Song
+; Canción
+MSG_415
+Add to favourites
+; Añadir a favoritas
+MSG_416
+Add to a list...
+; Añadir a una lista...
+MSG_417
+Remove from here
+; Quitar de aquí
+MSG_418
+Move up
+; Mover hacia arriba
+MSG_419
+Move down
+; Mover hacia abajo
+MSG_420
+List
+; Lista
+MSG_421
+Play all
+; Tocar todas
+MSG_422
+Download them all to disk
+; Bajarlas todas al disco
+MSG_423
+Rename...
+; Cambiar el nombre...
+MSG_424
+In their own order
+; En su orden
+MSG_425
+Empty the queue
+; Vaciar la cola
+MSG_426
++ Ne_w list...
+; + Lista n_ueva...
+MSG_428
+A_ll
+; T_odas
+MSG_429
+Choose which songs are shown on the right. Double-click to play them all.
+; Elige qué canciones se ven a la derecha. Con doble clic, suenan todas.
+MSG_430
+Double-click a song to play it. Those with a disk are already on this Amiga; the others are downloaded when you play them.
+; Doble clic para tocar una canción. Las que llevan un disco ya están en este Amiga; las demás se bajan al tocarlas.
+MSG_431
+Removes it from here. The file stays on the disk.
+; La quita de aquí. El fichero sigue en el disco.
+MSG_433
++ L_ist
+; + _Lista
+MSG_434
+Puts the selected song, or the one playing, in your favourites. A full heart means it is already there, and this takes it out.
+; Pone la canción elegida, o la que suena, en tus favoritas. Con el corazón lleno, ya lo está, y la quita.
+MSG_435
+Your library|Search|Visuals|This song
+; Tu biblioteca|Buscar|Dibujo|Esta canción
+MSG_436
+Sh_ow more
+; Ver _más
+MSG_437
+Double-click a song to download it and play it. Those with a disk are already on this Amiga.
+; Doble clic para bajar una canción y tocarla. Las que llevan un disco ya están en este Amiga.
+MSG_438
+Add to a list
+; Añadir a una lista
+MSG_439
+_Add
+; _Añadir
+MSG_440
+The lists it is already in have a tick. Double-click to put it in or take it out.
+; Con una marca, las listas en las que ya está. Doble clic para meterla o para sacarla.
+MSG_443
+Stop downloading them
+; Dejar de bajarlas
+MSG_444
+Remove from favourites
+; Quitar de favoritas
+MSG_445
+Looking for songs in %1...
+; Mirando qué canciones hay en %1...
+MSG_446
+The songs you download from the web, and those you put in %1, show up here. You can change the drawer in the preferences.
+; Aquí salen las canciones que bajes de la web y las que pongas en %1. El cajón se cambia en las preferencias.
+MSG_447
+You have no favourites yet. Select a song and press the heart button.
+; Todavía no tienes favoritas. Elige una canción y pulsa el botón del corazón.
+MSG_448
+This list is empty. Select a song somewhere else and press + List, or add those on your disks with Add.
+; Esta lista está vacía. Elige una canción en otro sitio y pulsa + Lista, o añade las de tus discos con Añadir.
+MSG_449
+Removed from %1
+; Quitada de %1
+MSG_450
+Added to %1
+; Añadida a %1
+MSG_451
+Choose one of your lists first
+; Elige antes una de tus listas
+MSG_452
+Delete the list %1?\nIts songs are not deleted from the disk.
+; ¿Borrar la lista %1?\nSus canciones no se borran del disco.
+MSG_453
+Only in one of your lists, and in their own order
+; Solo en una de tus listas, y en su orden
+MSG_454
+Position %1, from %2
+; Posición %1, de %2
+MSG_455
+There are no songs to play here
+; Aquí no hay canciones que tocar
+MSG_456
+None of these can be played now
+; Ninguna de estas se puede tocar ahora
+MSG_457
+The queue is empty. Press Add, drop songs or drawers here, or pick one in Search.
+; La cola está vacía. Pulsa Añadir, suelta aquí canciones o cajones, o elige una en Buscar.
+MSG_458
+Songs added to %1: %2
+; Canciones añadidas a %1: %2
+MSG_459
+Adds songs or drawers from your disks to what is being shown. You can also drop their icons here.
+; Añade canciones o cajones de tus discos a lo que se está viendo. También se pueden soltar aquí sus iconos.
+MSG_460
+Wait: it is still looking for songs in the other drawer
+; Espera: todavía está buscando canciones en el otro cajón
+MSG_461
+Delete
+; Borrar

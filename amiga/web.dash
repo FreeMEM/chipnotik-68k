@@ -405,29 +405,35 @@ func web_donde(x: Pieza) -> String
     return listas_bajada(x.id)
 end
 
-# La siguiente a la última que se pidió, saltando las que no pueden sonar. false si no hay más.
-func web_baja_otra() -> Bool
-    if web_de_lista
-        return _sigue_en(_cola)
-    end
-    return _sigue_en(web_piezas)
-end
-
-func _sigue_en(l: [Pieza]) -> Bool
+# La siguiente a la última que se pidió (o la anterior, con -1), saltando las que no pueden sonar. false si no hay más.
+func web_baja_otra(hacia: Int) -> Bool
     if _va < 0
         return false
     end
-    n = _va + 1
-    while n < l.length
+    if web_de_lista
+        return _busca_en(_cola, _va + hacia, hacia)
+    end
+    return _busca_en(web_piezas, _va + hacia, hacia)
+end
+
+# Toca la primera que pueda sonar desde ese sitio y hacia ese lado.
+func _busca_en(l: [Pieza], desde: Int, hacia: Int) -> Bool
+    n = desde
+    while n >= 0 and n < l.length
         if l[n].id == 0 or web_se_toca(l[n].formato)
             # Sin conexión, solo las que ya están en el disco.
             if _dentro and not cuenta_sin_red or file_size(web_donde(l[n])) > 0
                 return _toca(l[n], n)
             end
         end
-        n = n + 1
+        n = n + hacia
     end
     return false
+end
+
+# Cuántas lleva la lista que se está tocando.
+func web_cuantas_en_cola() -> Int
+    return _cola.length
 end
 
 # Toca la que está en ese sitio de las de la web, desde 0; si no está en el disco, la baja. Al llegar, web_llego.
@@ -444,13 +450,28 @@ func web_baja_de_lista(l: [Pieza], n: Int) -> Bool
     if n < 0 or n >= l.length
         return false
     end
+    _encola(l)
+    return _toca(_cola[n], n)
+end
+
+func _encola(l: [Pieza])
     var cola: [Pieza] = []
     for x in l
         cola.push(x)
     end
     _cola = cola
     web_de_lista = true
-    return _toca(_cola[n], n)
+end
+
+# Una lista entera, desde la primera que pueda sonar. false si no puede ninguna.
+func web_toca_todas(l: [Pieza]) -> Bool
+    _encola(l)
+    return _busca_en(_cola, 0, 1)
+end
+
+# La que se estaba tocando, otra vez desde el principio.
+func web_otra_vez() -> Bool
+    return web_de_lista and _busca_en(_cola, 0, 1)
 end
 
 func _toca(x: Pieza, n: Int) -> Bool
@@ -514,6 +535,11 @@ end
 
 func web_bajando_todas() -> Bool
     return _todas.length > 0 or _callando
+end
+
+# Si está en camino una que se ha pedido para oírla.
+func web_bajando_para_tocar() -> Bool
+    return web_bajando and not _callando
 end
 
 func web_deja_todas()

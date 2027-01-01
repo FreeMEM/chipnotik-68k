@@ -144,7 +144,10 @@ Main
                 break
             end
         end
-        if paula_acabada and toca_estado() == SONANDO
+        if paula_acabada and toca_estado() == SONANDO and ventana_toca_una_lista()
+            toca_para()
+            ventana_sigue_la_lista()
+        elif paula_acabada and toca_estado() == SONANDO
             sigue = ventana_viene_de_la_web()
             if not toca_acabo()
                 if not se_queda

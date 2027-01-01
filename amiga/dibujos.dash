@@ -1,0 +1,166 @@
+# Los dibujos pequeños de la ventana: el corazón, la nota, el disco... MUI los pinta dentro de un texto, pero los quiere en un
+# fichero, así que se escriben en T: al abrir la ventana y se borran al cerrarla. Van en el color de las letras de la pantalla, para
+# que se vean con cualquier tema; el corazón lleno, en rojo si la pantalla lo tiene.
+#
+# Si no se han podido escribir, dibujo() da un texto que dice lo mismo, peor.
+
+const DIB_CORAZON = 0
+const DIB_HUECO = 1
+const DIB_NADA = 2
+const DIB_TOCA = 3
+const DIB_DISCO = 4
+const DIB_NOTA = 5
+const DIB_MARCA = 6
+const DIB_PAUSA = 7
+const DIB_PARA = 8
+const DIB_ANTERIOR = 9
+const DIB_SIGUIENTE = 10
+
+const _ANCHO = 13
+const _ALTO = 8
+const _ROJO = 0xBB0022
+
+# Una fila por línea, de arriba abajo. Ocho de alto: con más, las filas de las listas crecerían.
+var _formas: [String] = [
+    "..###...###.. .#####.#####. .###########. .###########. ..#########.. ....#####.... .....###..... ......#......",
+    "..###...###.. .#...#.#...#. .#....#....#. .#.........#. ..##.....##.. ....##.##.... .....###..... ......#......",
+    "............. ............. ............. ............. ............. ............. ............. .............",
+    "...##........ ...####...... ...######.... ...########.. ...########.. ...######.... ...####...... ...##........",
+    ".###########. .##.......##. .##.......##. .###########. .####...####. .####...####. .####...####. .###########.",
+    "....########. ....########. ....##....##. ....##....##. ....##....##. ..####..####. .#####.#####. ..###...###..",
+    "..........##. .........##.. ........##... .##....##.... ..##..##..... ...####...... ....##....... .............",
+    "..###...###.. ..###...###.. ..###...###.. ..###...###.. ..###...###.. ..###...###.. ..###...###.. ..###...###..",
+    "..#########.. ..#########.. ..#########.. ..#########.. ..#########.. ..#########.. ..#########.. ..#########..",
+    ".##.......#.. .##.....###.. .##...#####.. .##.#######.. .##.#######.. .##...#####.. .##.....###.. .##.......#..",
+    "..#.......##. ..###.....##. ..#####...##. ..#######.##. ..#######.##. ..#####...##. ..###.....##. ..#.......##."]
+var _nombres: [String] = ["corazon", "hueco", "nada", "toca", "disco", "nota", "marca", "pausa", "para", "anterior", "siguiente"]
+# Lo que dice cada uno si no hay dibujos.
+var _letras: [String] = ["* ", "o ", "", "> ", "", "", "+ ", "", "[]", "|<", ">|"]
+
+var _cajon: String = ""
+
+func _largo(f: Int, n: Int)
+    i = 24
+    while i >= 0
+        file_write_byte(f, (n >> i) & 255)
+        i = i - 8
+    end
+end
+
+func _corto(f: Int, n: Int)
+    file_write_byte(f, (n >> 8) & 255)
+    file_write_byte(f, n & 255)
+end
+
+func _letrero(f: Int, t: String)
+    i = 0
+    while i < t.length
+        file_write_byte(f, str_code(t, i))
+        i = i + 1
+    end
+end
+
+func _color(f: Int, c: Int)
+    file_write_byte(f, (c >> 16) & 255)
+    file_write_byte(f, (c >> 8) & 255)
+    file_write_byte(f, c & 255)
+end
+
+# Un ILBM de un plano, con el color 0 transparente (EA IFF 85: FORM, BMHD, CMAP y BODY sin comprimir). Con tarjeta gráfica hay quien no
+# hace caso de lo transparente, y por eso ese color es el del fondo de la pantalla.
+func _escribe(ruta: String, forma: String, color: Int, fondo: Int) -> Bool
+    f = file_open(ruta, 1006)
+    if f == 0
+        return false
+    end
+    _letrero(f, "FORM")
+    _largo(f, 4 + 8 + 20 + 8 + 6 + 8 + _ALTO * 2)
+    _letrero(f, "ILBMBMHD")
+    _largo(f, 20)
+    _corto(f, _ANCHO)
+    _corto(f, _ALTO)
+    _largo(f, 0)
+    # Un plano, con color transparente, sin comprimir.
+    _corto(f, 0x0102)
+    _corto(f, 0)
+    _corto(f, 0)
+    _corto(f, 0x0A0B)
+    _corto(f, 640)
+    _corto(f, 256)
+    _letrero(f, "CMAP")
+    _largo(f, 6)
+    _color(f, fondo)
+    _color(f, color)
+    _letrero(f, "BODY")
+    _largo(f, _ALTO * 2)
+    for fila in str_split(forma, " ")
+        puntos = 0
+        i = 0
+        while i < 16
+            puntos = puntos * 2
+            if i < fila.length and str_code(fila, i) == 35
+                puntos = puntos + 1
+            end
+            i = i + 1
+        end
+        _corto(f, puntos)
+    end
+    file_close(f)
+    return file_size(ruta) == 54 + 8 + _ALTO * 2
+end
+
+func _ruta(cual: Int) -> String
+    return _cajon + "Chipnotik." + _nombres[cual]
+end
+
+func dibujos_abre()
+    if _cajon != ""
+        return
+    end
+    _cajon = "T:"
+    if not file_exists(_cajon)
+        _cajon = "RAM:"
+    end
+    letras = screen_pen_rgb(2)
+    if letras < 0
+        letras = 0
+    end
+    fondo = screen_pen_rgb(7)
+    if fondo < 0
+        fondo = 0xAAAAAA
+    end
+    i = 0
+    while i < _formas.length
+        color = letras
+        if i == DIB_CORAZON
+            color = _ROJO
+        end
+        if not _escribe(_ruta(i), _formas[i], color, fondo)
+            dibujos_cierra()
+            return
+        end
+        i = i + 1
+    end
+end
+
+func dibujos_cierra()
+    if _cajon == ""
+        return
+    end
+    i = 0
+    while i < _formas.length
+        if file_exists(_ruta(i))
+            file_delete(_ruta(i))
+        end
+        i = i + 1
+    end
+    _cajon = ""
+end
+
+# Lo que hay que poner en un texto de MUI para que salga ese dibujo.
+func dibujo(cual: Int) -> String
+    if _cajon == ""
+        return _letras[cual]
+    end
+    return "\33I[5:" + _ruta(cual) + "]"
+end

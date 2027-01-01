@@ -35,7 +35,7 @@ NUEVA = f"{MIA.split('.')[0]}.{int(MIA.split('.')[1]) + 1}"
 CATALOGO = "Catalogs/english/Chipnotik.catalog"
 PROGRAMA = "Chipnotik"
 # El menú, y los botones de la ventana, en la pantalla de 640x256.
-ABRE = ["@MENU 0 5", "@ESPERA 100"]
+ABRE = ["@MENU 0 6", "@ESPERA 100"]
 PON = ["@ENCIMA 60 86", "@ESPERA 40"]
 SABE = "@HASTA GETUPDATE NEW"
 DICE = r"GETUPDATE.* -> 0 \[(.*)\]"
@@ -206,7 +206,7 @@ def sola(ar, ahora, nueva, cat, cat2):
     mal = []
     for apagado in (False, True):
         s, web = github([("buena", publica(nueva, cat2))]), Servidor().empieza()
-        pasos = ["@CLIC 160 99", "@ESPERA 300" if apagado else SABE, "@ESPERA 250", "GETUPDATE", f"@HAY New version"]
+        pasos = ["@CLIC 197 99", "@ESPERA 300" if apagado else SABE, "@ESPERA 250", "GETUPDATE", f"@HAY New version"]
         sale, hay = corre(s, ahora, cat, pasos, 100, ar.fotos, "sola", f" WEB=localhost:{web.server_port}", "Chipnotik.novedades no" if apagado else "")
         veces = sum(p[1].endswith("/latest") for p in s.pedidos)
         if not any("/canciones" in p[1] for p in web.pedidos) or veces != (not apagado) or len(s.pedidos) != veces or "@HAY New version -> false" not in sale:

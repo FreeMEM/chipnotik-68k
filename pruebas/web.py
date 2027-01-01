@@ -18,19 +18,22 @@ from pathlib import Path
 
 import amiga
 from hace_mod import azar
-from ventana import pide
+from ventana import QUITA, linea, pide, sitio
 from web_falsa import LLAVE, SECRETO, Servidor
 
 AQUI = Path(__file__).resolve().parent.parent
 # En la ventana recién abierta, en 640x256.
-PESTANA, LISTAS, BUSCA, MAS = "@CLIC 160 99", "@CLIC 258 99", "@CLIC 200 120", "@CLIC 303 120"
-DATOS = "@CLIC 455 99"
-CONECTA, CANCELA, QUITA = "@CLIC 437 207", "@CLIC 258 207", "@CLIC 53 207"
+PESTANA, BUSCA, MAS = "@CLIC 197 99", "@CLIC 228 120", "@CLIC 349 120"
+DATOS = "@CLIC 442 99"
+# En la ventana de la cuenta, que sale centrada: sus sitios se cuentan desde ella.
+CUENTA, CONECTA = ["@MENU 0 2", "@ESPERA 50"], "@ENCIMA 96 82"
 # El primer desplegable, y su segunda y su primera línea.
-GANADORAS, TODAS = [["@CLIC 273 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
+GANADORAS, TODAS = [["@CLIC 271 142", "@ESPERA 30", f"@PANTALLA 250 {y}"] for y in (166, 153)]
+
+
 def ABRE_LISTA(n):
-    """Elige la lista que está en ese sitio del desplegable, en la pestaña de las listas; las favoritas son la 0."""
-    return ["@CLIC 200 120", "@ESPERA 30", f"@PANTALLA 180 {141 + 13 * n}", "@ESPERA 30"]
+    """Elige la lista que está en ese sitio, en la pestaña de la biblioteca; las favoritas son la 0."""
+    return [f"@CLIC {sitio(n + (n > 0) + 1)}", "@ESPERA 50"]
 
 
 FILAS = ["@DOBLE 60 166", "@DOBLE 60 179", "@DOBLE 60 192", "@DOBLE 60 205"]
@@ -51,7 +54,7 @@ def corre(programa, web, archivo, pasos, maquina="muissl", fotos=None, nombre=""
             (d / f).parent.mkdir(parents=True, exist_ok=True)
             (d / f).write_bytes(x)
         van = [d / "uno.mod"] + [d / x for x in sorted({f.split("/")[0] for f in lleva or {}})]
-        r = amiga.corre(pide("@PUERTO", "@ESPERA 200", *pasos, "QUIT"), van, maquina, tope=tope, fondo=[orden], guarda=d / "disco",
+        r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 100", *pasos, "QUIT"), van, maquina, tope=tope, fondo=[orden], guarda=d / "disco",
                         foto=[(float(x), f"{fotos}/web-{nombre}-{x}.png") for x in (30, 45, 60, 72, 110, 140) if x < tope - 25] if fotos else None)
         hay = {str(f.relative_to(d / "disco")): f.read_bytes() for f in (d / "disco").rglob("*") if f.is_file() and not f.name.endswith(".uaem")}
         sale = "".join(x.output or "" for x in r)
@@ -261,7 +264,7 @@ def conecta(programa, fotos):
     s.cuando = "cae"
     lleva = {"Listas/indice": b"Chipnotik listas 1\ncuenta\t\n0\t\t0\t1\t-1\t\n1\t\t0\t2\t-1\tMia\n",
              "Listas/0": b"102\tC\tI\tProtracker\t\n", "Listas/1": b"103\tU\tA\tProtracker\t\n0\tuno\t\t\tDH0:uno.mod\n"}
-    pasos = [LISTAS, "@ESPERA 50", CONECTA, "@HASTA GETWEB Código: ABCD-2345", "@HASTA GETWEB Conectado a la cuenta de Ñu Pérez", "@HASTA GETWEB Canciones: 3",
+    pasos = [*CUENTA, CONECTA, "@HASTA GETWEB Código: ABCD-2345", "@HASTA GETWEB Conectado a la cuenta de Ñu Pérez", "@HASTA GETWEB Canciones: 3",
              "@ESPERA 250", CONECTA, "@HASTA GETWEB Desconectado", "@ESPERA 100"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="conecta", tope=90, lleva=lleva)
     mal = []
@@ -280,7 +283,7 @@ def conecta(programa, fotos):
 def _no_conecta(programa, fotos, cuando, dice):
     s = Servidor().empieza()
     s.cuando = cuando
-    pasos = [LISTAS, "@ESPERA 50", CONECTA, "@HASTA GETWEB Código", f"@HASTA GETWEB {dice}", "@ESPERA 300", "GETSTATE"]
+    pasos = [*CUENTA, CONECTA, "@HASTA GETWEB Código", f"@HASTA GETWEB {dice}", "@ESPERA 300", "GETSTATE"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre=cuando, tope=70)
     mal = []
     espera(mal, c, ["PLAYING"], sale)
@@ -319,9 +322,9 @@ def ordena(programa, fotos):
     lleva = {"Listas/indice": "Chipnotik listas 1\ncuenta\tÑu Pérez\n0\t\t1\t2\t2\t\n1\tviejalista12\t1\t2\t2\tDe las buenas\n2\tlaotra22\t1\t1\t1\tPara borrar\n".encode("latin-1"),
              "Listas/0": b"101\tPrimera\tAna\tProtracker\t\n105\tSegunda\tBea\tSoundtracker\t\n", "Listas/1": b"102\tC\tI\tProtracker\t\n101\tPrimera\tAna\tProtracker\t\n",
              "Listas/2": b"103\tU\tA\tProtracker\t\n"}
-    pasos = [cuenta, LISTAS, "@ESPERA 50", "@CLIC 60 146", QUITA, "@ESPERA 50",
-             *ABRE_LISTA(1), "@CLIC 60 146", "@MENU 2 8", "@MENU 2 4", "@ESPERA 50", "@ESCRIBE XX", "@RAW 68", "@ESPERA 50",
-             *ABRE_LISTA(2), "@MENU 2 5", "@ESPERA 50", "@RAW 52", "@ESPERA 50", "@VACIO DH0:Listas/pendiente"]
+    pasos = [cuenta, *ABRE_LISTA(0), f"@CLIC {linea(1)}", QUITA, "@ESPERA 50",
+             *ABRE_LISTA(1), f"@CLIC {linea(1)}", "@MENU 2 5", "@MENU 3 4", "@ESPERA 50", "@ESCRIBE XX", "@RAW 68", "@ESPERA 50",
+             *ABRE_LISTA(2), "@MENU 3 5", "@ESPERA 50", "@RAW 52", "@ESPERA 50", "@VACIO DH0:Listas/pendiente"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="ordena", tope=90, lleva=lleva)
     mal = []
     espera(mal, c, [], sale)
@@ -337,7 +340,7 @@ def sin_llave(programa, fotos):
     """La han quitado desde el perfil: lo dice, la borra, y las listas siguen."""
     s, cuenta = _con_cuenta(llaves=set())
     lleva = {"Listas/indice": "Chipnotik listas 1\ncuenta\tÑu Pérez\n0\t\t1\t1\t0\t\n".encode("latin-1"), "Listas/0": b"102\tC\tI\tProtracker\t\n", "Listas/pendiente": b"1\t0\t102\t\n"}
-    c, hay, sale = corre(programa, s, s, [cuenta, LISTAS, "@HASTA GETWEB ya no está conectado", "GETSTATE"], fotos=fotos, nombre="sin_llave", tope=60, lleva=lleva)
+    c, hay, sale = corre(programa, s, s, [cuenta, *ABRE_LISTA(0), "@HASTA GETWEB ya no está conectado", "GETSTATE"], fotos=fotos, nombre="sin_llave", tope=60, lleva=lleva)
     mal = []
     espera(mal, c, ["PLAYING"], sale)
     if "envarc/Chipnotik.cuenta" in hay or _lista(hay, 0) != ["102"] or _lista(hay, "pendiente") != ["1"]:
@@ -350,7 +353,7 @@ def sin_conexion(programa, fotos):
     lleva = {"Listas/indice": "Chipnotik listas 1\ncuenta\tÑu Pérez\n0\t\t1\t2\t0\t\n1\tviejalista12\t1\t2\t2\tDe las buenas\n".encode("latin-1"),
              "Listas/0": b"101\tPrimera\tAna\tProtracker\t\n105\tSegunda\tBea\tSoundtracker\t\n", "Listas/1": b"102\tC\tI\tProtracker\t\n101\tPrimera\tAna\tProtracker\t\n",
              "Listas/bajadas": b"105\tDH0:Modland/segunda.mod\n", "Modland/segunda.mod": azar(105, 6), "envarc/Chipnotik.cuenta": b"localhost:1\n" + LLAVE.encode() + b"\n"}
-    pasos = [LISTAS, "@ESPERA 100", "@DOBLE 60 159", "@HASTA GETFILE segunda.mod", "@DOBLE 60 146", "@HASTA GETWEB no está en este Amiga", "GETFILE", "@CLIC 60 146", QUITA, "@ESPERA 50"]
+    pasos = [*ABRE_LISTA(0), "@ESPERA 50", f"@DOBLE {linea(2)}", "@HASTA GETFILE segunda.mod", f"@DOBLE {linea(1)}", "@HASTA GETWEB no está en este Amiga", "GETFILE", f"@CLIC {linea(1)}", QUITA, "@ESPERA 50"]
     c, hay, sale = corre(programa, None, None, pasos, "mui", fotos=fotos, nombre="sin_conexion", tope=50, lleva=lleva)
     mal = []
     espera(mal, c, ["segunda.mod"], sale)
@@ -358,7 +361,7 @@ def sin_conexion(programa, fotos):
         mal.append(f"queda {_lista(hay, 0)} {hay.get('Listas/pendiente')}")
         return mal
     s, cuenta = _con_cuenta()
-    c, hay, sale = corre(programa, s, s, [cuenta, LISTAS, "@HASTA GETWEB Canciones:", "@ESPERA 200"], fotos=fotos, nombre="vuelve", tope=60, lleva={k: v for k, v in hay.items() if k.startswith("Listas/")})
+    c, hay, sale = corre(programa, s, s, [cuenta, *ABRE_LISTA(0), "@HASTA GETWEB Canciones:", "@ESPERA 200"], fotos=fotos, nombre="vuelve", tope=60, lleva={k: v for k, v in hay.items() if k.startswith("Listas/")})
     espera(mal, c, [], sale)
     if s.favoritas != [105] or _lista(hay, "pendiente") or _lista(hay, 0) != ["105"]:
         mal.append(f"al volver: {s.favoritas} {_lista(hay, 'pendiente')} {_lista(hay, 0)}")
@@ -369,8 +372,8 @@ def entera(programa, fotos):
     """Bajar una lista entera: la que ya está no se pide otra vez, van despacio, y no paran lo que suena. Y lo que la web sabe de una."""
     s, cuenta = _con_cuenta()
     s.favoritas = [101, 102, 105]
-    pasos = [cuenta, LISTAS, "@HASTA GETWEB Canciones: 3", "@ESPERA 50", "@MENU 2 10", "@HASTA GETWEB Bajadas 3 de 3", "GETFILE",
-             "@DOBLE 60 159", "@HASTA GETFILE ñandú.mod", DATOS, "@ESPERA 200", "GETSTATE"]
+    pasos = [cuenta, *ABRE_LISTA(0), "@HASTA GETWEB Canciones: 3", "@ESPERA 50", "@MENU 3 3", "@HASTA GETWEB Bajadas 3 de 3", "GETFILE",
+             f"@DOBLE {linea(2)}", "@HASTA GETFILE ñandú.mod", DATOS, "@ESPERA 200", "GETSTATE"]
     c, hay, sale = corre(programa, s, s, pasos, fotos=fotos, nombre="entera", tope=140)
     mal = []
     espera(mal, c, [r"^uno\.mod$", "PLAYING"], sale)

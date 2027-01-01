@@ -21,13 +21,20 @@ from hace_mod import azar
 from mando import corta
 
 AQUI = Path(__file__).resolve().parent.parent
-ANTERIOR, TOCA, PARA, SIGUIENTE = "@CLIC 59 79", "@CLIC 158 79", "@CLIC 257 79", "@CLIC 357 79"
-ANADE, QUITA, VACIA, REPITE = "@CLIC 69 207", "@CLIC 156 207", "@MENU 1 6", "@CLIC 489 207"
+ANTERIOR, TOCA, PARA, SIGUIENTE = "@CLIC 22 79", "@CLIC 116 79", "@CLIC 210 79", "@CLIC 236 79"
+ANADE, QUITA, VACIA, REPITE = "@CLIC 253 207", "@CLIC 325 207", "@MENU 3 11", "@CLIC 497 79"
+CORAZON, A_LISTA, TODAS, NUEVA = "@CLIC 390 207", "@CLIC 427 207", "@CLIC 456 121", "@CLIC 114 207"
 CIERRA = "@CLIC 7 5"
 
 
 def linea(n):
-    return f"60 {110 + 13 * n}"
+    """Una fila de la derecha; la primera es la 1."""
+    return f"340 {131 + 13 * n}"
+
+
+def sitio(n):
+    """Una fila de la izquierda: la cola es la 0, las favoritas la 1, En este Amiga la 2, y luego las listas."""
+    return f"68 {123 + 13 * n}"
 
 
 # Lo que se hace, y lo que tiene que contestar después.
@@ -51,11 +58,11 @@ MANDOS = [
      ["[1]", "[STOPPED]", "[PLAYING]", "[2]", "[PLAYING]", "[STOPPED]"]),
 ]
 MENUS = [
-    (["OPEN corta.mod", "ADD uno.mod", "@MENU 0 3", "@HAY Acerca"], ["[corta]", "[2]", "true"]),
+    (["OPEN corta.mod", "ADD uno.mod", "@MENU 0 4", "@HAY Acerca"], ["[corta]", "[2]", "true"]),
     # Con esa otra ventana abierta, la música sigue pasando de canción.
     (["@ESPERA 200", "GETTITLE", "@RAW 69", "@ESPERA 20", "@HAY Acerca", "GETSTATE"], ["[azar 11]", "false", "[PLAYING]"]),
     (["@MENU 1 0", "GETSTATE", "@MENU 1 0", "GETSTATE", "@MENU 1 1", "GETSTATE"], ["[PAUSED]", "[PLAYING]", "[STOPPED]"]),
-    (["@MENU 0 4", "@HAY Chipnotik", "PLAY", "GETSTATE", "SHOW", "@ESPERA 50", "@HAY Chipnotik", TOCA, "GETSTATE"],
+    (["@MENU 0 5", "@HAY Chipnotik", "PLAY", "GETSTATE", "SHOW", "@ESPERA 50", "@HAY Chipnotik", TOCA, "GETSTATE"],
      ["false", "[]", "[PLAYING]", "[]", "true", "[PAUSED]"]),
     (["HIDE", "@ESPERA 30", "@HAY Chipnotik", "SHOW", "@ESPERA 50", "@HAY Chipnotik"], ["[]", "false", "[]", "true"]),
     # El diálogo: cancelar, y elegir escribiendo el nombre.
@@ -150,7 +157,7 @@ def memoria(programa, maquina, d, fotos):
     veces = [mide]
     for _ in range(3):
         veces += [f"{AQUI / 'build/lanza'} {programa.name} uno.mod dos.mod",
-                  *pide("@PUERTO", "@ESPERA 250", SIGUIENTE, "GETTITLE", "QUIT", "@ESPERA 50"), mide]
+                  *pide("@PUERTO", "@VENTANA", "@ESPERA 100", SIGUIENTE, "GETTITLE", "QUIT", "@ESPERA 50"), mide]
     for _ in range(3):
         veces += [str(AQUI / "build/muisolo"), mide]
     r = amiga.corre(veces, [d / "uno.mod", d / "dos.mod", programa], maquina, tope=110)
@@ -179,10 +186,77 @@ def preferencias(programa, maquina, d, fotos):
 
 def icono(programa, maquina, d, fotos):
     """El icono del disco del que arranca, arrastrado hasta la ventana: mete todo lo que lleva, y lo toca."""
-    pasos = [(["@ICONO DH0", "@ESPERA 150", "GETSTATE", "GETPOS"], ["[PLAYING]", "^\\[1 4 "])]
+    pasos = [(["@ICONO DH0", "@ESPERA 250", "GETSTATE", "GETPOS"], ["[PLAYING]", "^\\[1 4 "])]
     r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 50", *pasos[0][0], "QUIT"), [d / x for x in ("uno.mod", "musica")], maquina,
                     tope=80, fondo=[str(programa)], foto=[(25.0, f"{fotos}/{maquina}-icono.png")] if fotos else None)
     return mira("".join(x.output or "" for x in r), [*pasos, (["QUIT"], ["[]"])])
+
+
+# La ventana de añadir a una lista, que sale centrada: la fila de cada lista, y el botón, que dice Añadir o Quitar.
+def en_la_lista(n):
+    return [A_LISTA, "@ESPERA 75", f"@ENCIMA 60 {47 + 13 * n}", "@ESPERA 20", "@ENCIMA 102 151", "@ESPERA 40"]
+
+
+BIBLIOTECA = [
+    # En la cola están la corta y dos.mod; en la lista Mia, la corta, uno.mod y tres.mod. Tras la corta de la lista va la lista, no la cola.
+    (["ADD corta.mod", "ADD dos.mod", PARA, f"@CLIC {sitio(3)}", "@ESPERA 40", TODAS, "@ESPERA 250", "GETTITLE", SIGUIENTE, "GETTITLE", ANTERIOR, "GETTITLE"],
+     ["[1]", "[2]", "[azar 11]", "[azar 13]", "[azar 11]"]),
+    # Con Repetir, una lista con la corta la primera tampoco se queda en ella.
+    ([REPITE, f"@DOBLE {sitio(4)}", "@ESPERA 250", "GETTITLE", REPITE], ["[azar 12]"]),
+    # Lo elegido, a favoritas con el corazón y fuera con el corazón.
+    ([f"@CLIC {sitio(3)}", "@ESPERA 40", f"@CLIC {linea(3)}", CORAZON, "@ESPERA 30", f"@CLIC {linea(2)}", CORAZON, "@ESPERA 30", CORAZON, "@ESPERA 30"], []),
+    # uno.mod, a la lista Una; y tres.mod, fuera de Mia.
+    ([f"@CLIC {linea(2)}", *en_la_lista(2), f"@CLIC {linea(3)}", *en_la_lista(1), "@HAY Añadir"], ["false"]),
+    # Una lista nueva, que se queda a la vista: lo elegido en otra va a ella.
+    ([NUEVA, "@ESPERA 50", "@ESCRIBE Otra", "@RAW 68", "@ESPERA 50", f"@CLIC {sitio(1)}", "@ESPERA 40", f"@CLIC {linea(1)}", *en_la_lista(3)], []),
+    # Quitar en una lista no quita de la cola, y al revés.
+    ([f"@CLIC {sitio(3)}", "@ESPERA 40", f"@CLIC {linea(1)}", QUITA, "@ESPERA 30", f"@CLIC {sitio(0)}", "@ESPERA 40", VACIA, "@ESPERA 30", "GETPOS", "GETSTATE"],
+     ["[0 0 0 0 0]", "[STOPPED]"]),
+]
+
+
+def _listas(d):
+    """Dos listas con canciones del disco, y unas favoritas vacías."""
+    (d / "Listas").mkdir()
+    (d / "Listas/indice").write_bytes(b"Chipnotik listas 1\ncuenta\t\n0\t\t0\t0\t-1\t\n1\t\t0\t3\t-1\tMia\n2\t\t0\t2\t-1\tUna\n")
+    for n, van in ((1, ("corta", "uno", "tres")), (2, ("corta", "dos"))):
+        (d / f"Listas/{n}").write_bytes(b"".join(f"0\t{x}\t\t\tDH0:{x}.mod\n".encode() for x in van))
+
+
+def _hay(disco, n):
+    f = disco / f"Listas/{n}"
+    return [x.split("\t")[-1].removeprefix("DH0:") for x in f.read_text("latin-1").split("\n") if x] if f.exists() else None
+
+
+def biblioteca(programa, maquina, d, fotos):
+    """Tocar una lista entera, el corazón, meter y sacar de las listas y hacer una nueva, y que quede en el disco."""
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        _listas(t)
+        r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 50", *(o for os_, _ in BIBLIOTECA for o in os_), "QUIT"),
+                        [*(d / x for x in ("uno.mod", "dos.mod", "tres.mod", "corta.mod")), t / "Listas"], maquina, tope=110, fondo=[str(programa)],
+                        guarda=t / "disco", foto=[(45.0, f"{fotos}/{maquina}-biblioteca.png")] if fotos else None)
+        mal = ["no acabó"] if any(x.timed_out for x in r) else []
+        mal += mira("".join(x.output or "" for x in r), [*BIBLIOTECA, (["QUIT"], ["[]"])])
+        hay = [_hay(t / "disco", n) for n in range(4)]
+        if hay != [["tres.mod"], ["uno.mod"], ["corta.mod", "dos.mod", "uno.mod"], ["tres.mod"]]:
+            mal.append(f"en las listas queda {hay}")
+    return mal
+
+
+def icono_en_lista(programa, maquina, d, fotos):
+    """El icono del disco, soltado con una lista a la vista: va a la lista, no a la cola, y sin repetir lo que ya estaba."""
+    pasos = [([f"@CLIC {sitio(3)}", "@ESPERA 50", "@ICONO DH0", "@ESPERA 250", "GETSTATE", "GETPOS"], ["[STOPPED]", "[0 0 0 0 0]"])]
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        _listas(t)
+        r = amiga.corre(pide("@PUERTO", "@VENTANA", "@ESPERA 50", *pasos[0][0], "QUIT"), [*(d / x for x in ("uno.mod", "dos.mod", "musica")), t / "Listas"],
+                        maquina, tope=80, fondo=[str(programa)], guarda=t / "disco", foto=[(x, f"{fotos}/{maquina}-icono_en_lista{x:.0f}.png") for x in (22.0, 25.0, 28.0, 31.0)] if fotos else None)
+        mal = mira("".join(x.output or "" for x in r), [*pasos, (["QUIT"], ["[]"])])
+        hay = _hay(t / "disco", 1)
+        if hay is None or hay[:3] != ["corta.mod", "uno.mod", "tres.mod"] or sorted(hay[3:]) != ["dos.mod", "musica/dentro/dos.mod", "musica/dentro/mas/MOD.tres", "musica/mod.uno"]:
+            mal.append(f"en la lista queda {hay}")
+    return mal
 
 
 def main() -> int:
@@ -190,7 +264,7 @@ def main() -> int:
     ap.add_argument("programa")
     ap.add_argument("maquinas", nargs="*")
     ap.add_argument("--fotos")
-    ap.add_argument("--solo", help="mandos, menus, preferencias, memoria o icono")
+    ap.add_argument("--solo", help="mandos, menus, preferencias, memoria, biblioteca, icono o icono_en_lista")
     ar = ap.parse_args()
     programa = Path(ar.programa).resolve()
     for h in ("pide", "canales", "corta", "lanza", "muisolo"):
@@ -209,7 +283,7 @@ def main() -> int:
         (d / "musica/dentro/dos.mod").write_bytes(azar(22, 6))
         (d / "musica/dentro/mas/MOD.tres").write_bytes(azar(23, 6))
         casos = [(f.__name__, programa, m, d, ar.fotos) for m in ar.maquinas or ("mui", "mui32")
-                 for f in (mandos, menus, preferencias, memoria, icono) if (f is not icono or m == "mui32") and (f is not preferencias or m == "mui") and ar.solo in (None, f.__name__)]
+                 for f in (mandos, menus, preferencias, memoria, biblioteca, icono, icono_en_lista) if (f not in (icono, icono_en_lista) or m == "mui32") and (f is not preferencias or m == "mui") and ar.solo in (None, f.__name__)]
         with concurrent.futures.ProcessPoolExecutor(max_workers=len(casos)) as grupo:
             for caso, mal in zip(casos, grupo.map(_uno, casos)):
                 print(f"{'MAL ' if mal else 'bien'} {caso[2]}: {caso[0]}")

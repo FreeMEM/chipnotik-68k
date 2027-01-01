@@ -39,7 +39,8 @@ def prueba(programa: Path, maquina: str, canciones: list[Path], copias: int, d: 
     pedidas += ["OPEN sana.mod", "@ESPERA 30", "GETSTATE", "STOP", "@ESPERA 20", "@LIBRE"]
     vuelta = pide(maquina, *pedidas)
     fondo = [str(programa) + ("" if maquina.startswith("mui") else " SINVENTANA")]
-    ordenes = [*pide(maquina, "@PUERTO"), *vuelta, *vuelta, *pide(maquina, "QUIT", "@ESPERA 30"), CANALES]
+    # Con ventana, se espera a que esté: el tope es para abrir una canción, no el programa.
+    ordenes = [*pide(maquina, "@PUERTO", *(["@VENTANA"] if maquina.startswith("mui") else [])), *vuelta, *vuelta, *pide(maquina, "QUIT", "@ESPERA 30"), CANALES]
     r = amiga.corre(ordenes, [d / "sana.mod", *rotas], maquina, tope=60 + 6 * copias, fondo=fondo)
     mal = [f"no acaba: se quedó en la orden {i}" for i, x in enumerate(r) if x.timed_out][:1]
     s = "".join(x.output or "" for x in r)

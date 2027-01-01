@@ -26,6 +26,29 @@ func hace(p: [String])
     q = p[0]
     if q == "mete"
         Print "= #{listas_mete(num(p[1]), suya(p, 2))}"
+    elif q == "varias"
+        # la lista, y rutas del disco
+        var l: [Pieza] = []
+        i = 2
+        while i < p.length
+            x = Pieza()
+            x.titulo = p[i]
+            x.ruta = p[i]
+            l.push(x)
+            i = i + 1
+        end
+        Print "= #{listas_mete_varias(num(p[1]), l)}"
+    elif q == "tiene"
+        # en cuáles está
+        r = ""
+        i = 0
+        while i < listas_todas.length
+            if listas_tiene(i, suya(p, 1))
+                r = r + "#{listas_todas[i].numero} "
+            end
+            i = i + 1
+        end
+        Print "= #{listas_tiene(-1, suya(p, 1))} #{listas_tiene(listas_todas.length, suya(p, 1))} " + r
     elif q == "saca"
         Print "= #{listas_saca(num(p[1]), suya(p, 2))}"
     elif q == "mueve"
@@ -104,7 +127,24 @@ func hace(p: [String])
 end
 
 Main
+    # Antes de leerlas del todo ya se saben los nombres, y preguntar lo demás no puede romper nada.
+    listas_asoma(arg(0))
+    asoma = ""
+    for g in listas_todas
+        asoma = asoma + "#{g.numero} " + g.nombre + "/"
+    end
+    uno = Pieza()
+    uno.id = 7
+    if listas_hay() or listas_es_favorita(uno) or listas_bajada(7) != "" or listas_rutas_favoritas().length > 0
+        Print "asoma\tcontesta antes de tiempo"
+    end
     listas_empieza(arg(0))
+    for g in listas_todas
+        asoma = str_replace(asoma, "#{g.numero} " + g.nombre + "/", "")
+    end
+    if asoma != ""
+        Print "asoma\t" + asoma
+    end
     texto = file_read_text(arg(1))
     if texto != nil
         for linea in str_split(texto, "\n")

@@ -35,31 +35,43 @@ USING IT
 It speaks Spanish if Locale is set to Spanish, and English otherwise.
 
 Double-click its icon. Drop songs or whole drawers on the window, or press
-"Add...". Double-click a song in the list to play it.
+"Add". Double-click a song to play it.
+
+On "Your library", what you choose on the left is shown on the right:
+
+  Queue            what is going to play. It is emptied when you quit.
+  Favourites       the ones with a heart.
+  On this Amiga    the ones you have downloaded from the web.
+  and below them, your lists.
+
+Double-click one of those places, or press "All", to play all its songs in a
+row. Those with a disk are already on this Amiga; the others are downloaded when
+you play them. The heart puts the selected song in your favourites or takes it
+out, and "+ List" puts it in the list you say or takes it out. While a list is
+being shown, what you drop on the window goes to that list; otherwise, to the
+queue.
+
+Favourites and lists hold songs from the web and from your own disk. They are
+kept in the "Listas" drawer, next to the program, and need neither a connection
+nor an account. The "List" menu can download a whole one.
 
 Next to the title there is a spectrum analyser, and the "Visuals" tab shows a
 big one, with the waves of the four channels. They are worked out from what
 Paula is playing, with whatever time the processor has left: a slow Amiga draws
-fewer times a second, and the music doesn't notice. "Visuals on or off", in the
-menu, turns them off.
+fewer times a second, and the music doesn't notice. "Draw what is playing", in
+the "Music" menu, turns them off.
 
-On the "On the web" tab there are tens of thousands of songs. Type part of a
+On the "Search" tab there are tens of thousands of songs. Type part of a
 title or a composer's name and press Return. Double-click a song and it is
 downloaded and played, and when it ends, the next one follows. Downloads go
 to the "Modland" drawer, next to the program; the preferences change it.
 
-On "Your lists" are your favourites and the lists you make, with songs from the
-web and from your own disk. On any tab, select a song and press "Favourite" or
-"+ List". They are kept in the "Listas" drawer, next to the program, and need
-neither a connection nor an account.
+If you have an account at chipnotik.freemem.space, choose "Your account..." in
+the menu and press "Connect...": a code appears, to be typed on the web from
+your phone or another computer. From then on the lists here and those on the web
+are the same. What you change offline is sent when the connection is back.
 
-If you have an account at chipnotik.freemem.space, press "Connect...": a code
-appears, to be typed on the web from your phone or another computer. From then
-on the lists here and those on the web are the same. What you change offline is
-sent when the connection is back. Songs that are not on your disk yet are shown
-in italics; the "Lists" menu can download a whole list.
-
-"Details" shows what is known about the song that is playing: its format, how
+"This song" shows what is known about the song that is playing: its format, how
 long it is, and the names of its instruments, which is where people used to
 leave their greetings.
 
@@ -98,7 +110,7 @@ https://github.com/FreeMEM/chipnotik-68k
 
 WHAT IT SENDS, AND TO WHOM
 
-Nothing until you open the "On the web" tab or connect your account. From then
+Nothing until you open the "Search" tab or connect your account. From then
 on it talks to chipnotik.freemem.space (the lists) and to modland.com (the
 songs), always over https and always checking their certificate; if that can't
 be done, it doesn't connect. It sends what you search for and, when you have

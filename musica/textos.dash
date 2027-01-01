@@ -1,6 +1,7 @@
 # Los textos que ve la persona. Van en español en el programa, cada uno con su número, y en los demás idiomas salen de un
 # catálogo (catalogos/). Los números: 1 a 69, la música; 70 a 119, lo que se dice desde el Shell y por ARexx; 120 a 199, la
-# ventana; 200 a 299, la web y la cuenta; 300 en adelante, las listas y más de la ventana. Un texto que cambia de sentido estrena número.
+# ventana; 200 a 299, la web y la cuenta; 300 a 399, las listas, las preferencias y la versión nueva; 400 en adelante, la
+# biblioteca. Un texto que cambia de sentido estrena número.
 @catalog "Chipnotik.catalog" 1 "español"
 
 # Una frase con huecos, para no partirla: cada idioma los pone donde le toca.

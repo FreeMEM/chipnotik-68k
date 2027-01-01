@@ -15,6 +15,8 @@ const CAJONES_HONDO = 8
 const HALLADAS_MAX = 1000
 
 var cajon_halladas: [String] = []
+# Si lo que se busca no es para la cola: es para una lista, o solo para ver qué hay.
+var cajon_aparte: Bool = false
 
 var _faltan: [String] = []
 var _hondos: [Int] = []
@@ -49,6 +51,7 @@ func cajon_olvida()
     _hondos.clear()
     cajon_halladas.clear()
     _mirados = 0
+    cajon_aparte = false
 end
 
 func cajon_faltan() -> Bool
