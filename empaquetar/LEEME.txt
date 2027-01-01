@@ -84,9 +84,9 @@ Si tienes AHI (versión 4 o posterior), ahí se elige también por dónde suena:
 Paula, como siempre, o una de las cuatro unidades de AHI, con los canales más o
 menos separados. Sale por donde digan las preferencias de AHI para esa unidad.
 Para eso hay que mezclar los canales con el procesador: el programa mide lo que
-da el tuyo y elige 44100, 22050 o 11025 muestras por segundo. Un 68020 se queda
-en 11025 y suena más apagado que por Paula. Si la unidad no suena, lo dice y
-sigue por Paula.
+da el tuyo y elige 44100, 22050 o 11025 muestras por segundo. Un 68020 puede
+llegar a 22050 si tiene memoria rápida, y a 11025 si no: suena más apagado que
+por Paula. Si la unidad no suena, lo dice y sigue por Paula.
 
 La primera conexión tarda, porque comprobar que el otro es quien dice ser
 lleva muchas cuentas. En un A1200 emulado, medio minuto con la web y otro tanto

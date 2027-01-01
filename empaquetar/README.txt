@@ -86,9 +86,9 @@ If you have AHI (version 4 or later), that is also where you choose the output:
 Paula, as always, or one of the four AHI units, with the channels more or less
 apart. It plays through whatever the AHI preferences say for that unit. That
 means mixing the channels with the processor: the program measures yours and
-picks 44100, 22050 or 11025 samples per second. A 68020 stays at 11025 and
-sounds duller than Paula. If the unit does not play, it says so and carries on
-through Paula.
+picks 44100, 22050 or 11025 samples per second. A 68020 may reach 22050 if it has
+fast memory, and 11025 if not: it sounds duller than Paula. If the unit does not
+play, it says so and carries on through Paula.
 
 The first connection takes a while, because checking that the other end is who
 it says it is means a lot of sums. On an emulated A1200 it takes half a minute

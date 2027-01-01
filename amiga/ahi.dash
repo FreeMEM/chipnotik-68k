@@ -60,8 +60,6 @@ var _p1: Int = 0
 var _p2: Int = 0
 var _abierto: Bool = false
 var _tabla: Int = 0
-var _izq: Int = 0
-var _der: Int = 0
 var _b1: Int = 0
 var _b2: Int = 0
 var _cerrojo: Int = 0
@@ -179,10 +177,8 @@ end
 # Hace las muestras de un encargo. Las voces le llegan como parámetros: si las cogiera de las variables globales, Dash las
 # prestaría a cada función pidiendo memoria, y la tarea no puede pedirla. Lo vigila pruebas/interrupcion.py.
 func _llena(sale: Int, m1: VozMez, m2: VozMez, m3: VozMez, m4: VozMez)
-    buffer_fill(_izq, 0, _trozo * 2, 0)
-    buffer_fill(_der, 0, _trozo * 2, 0)
+    en = 0
     if _suena and not paula_pausa
-        en = 0
         while en < _trozo and not paula_callada()
             if _quedan <= 0
                 _un_tic()
@@ -192,16 +188,17 @@ func _llena(sale: Int, m1: VozMez, m2: VozMez, m3: VozMez, m4: VozMez)
                 n = _quedan
             end
             if n > 0
-                mezclas_voz(m1, _tabla, _izq + en * 2, n)
-                mezclas_voz(m4, _tabla, _izq + en * 2, n)
-                mezclas_voz(m2, _tabla, _der + en * 2, n)
-                mezclas_voz(m3, _tabla, _der + en * 2, n)
+                mezclas_lado(m1, m4, _tabla, sale + en * 4, n)
+                mezclas_lado(m2, m3, _tabla, sale + en * 4 + 2, n)
             end
             _quedan = _quedan - n
             en = en + n
         end
     end
-    mezclas_junta(_izq, _der, sale, _trozo, ahi_lejos)
+    if en < _trozo
+        buffer_fill(sale, en * 4, (_trozo - en) * 4, 0)
+    end
+    mezclas_separa(sale, en, ahi_lejos)
 end
 
 func _prepara(p: Int, datos: Int, n: Int, ritmo: Int, detras: Int)
@@ -323,21 +320,24 @@ end
 
 # La mezcla más fina que esta máquina hace sin ahogarse: mezcla de verdad unas muestras y mira lo que tarda. 0 si ninguna.
 func _que_ritmo() -> Int
+    paso = mez_paso(mez_por_periodo(MEZ_RELOJ, 22050), 214)
     mez_nota(_m1, _tabla, 4096)
-    _m1.paso = mez_paso(mez_por_periodo(MEZ_RELOJ, 22050), 214)
+    _m1.paso = paso
     _m1.vol = 40
+    mez_nota(_m2, _tabla, 4096)
+    _m2.paso = paso
+    _m2.vol = 40
     antes = time_ms()
     hechas = 0
     while hechas < 200 and time_ms() - antes < 60
-        mezclas_voz(_m1, _tabla, _izq, 512)
-        mezclas_voz(_m1, _tabla, _izq, 512)
-        mezclas_voz(_m1, _tabla, _der, 512)
-        mezclas_voz(_m1, _tabla, _der, 512)
-        mezclas_junta(_izq, _der, _b1, 512, ahi_lejos)
+        mezclas_lado(_m1, _m2, _tabla, _b1, 512)
+        mezclas_lado(_m1, _m2, _tabla, _b1 + 2, 512)
+        mezclas_separa(_b1, 512, ahi_lejos)
         hechas = hechas + 1
     end
     ms = time_ms() - antes + 1
     mez_calla(_m1)
+    mez_calla(_m2)
     # El tanto por ciento del procesador que se llevaría a 11025; al doble de ritmo, el doble. Falta lo que gaste AHI.
     tanto = ms * _LENTO / hechas / 5120
     if tanto <= 6
@@ -373,14 +373,12 @@ func ahi_abre(unidad: Int) -> Bool
         _p2 = exec_crea_peticion(_puerto, _TAM)
     end
     _tabla = buffer_alloc(MEZ_TABLA)
-    _izq = buffer_alloc(MEZ_TROZO * 2)
-    _der = buffer_alloc(MEZ_TROZO * 2)
     _b1 = buffer_alloc(MEZ_TROZO * 4)
     _b2 = buffer_alloc(MEZ_TROZO * 4)
     _cerrojo = buffer_alloc(46)
     _tarea = buffer_alloc(_TAM_TAREA + _PILA)
     _nombre = buffer_alloc(16)
-    if _p1 == 0 or _p2 == 0 or _tabla == 0 or _izq == 0 or _der == 0 or _b1 == 0 or _b2 == 0 or _cerrojo == 0 or _tarea == 0 or _nombre == 0
+    if _p1 == 0 or _p2 == 0 or _tabla == 0 or _b1 == 0 or _b2 == 0 or _cerrojo == 0 or _tarea == 0 or _nombre == 0
         return _no_puede(txt_memoria())
     end
     mez_haz_tabla(_tabla)
@@ -490,8 +488,6 @@ func ahi_cierra()
         _puerto = 0
     end
     _tabla = com_suelta(_tabla)
-    _izq = com_suelta(_izq)
-    _der = com_suelta(_der)
     _b1 = com_suelta(_b1)
     _b2 = com_suelta(_b2)
     _cerrojo = com_suelta(_cerrojo)

@@ -104,9 +104,10 @@ La ventana empezó con cinco pestañas: "Tu música", "En la web", "Tus listas",
 - **Un sitio para todo lo de uno.** A la izquierda, la cola, las favoritas, lo bajado en este Amiga y cada lista, con su dibujo y, si cabe, cuántas lleva (si falta sitio se quita el número, no el nombre, que es lo que las distingue); a la derecha, sus canciones, siempre en la misma lista de MUI: con una para cada cosa, la ventana se recolocaba a la vista.
 - **La cola se llama cola**, porque se vacía al salir y ARexx la cambia entera.
 - **Cada cosa dice lo que hace:** "Añadir a favoritas" o "Quitar de favoritas", según toque; en "Añadir a una lista" llevan una marca las que ya la tienen; el botón de borrar pone "Borrar".
-- **Los dibujos** (`amiga/dibujos.dash`) los pinta MUI dentro de los textos. Los quiere en un fichero, así que se escriben en `T:` al abrir: ni el paquete ni la actualización llevan nada nuevo. Cuestan unas tres décimas de segundo al arrancar en un 68020.
+- **Los dibujos** (`amiga/dibujos.dash`) los pinta MUI dentro de los textos. Los quiere en un fichero, así que se escriben en `T:` al abrir: ni el paquete ni la actualización llevan nada nuevo. Cuestan unas siete décimas de segundo al arrancar en un 68020: una en escribirlos y seis en que MUI los cargue.
 - **Tocar una lista** es tocarla entera, aunque alguna de sus canciones esté también en la cola. Antes se pasaba a la cola al acabar esa, y con Repetir no salía de la primera.
 - **Lo que cuesta:** en un 68020 emulado, la ventana se abre en 4,3 segundos (la de cinco pestañas, en 3,6), y con la primera canción puesta y todo pintado contesta a los 5,8 (antes, a los 4,4). Casi todo es MUI, que tiene más piezas que preparar; lo demás se hace antes de abrirla, y las listas se leen después.
+- **A dónde se va ese tiempo:** 3 segundos, a que MUI abra la ventana; 0,9, a cargar MUI; 1, a hacer las piezas (los menús, 0,4). Sin dibujos serían 0,6 menos, y sin los filtros de la web, que están hechos y escondidos hasta que llegan, 0,3 menos.
 
 ## Cómo quedaron las listas y la cuenta
 
@@ -131,10 +132,11 @@ Las favoritas y las que cada uno haga, con canciones de la web y con ficheros de
 
 | Máquina | a 11025 | a 22050 | a 44100 | Se queda en |
 |---|---|---|---|---|
-| A1200 tal cual | 24 % | 48 % | 96 % | 11025 |
-| A1200 con memoria rápida | 18 % | 37 % | 73 % | 11025 |
+| A1200 tal cual | 15 % | 30 % | 61 % | 11025 |
+| A1200 con memoria rápida | 11 % | 23 % | 47 % | 22050 |
 | CoffinOS | menos del 1 % | menos del 1 % | menos del 1 % | 44100 |
 
+- Hasta la 0.7 costaba la mitad más: un 24 % y un 18 % a 11025. Ahora cada pasada hace los dos canales de un lado y los escribe ya en su sitio (`amiga/mezclas.dash`), y salen las mismas muestras. En ensamblador de 68020 ganaría algo más, pero Dash lo pide para el programa entero, que tiene que valer para un 68000.
 - Una unidad puede abrirse y luego no aceptar sonido: en CoffinOS les pasa a la 0, la 1 y la 2, que no tienen salida elegida. Por eso se prueba antes con un trozo en silencio, y si no suena se dice y se sigue por Paula.
 - El filtro de agudos es de Paula: por AHI no se nota.
 - **Probado** (`pruebas/ahi.py`, `pruebas/mezcla.dash`) en CoffinOS emulado, con AHI 4: suena, se cambia en marcha, y pausa, volumen y siguiente van. **Sin probar:** en una máquina de verdad, con Bluetooth, y en un 68020 con AHI puesto, que solo se ha medido la mezcla.

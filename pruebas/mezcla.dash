@@ -4,7 +4,6 @@ import "../musica/mezcla.dash"
 import "../amiga/mezclas.dash"
 
 const MUESTRAS = 9000
-const SALEN = 777
 
 var _azar: Int = 12345
 
@@ -35,86 +34,110 @@ func _copia(de: VozMez, a: VozMez)
     a.vol = de.vol
 end
 
+# Un canal cualquiera, según un número al azar: los hay mudos, parados, con un trozo cortísimo y con uno que se acaba.
+func _al_azar(v: VozMez, son: Int, por: Int, cual: Int)
+    largo = 2 + _otro(MUESTRAS / 2) * 2
+    if cual % 4 == 0
+        largo = 2 + _otro(20) * 2
+    end
+    mez_nota(v, son + _otro((MUESTRAS - largo) / 2 + 1) * 2, largo)
+    if cual % 3 == 1
+        v.blargo = 2 + _otro(largo / 2) * 2
+        v.bdir = son
+    end
+    v.paso = mez_paso(por, 108 + _otro(900))
+    v.vol = _otro(65)
+    if cual % 5 == 4
+        v.vol = 0
+    end
+    if cual % 7 == 5
+        v.blargo = 0
+    elif cual % 7 == 6
+        mez_calla(v)
+    end
+end
+
 Main
     tabla = buffer_alloc(MEZ_TABLA)
     son = buffer_alloc(MUESTRAS)
     a = buffer_alloc(MEZ_TROZO * 2)
     b = buffer_alloc(MEZ_TROZO * 2)
-    c = buffer_alloc(SALEN * 4)
-    d = buffer_alloc(SALEN * 4)
+    c = buffer_alloc(MEZ_TROZO * 4)
+    d = buffer_alloc(MEZ_TROZO * 4 + 4)
     mez_haz_tabla(tabla)
     i = 0
     while i < MUESTRAS
         buffer_set_byte(son, i, _otro(256))
         i = i + 1
     end
-    v = VozMez()
-    w = VozMez()
+    # Las cuatro voces que se mezclan en Dash, y las mismas en ensamblador.
+    de = [VozMez(), VozMez(), VozMez(), VozMez()]
+    en = [VozMez(), VozMez(), VozMez(), VozMez()]
     mal = 0
     ronda = 0
-    while ronda < 60
+    while ronda < 120
         por = mez_por_periodo(MEZ_RELOJ, 11025 << (ronda % 3))
-        largo = 2 + _otro(MUESTRAS / 2) * 2
-        if ronda % 4 == 0
-            largo = 2 + _otro(20) * 2
-        end
-        mez_nota(v, son + _otro((MUESTRAS - largo) / 2 + 1) * 2, largo)
-        if ronda % 3 != 0
-            v.blargo = 2 + _otro(largo / 2) * 2
-            v.bdir = son
-        end
-        v.paso = mez_paso(por, 108 + _otro(900))
-        v.vol = _otro(65)
-        _copia(v, w)
-        buffer_fill(a, 0, MEZ_TROZO * 2, 0)
-        buffer_fill(b, 0, MEZ_TROZO * 2, 0)
-        k = 0
-        while k < 4
-            n = 1 + _otro(MEZ_TROZO)
-            mez_voz(v, tabla, a, n)
-            mezclas_voz(w, tabla, b, n)
-            if v.en != w.en or v.parte != w.parte or v.largo != w.largo
-                mal = mal + 1
-                Print "ronda #{ronda}: no van por el mismo sitio, #{v.en} y #{w.en}"
-            end
-            k = k + 1
-        end
-        if not _iguales(a, b, MEZ_TROZO * 2)
-            mal = mal + 1
-            Print "ronda #{ronda}: la suma no es igual"
+        i = 0
+        while i < 4
+            _al_azar(de[i], son, por, _otro(420))
+            _copia(de[i], en[i])
+            i = i + 1
         end
         lejos = 64
         if ronda % 2 == 1
             lejos = _otro(65)
         end
-        mez_junta(a, b, c, SALEN, lejos)
-        mezclas_junta(a, b, d, SALEN, lejos)
-        if not _iguales(c, d, SALEN * 4)
-            mal = mal + 1
-            Print "ronda #{ronda}: los dos lados no se juntan igual"
+        k = 0
+        while k < 3
+            n = 1 + _otro(MEZ_TROZO)
+            buffer_fill(a, 0, MEZ_TROZO * 2, 0)
+            buffer_fill(b, 0, MEZ_TROZO * 2, 0)
+            mez_voz(de[0], tabla, a, n)
+            mez_voz(de[3], tabla, a, n)
+            mez_voz(de[1], tabla, b, n)
+            mez_voz(de[2], tabla, b, n)
+            mez_junta(a, b, c, n, lejos)
+            # Lo que hubiera antes no se tiene que notar, y lo de después no se toca.
+            buffer_fill(d, 0, MEZ_TROZO * 4 + 4, 85)
+            mezclas_lado(en[0], en[3], tabla, d, n)
+            mezclas_lado(en[1], en[2], tabla, d + 2, n)
+            mezclas_separa(d, n, lejos)
+            if not _iguales(c, d, n * 4)
+                mal = mal + 1
+                Print "ronda #{ronda}: no suena igual"
+            end
+            if buffer_get_word(d, n * 4) != 0x5555 or buffer_get_word(d, n * 4 + 2) != 0x5555
+                mal = mal + 1
+                Print "ronda #{ronda}: escribe de más"
+            end
+            i = 0
+            while i < 4
+                if de[i].en != en[i].en or de[i].parte != en[i].parte or de[i].largo != en[i].largo or de[i].dir != en[i].dir
+                    mal = mal + 1
+                    Print "ronda #{ronda}: la voz #{i} no va por el mismo sitio"
+                end
+                i = i + 1
+            end
+            k = k + 1
         end
         ronda = ronda + 1
     end
-    Print "60 rondas, #{mal} mal"
-    # Cuatro voces y juntarlas, a cada ritmo.
+    Print "120 rondas, #{mal} mal"
+    # Cuatro voces, a cada ritmo.
+    v = de[0]
+    w = de[1]
     r = 11025
     while r <= 44100
         por = mez_por_periodo(MEZ_RELOJ, r)
         mez_nota(v, son, MUESTRAS)
         v.paso = mez_paso(por, 214)
         v.vol = 40
+        _copia(v, w)
         hechas = 0
         antes = time_ms()
         while hechas < 30 * 512
-            buffer_fill(a, 0, 1024, 0)
-            buffer_fill(b, 0, 1024, 0)
-            k = 0
-            while k < 2
-                mezclas_voz(v, tabla, a, 512)
-                mezclas_voz(v, tabla, b, 512)
-                k = k + 1
-            end
-            mezclas_junta(a, b, c, 512, 64)
+            mezclas_lado(v, w, tabla, d, 512)
+            mezclas_lado(v, w, tabla, d + 2, 512)
             hechas = hechas + 512
         end
         ms = time_ms() - antes
@@ -124,7 +147,7 @@ Main
         cerca = time_ms()
         k = 0
         while k < 30
-            mezclas_junta(a, b, c, 512, 20)
+            mezclas_separa(d, 512, 20)
             k = k + 1
         end
         cerca = time_ms() - cerca

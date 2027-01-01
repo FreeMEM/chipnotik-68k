@@ -18,6 +18,8 @@ const DIB_SIGUIENTE = 10
 
 const _ANCHO = 13
 const _ALTO = 8
+# Lo que ocupa cada fichero: las cabeceras, los dos colores y una palabra por fila.
+const _BYTES = 62 + _ALTO * 2
 const _ROJO = 0xBB0022
 
 # Una fila por línea, de arriba abajo. Ocho de alto: con más, las filas de las listas crecerían.
@@ -39,74 +41,64 @@ var _letras: [String] = ["* ", "o ", "", "> ", "", "", "+ ", "", "[]", "|<", ">|
 
 var _cajon: String = ""
 
-func _largo(f: Int, n: Int)
-    i = 24
-    while i >= 0
-        file_write_byte(f, (n >> i) & 255)
-        i = i - 8
-    end
-end
-
-func _corto(f: Int, n: Int)
-    file_write_byte(f, (n >> 8) & 255)
-    file_write_byte(f, n & 255)
-end
-
-func _letrero(f: Int, t: String)
-    i = 0
-    while i < t.length
-        file_write_byte(f, str_code(t, i))
-        i = i + 1
-    end
-end
-
-func _color(f: Int, c: Int)
-    file_write_byte(f, (c >> 16) & 255)
-    file_write_byte(f, (c >> 8) & 255)
-    file_write_byte(f, c & 255)
+func _color(b: Int, en: Int, c: Int)
+    buffer_set_byte(b, en, (c >> 16) & 255)
+    buffer_set_byte(b, en + 1, (c >> 8) & 255)
+    buffer_set_byte(b, en + 2, c & 255)
 end
 
 # Un ILBM de un plano, con el color 0 transparente (EA IFF 85: FORM, BMHD, CMAP y BODY sin comprimir). Con tarjeta gráfica hay quien no
 # hace caso de lo transparente, y por eso ese color es el del fondo de la pantalla.
-func _escribe(ruta: String, forma: String, color: Int, fondo: Int) -> Bool
+#
+# Lo que no cambia de uno a otro se pone una vez en b, y cada fichero se escribe de golpe: byte a byte, los once tardaban dos
+# décimas de segundo en un 68020.
+func _empieza(b: Int, fondo: Int)
+    buffer_fill(b, 0, _BYTES, 0)
+    str_to_buffer("FORM", b, 0)
+    poke_long(b + 4, _BYTES - 8)
+    str_to_buffer("ILBMBMHD", b, 8)
+    poke_long(b + 16, 20)
+    poke_word(b + 20, _ANCHO)
+    poke_word(b + 22, _ALTO)
+    # Un plano, con color transparente, sin comprimir.
+    poke_word(b + 28, 0x0102)
+    poke_word(b + 34, 0x0A0B)
+    poke_word(b + 36, 640)
+    poke_word(b + 38, 256)
+    str_to_buffer("CMAP", b, 40)
+    poke_long(b + 44, 6)
+    _color(b, 48, fondo)
+    str_to_buffer("BODY", b, 54)
+    poke_long(b + 58, _ALTO * 2)
+end
+
+func _escribe(b: Int, ruta: String, forma: String, color: Int) -> Bool
+    _color(b, 51, color)
+    fila = 0
+    en = 0
+    while fila < _ALTO
+        puntos = 0
+        i = 0
+        while i < _ANCHO
+            puntos = puntos << 1
+            if str_code(forma, en) == 35
+                puntos = puntos | 1
+            end
+            en = en + 1
+            i = i + 1
+        end
+        poke_word(b + 62 + fila * 2, puntos << (16 - _ANCHO))
+        # El espacio que hay entre fila y fila.
+        en = en + 1
+        fila = fila + 1
+    end
     f = file_open(ruta, 1006)
     if f == 0
         return false
     end
-    _letrero(f, "FORM")
-    _largo(f, 4 + 8 + 20 + 8 + 6 + 8 + _ALTO * 2)
-    _letrero(f, "ILBMBMHD")
-    _largo(f, 20)
-    _corto(f, _ANCHO)
-    _corto(f, _ALTO)
-    _largo(f, 0)
-    # Un plano, con color transparente, sin comprimir.
-    _corto(f, 0x0102)
-    _corto(f, 0)
-    _corto(f, 0)
-    _corto(f, 0x0A0B)
-    _corto(f, 640)
-    _corto(f, 256)
-    _letrero(f, "CMAP")
-    _largo(f, 6)
-    _color(f, fondo)
-    _color(f, color)
-    _letrero(f, "BODY")
-    _largo(f, _ALTO * 2)
-    for fila in str_split(forma, " ")
-        puntos = 0
-        i = 0
-        while i < 16
-            puntos = puntos * 2
-            if i < fila.length and str_code(fila, i) == 35
-                puntos = puntos + 1
-            end
-            i = i + 1
-        end
-        _corto(f, puntos)
-    end
+    escritos = file_write(f, b, _BYTES)
     file_close(f)
-    return file_size(ruta) == 54 + 8 + _ALTO * 2
+    return escritos == _BYTES
 end
 
 func _ruta(cual: Int) -> String
@@ -129,18 +121,26 @@ func dibujos_abre()
     if fondo < 0
         fondo = 0xAAAAAA
     end
+    b = buffer_alloc(_BYTES + 2)
+    if b == 0
+        _cajon = ""
+        return
+    end
+    _empieza(b, fondo)
     i = 0
     while i < _formas.length
         color = letras
         if i == DIB_CORAZON
             color = _ROJO
         end
-        if not _escribe(_ruta(i), _formas[i], color, fondo)
+        if not _escribe(b, _ruta(i), _formas[i], color)
+            buffer_free(b)
             dibujos_cierra()
             return
         end
         i = i + 1
     end
+    buffer_free(b)
 end
 
 func dibujos_cierra()

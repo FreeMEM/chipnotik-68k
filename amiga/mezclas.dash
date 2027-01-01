@@ -1,75 +1,140 @@
-# El bucle de dentro de la mezcla, en ensamblador para 68000. Da lo mismo que mez_suma y mez_junta (musica/mezcla.dash).
+# El bucle de dentro de la mezcla, en ensamblador. Da lo mismo que mez_voz y mez_junta (musica/mezcla.dash), con menos vueltas.
+#
+# Cada lado tiene dos canales, y se hacen los dos a la vez y en su sitio: se escribe una vez por muestra, en vez de borrar, sumar
+# cada canal a lo que había y juntar luego los dos lados. Lo que sale va en pares, izquierda y derecha, y cada lado se salta al otro.
 import "../musica/mezcla.dash"
 
-# Unos 36 ciclos por muestra en un 68020.
-asm func _suma(desde: Int, parte: Int, entero: Int, valen: Int, lado: Int, n: Int, resto: Int) in a0 = desde, d1 = parte, d3 = entero, a2 = valen, a1 = lado, d6 = n, d2 = resto uses d0/d4/d5
-    moveq   #0,d0
+# Dos canales. El sitio por donde va cada uno lleva la parte de byte en la mitad de arriba y el byte en la de abajo: al sumar el
+# paso, lo que se sale por arriba es un byte más, y lo pone el addx. Así no se puede pasar del byte 32767 desde donde se empieza.
+asm func _dos(uno: Int, otro: Int, valen1: Int, valen2: Int, sale: Int, n: Int, va1: Int, va2: Int, paso1: Int, paso2: Int) in a0 = uno, a1 = otro, a2 = valen1, a3 = valen2, a4 = sale, d6 = n, d0 = va1, d1 = va2, d2 = paso1, d3 = paso2 uses d4/d5/d7
+    moveq   #0,d7
     subq.w  #1,d6
 .una:
     moveq   #0,d4
-    move.b  (a0,d0.l),d4
+    move.b  (a0,d0.w),d4
     add.w   d4,d4
+    add.l   d2,d0
+    addx.w  d7,d0
     move.w  (a2,d4.w),d5
-    add.w   d5,(a1)+
-    add.w   d2,d1
-    addx.l  d3,d0
+    moveq   #0,d4
+    move.b  (a1,d1.w),d4
+    add.w   d4,d4
+    add.l   d3,d1
+    addx.w  d7,d1
+    add.w   (a3,d4.w),d5
+    add.w   d5,d5
+    move.w  d5,(a4)
+    addq.l  #4,a4
     dbra    d6,.una
 end
 
-# Cada canal en su altavoz: basta con doblar.
-asm func _junta_lejos(izq: Int, der: Int, sale: Int, n: Int) in a0 = izq, a1 = der, a2 = sale, d2 = n uses d0/d1
-    subq.w  #1,d2
-.una:
-    move.w  (a0)+,d0
-    add.w   d0,d0
-    move.w  d0,(a2)+
-    move.w  (a1)+,d1
-    add.w   d1,d1
-    move.w  d1,(a2)+
-    dbra    d2,.una
-end
-
-asm func _junta_cerca(izq: Int, der: Int, sale: Int, n: Int, mas: Int, cerca: Int) in a0 = izq, a1 = der, a2 = sale, d6 = n, d4 = mas, d5 = cerca uses d0/d1/d2/d3
+# Un canal solo, con el otro callado.
+asm func _uno(desde: Int, valen: Int, sale: Int, n: Int, va: Int, paso: Int) in a0 = desde, a2 = valen, a4 = sale, d6 = n, d0 = va, d2 = paso uses d4/d5/d7
+    moveq   #0,d7
     subq.w  #1,d6
 .una:
-    move.w  (a0)+,d0
-    move.w  (a1)+,d1
-    move.w  d0,d2
-    move.w  d1,d3
-    muls    d4,d0
-    muls    d5,d3
-    add.l   d3,d0
-    asr.l   #6,d0
-    move.w  d0,(a2)+
-    muls    d4,d1
-    muls    d5,d2
-    add.l   d2,d1
-    asr.l   #6,d1
-    move.w  d1,(a2)+
+    moveq   #0,d4
+    move.b  (a0,d0.w),d4
+    add.w   d4,d4
+    add.l   d2,d0
+    addx.w  d7,d0
+    move.w  (a2,d4.w),d5
+    add.w   d5,d5
+    move.w  d5,(a4)
+    addq.l  #4,a4
     dbra    d6,.una
 end
 
-func mezclas_voz(v: VozMez, tabla: Int, lado: Int, n: Int)
-    if v.vol <= 0 or v.paso <= 0
-        mez_voz(v, tabla, lado, n)
-        return
-    end
-    while n > 0 and v.largo > 0
-        k = mez_cabe(v, n)
-        if k <= 0
-            return
+asm func _ninguno(sale: Int, n: Int) in a4 = sale, d6 = n uses d7
+    moveq   #0,d7
+    subq.w  #1,d6
+.una:
+    move.w  d7,(a4)
+    addq.l  #4,a4
+    dbra    d6,.una
+end
+
+# Cada lado, con algo del otro: a·(64+lejos) + b·(64-lejos) es lo mismo que (a+b)·64 + (a-b)·lejos, que lleva una multiplicación
+# y no cuatro. Las muestras vienen al doble, así que la mitad de su diferencia es exacta y cabe en 16 bits.
+asm func _acerca(sale: Int, n: Int, lejos: Int) in a0 = sale, d6 = n, d4 = lejos uses d0/d1/d2
+    subq.w  #1,d6
+.una:
+    move.w  (a0),d0
+    ext.l   d0
+    move.w  2(a0),d1
+    ext.l   d1
+    move.l  d0,d2
+    add.l   d1,d0
+    sub.l   d1,d2
+    asr.l   #1,d2
+    muls    d4,d2
+    lsl.l   #5,d0
+    move.l  d0,d1
+    add.l   d2,d0
+    asr.l   #6,d0
+    move.w  d0,(a0)+
+    sub.l   d2,d1
+    asr.l   #6,d1
+    move.w  d1,(a0)+
+    dbra    d6,.una
+end
+
+# El paso con las mitades como las quieren _dos y _uno: la parte de byte arriba.
+func _vuelto(paso: Int) -> Int
+    return (paso << 16) | (paso >> 16)
+end
+
+func _solo(v: VozMez, tabla: Int, sale: Int, n: Int)
+    _uno(v.dir + v.en, tabla + (v.vol << 9), sale, n, v.parte << 16, _vuelto(v.paso))
+end
+
+# n muestras de los dos canales de un lado, en sale: el principio para la izquierda, y dos bytes después para la derecha. No hace
+# falta borrarlo antes. Un canal mudo sigue corriendo: al volver el volumen tiene que ir por donde iría.
+func mezclas_lado(v: VozMez, w: VozMez, tabla: Int, sale: Int, n: Int)
+    while n > 0
+        k = n
+        va_v = v.largo > 0 and v.paso > 0
+        if va_v
+            k = mez_cabe(v, n)
+            if k <= 0
+                va_v = false
+                k = n
+            end
         end
-        _suma(v.dir + v.en, v.parte, v.paso >> 16, tabla + (v.vol << 9), lado, k, v.paso & 65535)
-        mez_avanza(v, k)
-        lado = lado + k * 2
+        va_w = w.largo > 0 and w.paso > 0
+        if va_w
+            c = mez_cabe(w, k)
+            if c > 0
+                k = c
+            else
+                va_w = false
+            end
+        end
+        suena_v = va_v and v.vol > 0
+        suena_w = va_w and w.vol > 0
+        if suena_v and suena_w
+            _dos(v.dir + v.en, w.dir + w.en, tabla + (v.vol << 9), tabla + (w.vol << 9), sale, k, v.parte << 16, w.parte << 16, _vuelto(v.paso), _vuelto(w.paso))
+        elif suena_v
+            _solo(v, tabla, sale, k)
+        elif suena_w
+            _solo(w, tabla, sale, k)
+        else
+            _ninguno(sale, k)
+        end
+        if va_v
+            mez_avanza(v, k)
+        end
+        if va_w
+            mez_avanza(w, k)
+        end
+        sale = sale + k * 4
         n = n - k
     end
 end
 
-func mezclas_junta(izq: Int, der: Int, sale: Int, n: Int, lejos: Int)
-    if lejos >= 64
-        _junta_lejos(izq, der, sale, n)
-    else
-        _junta_cerca(izq, der, sale, n, 64 + lejos, 64 - lejos)
+# Con los dos lados hechos, lo que se separan: 64, cada canal en su altavoz, que es como están; 0, todo en el centro.
+func mezclas_separa(sale: Int, n: Int, lejos: Int)
+    if lejos < 64
+        _acerca(sale, n, lejos)
     end
 end
