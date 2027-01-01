@@ -385,13 +385,13 @@ Sonido
 MSG_354 (354//)
 Filtro de agudos:
 MSG_355 (355//)
-Como diga la canción|Siempre quitado|Siempre puesto
+Según la canción|Apagado|Encendido
 MSG_356 (356//)
 Canciones de la web
 MSG_357 (357//)
 Al acabar una, seguir con la siguiente
 MSG_358 (358//)
-Que cuenten como escuchadas
+Contar las escuchas
 MSG_359 (359//)
 Se guardan en:
 MSG_360 (360//)
@@ -409,13 +409,13 @@ El del propio Amiga, que va con la luz del piloto. Muchas canciones lo ponen y l
 MSG_366 (366//)
 Al medio minuto se le dice a la web qué canción suena, y nada más.
 MSG_367 (367//)
-Suena por:
+Salida:
 MSG_368 (368//)
-Paula, como siempre|AHI, unidad 0|AHI, unidad 1|AHI, unidad 2|AHI, unidad 3
+Paula|AHI, unidad 0|AHI, unidad 1|AHI, unidad 2|AHI, unidad 3
 MSG_369 (369//)
 Estéreo en AHI:
 MSG_370 (370//)
-Cada canal en su lado|Más juntos|Todo en el centro
+Separado|Intermedio|Centrado
 MSG_371 (371//)
 Por AHI suena donde digan sus preferencias para esa unidad: una tarjeta de sonido, por ejemplo. Mezclar los canales gasta procesador; por Paula, casi nada.
 MSG_372 (372//)
